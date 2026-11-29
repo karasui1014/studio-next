@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-28T20:39:18.114Z",
+  "generatedAt": "2026-11-29T01:48:53.431Z",
   "count": 400,
-  "newCount": 31,
-  "translatedCount": 2,
+  "newCount": 30,
+  "translatedCount": 0,
   "ranking": [
     "a006273821c4bf5b",
     "15c3e775946ea485",
@@ -17,7 +17,7 @@
       "category": "jp",
       "ok": true,
       "fetched": 40,
-      "matched": 36,
+      "matched": 35,
       "error": null
     },
     {
@@ -25,8 +25,8 @@
       "name": "Googleニュース（Suno/生成AI作曲）",
       "category": "jp",
       "ok": true,
-      "fetched": 37,
-      "matched": 37,
+      "fetched": 40,
+      "matched": 40,
       "error": null
     },
     {
@@ -292,6 +292,20 @@
   ],
   "items": [
     {
+      "id": "053ef0a7ff6514f7",
+      "title": "AIで誰でも曲が作れる時代に、なぜ社歌制作を依頼するのか【経営と音楽のあいだ1】｜橋本貢",
+      "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5OSDNzLTc5LUlBUGItNjY5T3VIVjlSTUVQejhQMDBqTTNIZllESGhaZElSTHdzd3V6bDBsUnNxOWVfVEc1Y2tSWFJaWWZEcmFPVGhwcE1mLTJ2SGFza3FNTF9ialQ?oc=5",
+      "summary": "",
+      "published": "2026-11-28T23:01:32.000Z",
+      "source": "JIJICO",
+      "sourceId": "gnews-ja-aimusic",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 15
+    },
+    {
       "id": "4d6adc38e0609ae8",
       "title": "The Chicks, Willie Colón and Carl Craig among the artists that have joined Suno class action",
       "url": "https://www.musicradar.com/music-industry/jason-isbells-suno-class-action-gathers-pace-as-16-more-artists-sign-up-to-suit",
@@ -320,7 +334,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "The Chicksが、AIソングジェネレーターが彼女たちの肖像を違法に使用していると主張",
-      "score": 12
+      "score": 7
     },
     {
       "id": "0809cc1ed7d8ed23",
@@ -584,7 +598,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 11,
+      "coverage": 12,
       "score": 43
     },
     {
@@ -655,7 +669,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 10
+      "score": 6
     },
     {
       "id": "0e9c5cd45da2c255",
@@ -668,7 +682,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 9,
+      "coverage": 10,
       "titleJa": "The Chicksが、Sunoに対するジェイソン・イズベルの集団訴訟に参加。修正された訴状には16人の原告が追加され、v6を対象としている。",
       "summaryJa": "イズベルは8月31日に、デビッド・ロウリー、ガイ・フォーサイス、エドゥアルド・カレーとともに最初の訴訟を起こしました。",
       "score": 36
@@ -854,7 +868,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 28,
+      "coverage": 30,
       "score": 48
     },
     {
@@ -883,7 +897,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 14,
+      "coverage": 15,
       "score": 30
     },
     {
@@ -897,7 +911,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 15,
+      "coverage": 17,
       "score": 48
     },
     {
@@ -911,7 +925,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 20,
+      "coverage": 21,
       "score": 48
     },
     {
@@ -968,7 +982,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 14,
+      "coverage": 15,
       "score": 30
     },
     {
@@ -1316,7 +1330,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 16,
+      "coverage": 17,
       "score": 41
     },
     {
@@ -1405,10 +1419,10 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 2,
+      "coverage": 3,
       "titleJa": "エミネムの共同パブリッシャーであるEight Mile Styleが、Sunoに対する4,770万ドルの訴訟に108曲の著作権侵害とされるAI楽曲を追加。Sunoの否認を「虚偽」と主張",
       "summaryJa": "修正された訴状では、Sunoがエミネム氏の声と肖像を盗んだと非難していますが、それらに関する請求は追加されておらず、求める損害賠償額に変更はありません。",
-      "score": 27
+      "score": 35
     },
     {
       "id": "942383c947c69e66",
@@ -1585,7 +1599,7 @@
       "category": "global",
       "lang": "en",
       "coverage": 1,
-      "score": 3,
+      "score": -6,
       "titleJa": "「目を覚ましたら酷い状況になっていた」 — 『The Binding of Isaac』のクリエイターが、批判を受けて現在削除された『Repentance+』のAI生成音楽について知らなかったと語る"
     },
     {
@@ -1954,7 +1968,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 46,
+      "coverage": 47,
       "score": 41
     },
     {
@@ -1968,7 +1982,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 35,
+      "coverage": 36,
       "titleJa": "UMGとソニーが、Suno訴訟におけるDistroKidに対する召喚状請求を撤回。ディストリビューターがAI検出文書を提出したため",
       "summaryJa": "レーベルは、AI生成とフラグ付けされたDistroKidの楽曲の数、Sunoに帰属された楽曲の数、およびそれらの楽曲がどれだけの収益を上げたかに関するデータを求めていました。",
       "score": 27
@@ -2074,7 +2088,7 @@
       "summary": "",
       "published": "2026-11-18T10:44:28.000Z",
       "source": "財務省",
-      "sourceId": "gnews-ja-aimusic",
+      "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
@@ -2180,7 +2194,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 80,
+      "coverage": 82,
       "score": 41
     },
     {
@@ -2501,7 +2515,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 46,
+      "coverage": 47,
       "score": 28
     },
     {
@@ -2695,7 +2709,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 45,
+      "coverage": 46,
       "titleJa": "SunoがAbleton LiveにAIステムを組み込むアプリ「Bridge」をリリース",
       "summaryJa": "リリース時点では、Mac上のAbleton Live 12でのみ動作し、Suno Premierのサブスクリプションが必要です。",
       "score": 38
@@ -2782,7 +2796,7 @@
       "summary": "",
       "published": "2026-11-16T08:00:00.000Z",
       "source": "조선일보",
-      "sourceId": "gnews-ja-aimusic",
+      "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
@@ -2857,7 +2871,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 110,
+      "coverage": 113,
       "score": 38
     },
     {
@@ -3030,7 +3044,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 21,
+      "coverage": 22,
       "titleJa": "Reservoir、SunoとAnthropicに対する著作権訴訟を合わせて2,500曲以上に拡大",
       "summaryJa": "Reservoirは10月に2つのAI企業を最初に訴えました",
       "score": 34
@@ -3048,20 +3062,6 @@
       "lang": "ja",
       "coverage": 1,
       "score": -3
-    },
-    {
-      "id": "a9460496fd913c56",
-      "title": "Suno、Ableton Live向けAIステム生成機能「Bridge」のベータ版を公開",
-      "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxQQ2ZOTGhvSjFxNFRfZ1VVa1VNbElvNFd3djFUam4tSkxCZ3FuQXZRdTBpWG8yZzdtXzZleEhoQnRXVmViT0pVeFZjZzRJS2NjNXJaeDVXLTVNN0M5WGk5cDNxQjdRN3pVZExidmswSTQtWXBTdUJqWDRZWlhteWdlaEhzUmtUX1ZCMHl5c3NSMElZU1U?oc=5",
-      "summary": "",
-      "published": "2026-11-13T14:14:02.000Z",
-      "source": "Unite.AI",
-      "sourceId": "gnews-ja-suno",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": 17
     },
     {
       "id": "d7ff2389e49aff2d",
@@ -3164,6 +3164,20 @@
       "lang": "ja",
       "coverage": 8,
       "score": 21
+    },
+    {
+      "id": "a9460496fd913c56",
+      "title": "Suno、Ableton Live向けAIステム生成機能「Bridge」のベータ版を公開",
+      "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxQQ2ZOTGhvSjFxNFRfZ1VVa1VNbElvNFd3djFUam4tSkxCZ3FuQXZRdTBpWG8yZzdtXzZleEhoQnRXVmViT0pVeFZjZzRJS2NjNXJaeDVXLTVNN0M5WGk5cDNxQjdRN3pVZExidmswSTQtWXBTdUJqWDRZWlhteWdlaEhzUmtUX1ZCMHl5c3NSMElZU1U?oc=5",
+      "summary": "",
+      "published": "2026-11-13T08:00:00.000Z",
+      "source": "Unite.AI",
+      "sourceId": "gnews-ja-suno",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 17
     },
     {
       "id": "b7fc13d9228687f0",
@@ -3521,7 +3535,7 @@
       "summary": "",
       "published": "2026-11-12T08:00:00.000Z",
       "source": "福島民友新聞社",
-      "sourceId": "gnews-ja-aimusic",
+      "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
@@ -3937,7 +3951,7 @@
       "via": "Googleニュース",
       "category": "global",
       "lang": "en",
-      "coverage": 73,
+      "coverage": 74,
       "titleJa": "エルビス・プレスリーの著作権所有者がAIミュージックジェネレーターをライセンス、著作権侵害で訴える",
       "score": 25
     },
@@ -4129,7 +4143,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 64,
+      "coverage": 65,
       "score": 30
     },
     {
@@ -4186,7 +4200,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 79,
+      "coverage": 80,
       "titleJa": "エルビスとエミネムの権利所有者がスノを訴えている",
       "summaryJa": "Sunoはさらに別の訴訟に直面しています。エルヴィス・プレスリーの音楽の著作権者のグループとエミネムの最大のレコードのいくつかの出版社は、AI音楽会社がそれらのアーティストを模倣した音楽と歌詞を違法に生成していると主張して訴えている。Presley訴訟の弁護士は、Sunoがテネシー州の",
       "score": 34
@@ -5137,20 +5151,6 @@
       "score": 14
     },
     {
-      "id": "2777e527e6e95d6b",
-      "title": "AI運用のプロによる特別講演「講義資料を音楽に」― 目的に沿った活用法と伝える力とは何かを考える",
-      "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE5zdVdJYWt2S1lrQmhsVmRxaGNmQklObDhpYWVIZE5mSWo5NlVfMkdGV2stVDFaTEZEQWF5eDRKUnhsWUx0dVN6QnRDUmlEb2llMG5BUU1aQXpDUWFzbU5CdG5ORVVmRF9ZTGQ4eDltYm0?oc=5",
-      "summary": "",
-      "published": "2026-11-04T19:31:21.000Z",
-      "source": "大阪経済大学",
-      "sourceId": "gnews-ja-aimusic",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": -3
-    },
-    {
       "id": "974fd293e4fb9bba",
       "title": "5 things to know about CISAC’s global report, as songwriter royalty collections hit record $15.9B in 2025, with $900M+ from The MLC and AI in focus",
       "url": "https://www.musicbusinessworldwide.com/5-things-to-know-about-cisacs-global-report-as-songwriter-royalty-collections-hit-record-15-9b-in-2025-with-900m-from-the-mlc-and-ai-in-focus/",
@@ -5271,6 +5271,20 @@
       "score": 16
     },
     {
+      "id": "2777e527e6e95d6b",
+      "title": "AI運用のプロによる特別講演「講義資料を音楽に」― 目的に沿った活用法と伝える力とは何かを考える",
+      "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE5zdVdJYWt2S1lrQmhsVmRxaGNmQklObDhpYWVIZE5mSWo5NlVfMkdGV2stVDFaTEZEQWF5eDRKUnhsWUx0dVN6QnRDUmlEb2llMG5BUU1aQXpDUWFzbU5CdG5ORVVmRF9ZTGQ4eDltYm0?oc=5",
+      "summary": "",
+      "published": "2026-11-04T08:00:00.000Z",
+      "source": "大阪経済大学",
+      "sourceId": "gnews-ja-suno",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": -3
+    },
+    {
       "id": "f166a7569a1ec478",
       "title": "Suno Pushes to Dismiss Jason Isbell Lawsuit in First Response",
       "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQRTJhZHE2Z01zUXVZa09RUElnY3hzU2FpZGlaak54dklwNHZHZ0dCS1QzT2VVbGxNMUUxUXFtV2NZNFVyOEM1VXlwRk5DeVNiWDdxamJORWZaQWFaUzQySUt1QUtJcmlMTnVYVjBpNUNETlg3ZlZ2Wmt4dW1LNDhpdmJRamcxU2pEdXhSdzJrV0VPSEp6eWx4VExFWUZuS2M?oc=5",
@@ -5382,7 +5396,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 95,
+      "coverage": 96,
       "titleJa": "スノは、アーティストの「アイデンティティ」をめぐるジェイソン・イズベル訴訟は却下されなければならないと語る：「それについて違法なことは何もない」",
       "summaryJa": "AI音楽会社は、ミュージシャンの肖像権を侵害していると非難する新しい訴訟に対して、最初の主要な対応を提出しました。",
       "score": 34
@@ -6001,7 +6015,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 97,
+      "coverage": 98,
       "score": 27,
       "titleJa": "Sunoは、Apple MusicがUMGとソニーなしで生き残ることができるかどうかについてAppleに証言させるために戦い、メジャーが反AIの譲歩を勝ち取るために彼らのカタログを「棍棒として」使用していると主張している",
       "summaryJa": "Sunoはまた、Apple Musicの両方のメジャーとのAppleの現在のライセンス交渉とストリーミング詐欺についてAppleの目撃者が証言することを望んでいる。"
@@ -6106,7 +6120,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 48,
+      "coverage": 49,
       "score": 28
     },
     {
@@ -6176,27 +6190,13 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 113,
+      "coverage": 114,
       "score": 30
     },
     {
       "id": "ed8e95f1e207b54c",
       "title": "Sunoが使われた曲を見分けるツール「Blush」を作った（CloseBox） 1枚目の写真・画像",
       "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTFBuOEJhNlZZYkMzWWkwVEZMVlVpUTNEdlRGM3FLYzVfcFMxYjhTXzlUU2pvOHRnUWRlQ0Z2Skw2S3R6RjVKVk53bDdWMHBNMVhrdVNScGxwMkxIbEZma0dhWElncDR5VVJBbUt6YU5vQ0E5bTNE?oc=5",
-      "summary": "",
-      "published": "2026-10-30T06:06:03.000Z",
-      "source": "テクノエッジ TechnoEdge",
-      "sourceId": "gnews-ja-suno",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": 6
-    },
-    {
-      "id": "78ad15c3e8d19853",
-      "title": "Sunoが使われた曲を見分けるツール「Blush」を作った（CloseBox） 2枚目の写真・画像",
-      "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTE00YzZ4dzROV05BREYxS2x0bHJUcEo1VzFuY2NiU0ppNF9PaWk0eU8yeVpiV0N6ZXlmTXBVSXN2V2U0ekpSRjJYUjhmbTE1OFpuLV80Q21vS1VRcnJPRU1GVWNCdktHLU1pUUhPdHNOODJqREFf?oc=5",
       "summary": "",
       "published": "2026-10-30T06:06:03.000Z",
       "source": "テクノエッジ TechnoEdge",
