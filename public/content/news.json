@@ -1,33 +1,33 @@
 {
-  "generatedAt": "2026-12-02T11:26:13.322Z",
+  "generatedAt": "2026-12-02T16:32:41.032Z",
   "count": 400,
-  "newCount": 22,
-  "translatedCount": 1,
+  "newCount": 19,
+  "translatedCount": 2,
   "ranking": [
+    "c8fc138652ab66c6",
     "01e55ebca87bdbf1",
     "fb7b42c0812ce3ce",
     "15c3e775946ea485",
-    "0e9c5cd45da2c255",
-    "f053d6b6c2f6dc59"
+    "0e9c5cd45da2c255"
   ],
   "sources": [
     {
       "id": "gnews-ja-aimusic",
       "name": "Googleニュース（AI音楽）",
       "category": "jp",
-      "ok": true,
-      "fetched": 40,
-      "matched": 36,
-      "error": null
+      "ok": false,
+      "fetched": 0,
+      "matched": 0,
+      "error": "HTTP 429"
     },
     {
       "id": "gnews-ja-suno",
       "name": "Googleニュース（Suno/生成AI作曲）",
       "category": "jp",
-      "ok": false,
-      "fetched": 0,
-      "matched": 0,
-      "error": "HTTP 429"
+      "ok": true,
+      "fetched": 40,
+      "matched": 40,
+      "error": null
     },
     {
       "id": "gnews-en-aimusic",
@@ -98,7 +98,7 @@
       "category": "global",
       "ok": true,
       "fetched": 10,
-      "matched": 2,
+      "matched": 1,
       "error": null
     },
     {
@@ -107,7 +107,7 @@
       "category": "global",
       "ok": true,
       "fetched": 15,
-      "matched": 1,
+      "matched": 0,
       "error": null
     },
     {
@@ -116,7 +116,7 @@
       "category": "global",
       "ok": true,
       "fetched": 40,
-      "matched": 1,
+      "matched": 0,
       "error": null
     },
     {
@@ -134,7 +134,7 @@
       "category": "global",
       "ok": true,
       "fetched": 10,
-      "matched": 0,
+      "matched": 1,
       "error": null
     },
     {
@@ -177,10 +177,10 @@
       "id": "dtmstation",
       "name": "DTMステーション",
       "category": "jp",
-      "ok": true,
-      "fetched": 10,
-      "matched": 1,
-      "error": null
+      "ok": false,
+      "fetched": 0,
+      "matched": 0,
+      "error": "fetch failed"
     },
     {
       "id": "icon-jp",
@@ -292,6 +292,37 @@
   ],
   "items": [
     {
+      "id": "edf249e2521bf08b",
+      "title": "Suno Tries to Tie Christmas to AI With Holiday Remixes",
+      "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxQd2VQaE1IbVhyeEdjWjJPY2MzdWdVcGdJQXFVSE9TQVREdkppbDVIVUhzWV8wbHhmVHFwdzIwYjg5RTVTWFVBTmViNzB6amJwQ1phOVZoUkVjM056VlhHd0VjbjJWdjVkTThpUkd4UzhISXROQmZvUmtNYnlmVVN6SlRCTGJkQWdVeFhFVGhvWjc?oc=5",
+      "summary": "",
+      "published": "2026-12-02T15:00:00.000Z",
+      "source": "Variety",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "SunoがホリデーリミックスでクリスマスとAIを結びつけようと試みる",
+      "score": 21
+    },
+    {
+      "id": "c8fc138652ab66c6",
+      "title": "Suno Launches AI Remixing for Holiday Music",
+      "url": "https://www.billboard.com/pro/suno-launches-holiday-music-ai-remixing-tool/",
+      "summary": "Using public domain songs, Suno users can now reimagine Christmas classics like \"Jingle Bells,\" \"Deck the Halls\" and \"Silent Night\" with generative AI.",
+      "published": "2026-12-02T15:00:00.000Z",
+      "source": "Billboard",
+      "sourceId": "billboard",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 2,
+      "titleJa": "SunoがホリデーミュージックのAIリミックスをリリース",
+      "summaryJa": "Sunoのユーザーは、パブリックドメインの楽曲を使用して、生成AIで「ジングルベル」、「ひいらぎ飾ろう」、「きよしこの夜」などのクリスマス定番曲を新たにアレンジできるようになりました。",
+      "score": 40
+    },
+    {
       "id": "8038855823bb0a8e",
       "title": "Udio ordered to hand Sony Music a sample of its ‘prompt and output logs’ by December 18",
       "url": "https://www.musicbusinessworldwide.com/udio-ordered-to-hand-sony-music-a-sample-of-its-prompt-and-output-logs-by-december-18/",
@@ -306,6 +337,20 @@
       "titleJa": "Udioは、12月18日までにSony Musicに「プロンプトと出力ログ」のサンプルを提出するよう命じられました",
       "summaryJa": "ユーザープロンプトの記録とAIプラットフォームが生成したトラックは、ソニー・ミュージックがUdioと繰り広げる著作権訴訟における最新の証拠です。",
       "score": 28
+    },
+    {
+      "id": "2b0731142170c192",
+      "title": "音楽生成AI「Suno」、ジェイソン・イズベルらが訴訟拡大 裁判所は却下申し立て退ける | ニュース | IT×エンタメの最前線を届ける",
+      "url": "https://news.google.com/rss/articles/CBMiR0FVX3lxTE9HU2dnd0FHaDBFc2UwcnZzX2VqWlMzeGJTbzkwcDJXeENReHAtVEZPb2pReXZaUFY0S0ZrM2lpd1c5XzNFSG9J?oc=5",
+      "summary": "",
+      "published": "2026-12-02T09:23:29.000Z",
+      "source": "MEDIAMIXI",
+      "sourceId": "gnews-ja-suno",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 24
     },
     {
       "id": "54695c7af0d29b93",
@@ -379,7 +424,7 @@
       "coverage": 1,
       "titleJa": "Vibresiaがあなたの音楽をAIでカスタマイズ可能なビジュアルに変えます",
       "summaryJa": "Vibresiaは、MacおよびWindows用の無料の音楽ビジュアライザーで、システムオーディオをビートに同期したアニメーションシーンに変換します。また、ユーザーはAIアシスタントの助けを借りて、カスタムのGLSLビジュアルを作成することもできます。…",
-      "score": 24
+      "score": 19
     },
     {
       "id": "f91b07a1fcecd0e1",
@@ -393,7 +438,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 24
+      "score": 19
     },
     {
       "id": "d44cc689c46cd99e",
@@ -402,7 +447,7 @@
       "summary": "",
       "published": "2026-12-01T11:05:00.000Z",
       "source": "BigGo ファイナンス",
-      "sourceId": "gnews-ja-aimusic",
+      "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
@@ -1043,7 +1088,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 22,
+      "coverage": 23,
       "score": 39
     },
     {
@@ -1095,7 +1140,7 @@
       "summary": "",
       "published": "2026-11-26T02:25:00.000Z",
       "source": "福島民友新聞社",
-      "sourceId": "gnews-ja-aimusic",
+      "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
@@ -1146,7 +1191,7 @@
       "coverage": 1,
       "titleJa": "Musixmatchがアーティスト向けProプラットフォームを強化してローンチ。ファンエンゲージメント分析や歌詞グッズの販売を追加し、「まもなくオプションのAIライセンス提供を開始」",
       "summaryJa": "Musixmatchが、Musixmatch Pro for Artistsプラットフォームの新バージョンをリリースしました。",
-      "score": 3
+      "score": -6
     },
     {
       "id": "a43d110543e7bd43",
@@ -1161,7 +1206,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "ザ・チックスとウィリー・コロンが、Sunoに対するAI音楽訴訟に参加：「アイデンティティの不正流用」",
-      "score": 12
+      "score": 3
     },
     {
       "id": "2ab0b0e298a8cca0",
@@ -1176,7 +1221,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "AI音楽は禁止されています",
-      "score": 3
+      "score": -6
     },
     {
       "id": "287ca5c6d0352596",
@@ -1192,7 +1237,7 @@
       "coverage": 3,
       "titleJa": "このような友人たちと：SunoとMiniMaxがタッグを組む",
       "summaryJa": "以下のMBWの論説は、ARIAM（アーツ＆メディアにおける責任あるイノベーションのためのアライアンス）のエグゼクティブディレクター兼CEOであるVictoria Furniss氏によるものです。",
-      "score": 28
+      "score": 19
     },
     {
       "id": "ec6fe0e743e237d1",
@@ -1208,7 +1253,7 @@
       "coverage": 1,
       "titleJa": "FieldSynthが、iPhone、iPad、デスクトップにジェネレーティブ・パーティクル・シンセシスをもたらす",
       "summaryJa": "FieldSynthは、パーティクルとカーソルの動きを進化するメロディーとリズムに変えるジェネレーティブシンセサイザーです。FMシンセシスとサブトラクティブシンセシス、モジュレーション、エフェクト、MIDIを組み合わせ、デスクトップ版、iOS版、ブラウザ版があります。…続きを読む FieldSynthがiPhone、iPad、デスクトップにジェネレーティブ・パーティクル・シンセシスをもたらす",
-      "score": 3
+      "score": -6
     },
     {
       "id": "66c5dd7faaf0ebc7",
@@ -1224,7 +1269,7 @@
       "coverage": 1,
       "titleJa": "マーケティング業界のベテラン、ゲイリー・ヴァイナーチャック氏がAI「パーソナルアバター」を立ち上げ",
       "summaryJa": "マーケティングをより良く行うことについて、人間があなたに向かって怒鳴るよりも良いことは何でしょうか？人間をモデルにしたAIアバターが、マーケティングをより良く行うようにとあなたに怒鳴りつけることです！それが、起業家でありインターネットの著名人であるゲイリー・ヴァイナーチャック氏が望んでいることです。この記事はMusic Allyからのものです。",
-      "score": 3
+      "score": -6
     },
     {
       "id": "fba2c8599736fb02",
@@ -1240,7 +1285,7 @@
       "coverage": 1,
       "titleJa": "AI革命が電子楽器に迫っています",
       "summaryJa": "AIアシストによるモッディングの新たな時代が到来しました。ハードウェア楽器メーカーにとって、これは大きなチャンスであり、さらに大きな課題でもあります。詳細を知るために、ElektronとAkaiに話を聞きました。",
-      "score": 3
+      "score": -6
     },
     {
       "id": "3fba7f9698e73a99",
@@ -1254,7 +1299,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 6
+      "score": -3
     },
     {
       "id": "76a767662f6c46d7",
@@ -1270,7 +1315,7 @@
       "coverage": 1,
       "titleJa": "オーストラリアにおけるAIと著作権に関する議論が、新たな報告書を受けて加熱",
       "summaryJa": "オーストラリアでは、同国政府がAIと著作権のバランスをどのように取るかを巡って緊張が高まり続けています。今週、オーストラリア議会の人工知能に関する合同特別委員会が、いくつかの勧告を含む報告書を公表しました。この記事はMusic Allyからのものです。",
-      "score": 10
+      "score": 1
     },
     {
       "id": "663abcd5475a71b0",
@@ -1356,7 +1401,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 22,
+      "coverage": 23,
       "score": 39
     },
     {
@@ -2442,7 +2487,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 67,
+      "coverage": 68,
       "score": 41
     },
     {
@@ -2456,7 +2501,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 47,
+      "coverage": 48,
       "titleJa": "UMGとソニーが、Suno訴訟におけるDistroKidに対する召喚状請求を撤回。ディストリビューターがAI検出文書を提出したため",
       "summaryJa": "レーベルは、AI生成とフラグ付けされたDistroKidの楽曲の数、Sunoに帰属された楽曲の数、およびそれらの楽曲がどれだけの収益を上げたかに関するデータを求めていました。",
       "score": 27
@@ -2532,7 +2577,7 @@
       "summary": "",
       "published": "2026-11-18T12:55:00.000Z",
       "source": "BigGo ファイナンス",
-      "sourceId": "gnews-ja-aimusic",
+      "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
@@ -2682,7 +2727,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 104,
+      "coverage": 106,
       "score": 41
     },
     {
@@ -2696,7 +2741,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 41,
+      "coverage": 42,
       "score": 34,
       "titleJa": "DistroKid、Sunoの著作権訴訟を受けてUMGとソニーにAIアップロードデータを提供。当初は拒否",
       "summaryJa": "この大手DIYディストリビューターは、UMGとSonyがコンプライアンスを強制するために法的措置を講じた後、データ提出を求める召喚状に応じました。"
@@ -2726,7 +2771,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 36,
+      "coverage": 37,
       "score": 38,
       "titleJa": "Sunoが、MiniMaxのモデルをベースにしたAIミュージックビデオツールをリリース。MiniMaxは、ディズニーやその他のハリウッドスタジオから訴えられている中国のAI企業",
       "summaryJa": "「ビジュアル」は、Sunoのプラットフォームで作成された楽曲に添える動画や画像を生成します"
@@ -2790,7 +2835,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 31,
+      "coverage": 32,
       "titleJa": "ユニバーサルとソニーが、Sunoによる2件目の訴訟を凍結する動きに反対。Sunoの最新のAIモデルが少なくとも2028年まで審査を免れる可能性があると警告",
       "summaryJa": "レーベル各社は、6万件を超える録音物の所有権の証明を延期することを申し出ましたが、v6のトレーニング方法に関する証拠開示を今すぐ開始することを望んでいます。",
       "score": 27
@@ -3183,7 +3228,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 57,
+      "coverage": 58,
       "titleJa": "SunoがAbleton LiveにAIステムを組み込むアプリ「Bridge」をリリース",
       "summaryJa": "リリース時点では、Mac上のAbleton Live 12でのみ動作し、Suno Premierのサブスクリプションが必要です。",
       "score": 38
@@ -3270,7 +3315,7 @@
       "summary": "",
       "published": "2026-11-16T08:00:00.000Z",
       "source": "조선일보",
-      "sourceId": "gnews-ja-aimusic",
+      "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
@@ -3518,7 +3563,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 33,
+      "coverage": 34,
       "titleJa": "Reservoir、SunoとAnthropicに対する著作権訴訟を合わせて2,500曲以上に拡大",
       "summaryJa": "Reservoirは10月に2つのAI企業を最初に訴えました",
       "score": 34
@@ -4425,7 +4470,7 @@
       "via": "Googleニュース",
       "category": "global",
       "lang": "en",
-      "coverage": 85,
+      "coverage": 86,
       "titleJa": "エルビス・プレスリーの著作権所有者がAIミュージックジェネレーターをライセンス、著作権侵害で訴える",
       "score": 25
     },
@@ -4617,7 +4662,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 75,
+      "coverage": 76,
       "score": 30
     },
     {
@@ -4674,7 +4719,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 91,
+      "coverage": 92,
       "titleJa": "エルビスとエミネムの権利所有者がスノを訴えている",
       "summaryJa": "Sunoはさらに別の訴訟に直面しています。エルヴィス・プレスリーの音楽の著作権者のグループとエミネムの最大のレコードのいくつかの出版社は、AI音楽会社がそれらのアーティストを模倣した音楽と歌詞を違法に生成していると主張して訴えている。Presley訴訟の弁護士は、Sunoがテネシー州の",
       "score": 34
@@ -5651,7 +5696,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 41,
+      "coverage": 42,
       "titleJa": "Sunoは、裁判所にJason Isbellの広報権の集団訴訟を却下するよう依頼します。アーティストの名前は音楽ジャンルの「速記」であると主張しています。",
       "summaryJa": "AI音楽会社は、火曜日（ 11月3日）に動議を提出しました",
       "score": 27
@@ -6158,48 +6203,6 @@
       "lang": "ja",
       "coverage": 1,
       "score": -3
-    },
-    {
-      "id": "d061313ba87fe0ee",
-      "title": "韓国語音源の歌声データベース『Synthesizer V 2 AI Selvi』『Synthesizer V 2 AI Kaion』発売",
-      "url": "https://ascii.jp/elem/000/004/447/4447951/?rss",
-      "summary": "韓国語音源の歌声データベース『Synthesizer V 2 AI Selvi』『Synthesizer V 2 AI Kaion』発売",
-      "published": "2026-11-02T08:07:01.000Z",
-      "source": "ASCII.jp",
-      "sourceId": "ascii",
-      "via": null,
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": -3
-    },
-    {
-      "id": "b284f489c8d07f70",
-      "title": "生成AI時代に、「オリジナル」と「カバー」の関係はどのように変わる？｜川田十夢「拡張の教科書」第4回「表記と永遠」",
-      "url": "https://www.snrec.jp/entry/ex/column/tomkawada_AR4",
-      "summary": "開発ユニット「AR三兄弟」の長男としても知られる川田十夢が、生成AIと創作をテーマにした連載の第4回。自身の制作した2曲をもとに、生成AI時代における「オリジナル」と「カバー」の関係を問い直す。川田がナビゲーターを務めるラジオ番組、J-WAVE「SYNCREATE」とのコラボ企画。",
-      "published": "2026-11-02T08:00:20.000Z",
-      "source": "サンレコ",
-      "sourceId": "snrec",
-      "via": null,
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": -3
-    },
-    {
-      "id": "d1cad4fef6e7b662",
-      "title": "【AI生成曲紹介】灰色レールに贈る色 MV/ Suno AI #sunoai",
-      "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBLR1YwcHg2TlZHXzFvLUlGdXBUYkZyWk9hRTNnYzVodEtuTDFSZFlJaFUydHVaV2FBbGRwV00xZzVLR0VvWVVodHZvdkRTSFllUFJqSkZicV83UGpT?oc=5",
-      "summary": "",
-      "published": "2026-11-02T08:00:00.000Z",
-      "source": "YouTube",
-      "sourceId": "gnews-ja-suno",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": 6
     }
   ]
 }
