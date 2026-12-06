@@ -1,8 +1,16 @@
 {
-  "generatedAt": "2026-12-06T17:31:07.305Z",
+  "generatedAt": "2026-12-06T20:59:24.040Z",
   "source": "https://www.toptal.com/developers/feed2json/convert?url=https%3A%2F%2Fkarasui.substack.com%2Ffeed",
-  "count": 10,
+  "count": 11,
   "items": [
+    {
+      "id": "claudesunosuno-studio",
+      "title": "ClaudeにSunoを自動操作してもらう方法｜曲作りからSuno Studioの編集まで",
+      "url": "https://karasui.substack.com/p/claudesunosuno-studio",
+      "excerpt": "こんにちは、カラスイです。 ローファイ探偵の新曲「ディスコでディストーション」を作りました。実はこの曲、作るところからSuno Studioでの編集まで、僕は自分の手ではほとんど作業をしていません。画面を操作していたのは Claude です。 チャットで「こういう曲を作って」「サビの前にベースを足して」と頼むと、ClaudeがSunoの画面を開いて、ボタンを押して、文字を入れて、できあがるまで進めてくれます。 この「画面の自動操作」はとても便利なのに、まだあまり知られていません。この記事では、設定のしかたから、新しい曲を1曲仕上げるまでを、順番にまとめます。 ※2026年12月5日時点の内容…",
+      "image": "https://substackcdn.com/image/fetch/$s_!A3bA!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F41c6ecce-f1e6-4bc2-a5db-b3d53b4a536f_1280x720.jpeg",
+      "published": "2026-12-05T08:00:43.000Z"
+    },
     {
       "id": "sunodomoaiclaude-3aimvmv",
       "title": "Suno×DomoAI×Claude 3つのAIで曲のMVを作る方法｜「上昇気流」のMVができるまで",
