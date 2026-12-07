@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-07T12:15:10.553Z",
+  "generatedAt": "2026-12-07T22:13:12.795Z",
   "count": 400,
-  "newCount": 44,
-  "translatedCount": 1,
+  "newCount": 46,
+  "translatedCount": 14,
   "ranking": [
     "ad423c58e7facb7b",
     "72c972f2b7aabc4f",
@@ -89,7 +89,7 @@
       "category": "global",
       "ok": true,
       "fetched": 10,
-      "matched": 0,
+      "matched": 1,
       "error": null
     },
     {
@@ -98,7 +98,7 @@
       "category": "global",
       "ok": true,
       "fetched": 10,
-      "matched": 4,
+      "matched": 6,
       "error": null
     },
     {
@@ -107,7 +107,7 @@
       "category": "global",
       "ok": true,
       "fetched": 15,
-      "matched": 2,
+      "matched": 4,
       "error": null
     },
     {
@@ -152,7 +152,7 @@
       "category": "global",
       "ok": true,
       "fetched": 10,
-      "matched": 1,
+      "matched": 0,
       "error": null
     },
     {
@@ -161,7 +161,7 @@
       "category": "global",
       "ok": true,
       "fetched": 20,
-      "matched": 0,
+      "matched": 1,
       "error": null
     },
     {
@@ -292,6 +292,239 @@
   ],
   "items": [
     {
+      "id": "7c2bd98be3c23485",
+      "title": "Suno、YouTubeのAI音楽収益化停止を支持 「人間が制作」バッジを計画",
+      "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTFBqR0NzMWh3NldxdnJUa1pybEFVaHF6ODZCMlBoRl9GdldNYTlNeVZSc3AyakxKU0lXYV9hTXNTVjVuQkF5SHVPdjEtbU1hLWR4eUk5aE1JOXZVR25YSVhtLXBNNEMwSzdwdGF3aTJ0NFhENDR5?oc=5",
+      "summary": "",
+      "published": "2026-12-07T20:55:00.000Z",
+      "source": "BigGo ファイナンス",
+      "sourceId": "gnews-ja-suno",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 31
+    },
+    {
+      "id": "c45b589abe0162b5",
+      "title": "Suno、人間が創作に関与したことを示すバッジと非公開の楽曲ライナーノーツを導入へ",
+      "url": "https://news.google.com/rss/articles/CBMijwFBVV95cUxPT196M1ViMmhfWU5SdzVMYjRoY0xpWmpiVnhHbU5PZURRb2dOem92Y2gtNVJFcV9BSE81SlVKN1N0eE5mTnp6bUFkNXQ5eDluYzZ2Z1gzcEViaWNnZ3RuUVJhN2RYcDVwR0RRb1FjS3RtaFdlSV9tTWI2MHRpdGxzV1JUdGNsWnoyb1phMFhFTQ?oc=5",
+      "summary": "",
+      "published": "2026-12-07T20:42:05.000Z",
+      "source": "Unite.AI",
+      "sourceId": "gnews-ja-suno",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 35
+    },
+    {
+      "id": "81c95a4747b067c6",
+      "title": "AI Music Generator Suno Is Fine With YouTube Demonetizing AI Songs",
+      "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxOeHdtc1QzYjFreVFKQngzZGtMVkZkbmRvajJ6cDhvWGQwaWZzWVI3WW51TXhXV2tfMHNmNS14TDkwejEteGNBQnkwZ2YxcUlnT2IweFdOSktJLUhGanBRRFExY3RxRTBTQVVmT2NtbVVxR1FPY2Q1R0pKRmtnQy01cnFRX3p4YVBJYnMzNklqVTR3VXJQNnhnNENRZFduRmRCWFVZYXEyRmxYc1hzWXQyYks3bFFvWkc0TXc2Mmk3YXlOZTA?oc=5",
+      "summary": "",
+      "published": "2026-12-07T20:22:24.000Z",
+      "source": "The Hollywood Reporter",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "AI音楽ジェネレーターSuno、YouTubeによるAI楽曲の収益化停止に問題なし",
+      "score": 28
+    },
+    {
+      "id": "86ec7372c5bdf398",
+      "title": "Suno CEO Agrees With YouTube Cutting Pay for Fully AI-Generated Songs",
+      "url": "https://news.google.com/rss/articles/CBMilAFBVV95cUxOb1JhTUZwTEdUakF5Wk5XbTg2VmxRa1VHV0VMVzNHeXZscE1OQ0tSSmpKTVUzUmRnTE5GcWZlXzZ5Zno4YW9OLUk0NTF2YkV1dzMtUEJiT3pveE01NzhxZ01uWE5ydjhpcENXeFlNWjA0VnBqd2VScXRKdDFSa2V3WUp4cXRMWVhtMDZVYlBuYmZwbncy?oc=5",
+      "summary": "",
+      "published": "2026-12-07T20:00:20.000Z",
+      "source": "Billboard",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "SunoのCEO、AI完全生成楽曲に対するYouTubeの支払い削減に同意",
+      "score": 21
+    },
+    {
+      "id": "90f61459b83bfcb0",
+      "title": "Suno wants to redefine what counts as AI-generated music with new label",
+      "url": "https://techcrunch.com/2026/12/07/suno-wants-to-redefine-what-counts-as-ai-generated-music-with-new-label/",
+      "summary": "The new label doesn't indicate that there was no or minimal use of AI in the creation process.",
+      "published": "2026-12-07T20:00:00.000Z",
+      "source": "TechCrunch",
+      "sourceId": "techcrunch",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 2,
+      "titleJa": "Sunoは、新しいレーベルでAI生成音楽の定義を見直したいと考えています",
+      "summaryJa": "新しいラベルは、作成プロセスにおいてAIが使用されなかった、または最小限しか使用されなかったことを示すものではありません。",
+      "score": 29
+    },
+    {
+      "id": "5b8eaa70a9641c6a",
+      "title": "Suno Endorses YouTube's Move to Demonetize Fully AI-Generated Songs",
+      "url": "https://news.google.com/rss/articles/CBMiggFBVV95cUxNcDlGdXZ1Z2dZMTJFSXU5TUV0akc0LThLYUtYS1dUQ0U2NlRSbHdBRFZ6SFN3MlFNU3dyenhiWVUzUW9QVVN2OU9vU0ZJcmNsZmFxYUNidUQ2eVBKbEVUQWIzdUMxWHdMLWtXODlad2s5UlFzbjNkR2lGQ2Rnd2Jqa3JB?oc=5",
+      "summary": "",
+      "published": "2026-12-07T20:00:00.000Z",
+      "source": "Variety",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "Sunoが、AI完全生成楽曲の収益化を停止するYouTubeの動きを支持",
+      "score": 28
+    },
+    {
+      "id": "b1f4eeccc71322d8",
+      "title": "Suno to add ‘Liner Notes’ and ‘Human-Authored’ badges in coming weeks",
+      "url": "https://musically.com/2026/12/07/suno-to-add-liner-notes-and-human-authored-labels-in-coming-weeks/",
+      "summary": "Suno says it's fully behind YouTube's move to demonetise fully AI-generated music. Related: it has some new features to announce. The post is from Music Ally .",
+      "published": "2026-12-07T20:00:00.000Z",
+      "source": "Music Ally",
+      "sourceId": "musically",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "Sunoは今後数週間以内に「ライナーノーツ」と「人間による作成」のバッジを追加する予定です",
+      "summaryJa": "Sunoは、YouTubeが完全にAI生成された音楽の収益化を停止する動きを全面的に支持していると述べています。関連：Sunoはいくつかの新機能を発表する予定です。この投稿はMusic Allyによるものです。",
+      "score": 32
+    },
+    {
+      "id": "deef82996ff35547",
+      "title": "Suno CEO Agrees With YouTube’s Call to Cut Pay for Fully AI-Generated Songs: ‘Demonetizing Low-Intent Music Is Good’",
+      "url": "https://www.billboard.com/pro/suno-ceo-agrees-with-youtube-cutting-pay-for-fully-ai-songs/",
+      "summary": "Suno's reply comes days after YouTube launched a new policy about fully AI music and weeks after Tidal banned them entirely, claiming that 94% of fully AI songs on their platform were from Suno.",
+      "published": "2026-12-07T20:00:00.000Z",
+      "source": "Billboard",
+      "sourceId": "billboard",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "SunoのCEO、完全にAI生成された楽曲の報酬を削減するというYouTubeの呼びかけに同意：「意図の低い楽曲の収益化を停止するのは良いこと」",
+      "summaryJa": "Sunoのこの回答は、YouTubeが完全AI音楽に関する新しいポリシーを発表してから数日後、そしてTidalが完全AI楽曲を全面的に禁止してから数週間後のことです。Tidalは、自社プラットフォーム上の完全AI楽曲の94%がSunoによるものであると主張しています。",
+      "score": 28
+    },
+    {
+      "id": "3e354edd152232a4",
+      "title": "Plot twist: Suno backs YouTube move to demonetize 100% AI music",
+      "url": "https://www.musicbusinessworldwide.com/plot-twist-suno-backs-youtube-move-to-demonetize-100-ai-music/",
+      "summary": "Suno's post carries the subheading: \"Why demonetizing low-intent music is good for the music ecosystem.\"",
+      "published": "2026-12-07T18:38:10.000Z",
+      "source": "Music Business Worldwide",
+      "sourceId": "mbw",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "意外な展開：Sunoが、AIによる楽曲を100%収益化停止とするYouTubeの動きを支持",
+      "summaryJa": "Sunoの投稿には、「意図の低い音楽の収益化を停止することが音楽エコシステムにとって有益である理由」というサブタイトルがついています。",
+      "score": 28
+    },
+    {
+      "id": "42864861dab4d8a2",
+      "title": "The MBW Podcast: ElevenLabs, Suno, Michael Caine, Spotify’s ‘Marketplace’",
+      "url": "https://www.musicbusinessworldwide.com/the-mbw-podcast-elevenlabs-suno-michael-caine-spotifys-marketplace/",
+      "summary": "It's available to watch/listen to right here, or on your favorite podcast platform now (Spotify, YouTube, Apple Podcasts, etc.)",
+      "published": "2026-12-07T17:50:54.000Z",
+      "source": "Music Business Worldwide",
+      "sourceId": "mbw",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "MBWポッドキャスト：ElevenLabs、Suno、マイケル・ケイン、Spotifyの「マーケットプレイス」",
+      "summaryJa": "今すぐこちら、またはお好みのポッドキャストプラットフォーム（Spotify、YouTube、Apple Podcastsなど）で視聴/聴取できます。",
+      "score": 21
+    },
+    {
+      "id": "a0ec5a28feece9e6",
+      "title": "Indie artist Zanther sues Udio, alleging AI generator recreated his song’s chorus from a prompt naming only him",
+      "url": "https://www.musicbusinessworldwide.com/indie-artist-zanther-sues-udio-alleging-ai-generator-recreated-his-songs-chorus-from-a-prompt-naming-only-him/",
+      "summary": "The Iowa-based artist is seeking up to USD $150,000 per song and wants every copy destroyed, including the ones in Udio's datasets.",
+      "published": "2026-12-07T15:10:16.000Z",
+      "source": "Music Business Worldwide",
+      "sourceId": "mbw",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "インディーズアーティストのZantherさんが、AIジェネレーターが彼だけを指名するプロンプトから彼の楽曲のサビを再現したと主張してUdioを訴えました。",
+      "summaryJa": "アイオワ州を拠点とするこのアーティストは、1曲あたり最大15万ドルを請求しており、Udioのデータセットに含まれるものを含め、すべてのコピーを破棄するよう求めています。",
+      "score": 21
+    },
+    {
+      "id": "d0b101e8e07b9a13",
+      "title": "Tidal is getting rid of 29 million AI songs nobody asked for",
+      "url": "https://arstechnica.com/gadgets/2026/12/tidal-is-kicking-ai-music-off-its-streaming-service/",
+      "summary": "About 85,000 AI songs hit Tidal daily, and 96% never get a single listen.",
+      "published": "2026-12-07T14:27:44.000Z",
+      "source": "Ars Technica",
+      "sourceId": "arstechnica",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "Tidalが、誰も望んでいない2,900万曲のAI楽曲を削除",
+      "summaryJa": "Tidalには毎日約85,000曲のAI楽曲がアップロードされますが、そのうち96%は一度も聴かれることがありません。",
+      "score": 12
+    },
+    {
+      "id": "6ea33bc8911647a9",
+      "title": "YouTube demonetises AI music, with new detection tools to keep the “future of music distinctly human”",
+      "url": "https://musictech.com/news/music/youtube-demonetises-ai-music-new-detection-tools/",
+      "summary": "“As we continue to build AI tools to empower human creativity, we know they only succeed when artists trust the ecosystem around them,” says YouTube.",
+      "published": "2026-12-07T14:18:53.000Z",
+      "source": "MusicTech",
+      "sourceId": "musictech",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "YouTubeがAI音楽の収益化を停止。新たな検出ツールで「音楽の未来を明確に人間的なものに」",
+      "summaryJa": "「私たちは、人間の創造性を強化するためのAIツールを引き続き構築していますが、アーティストが周囲のエコシステムを信頼した場合にのみ成功することがわかっています」とYouTubeは述べています。",
+      "score": 19
+    },
+    {
+      "id": "4cfe2b6a99c68aa6",
+      "title": "King’s AI principles developed with tech leaders avoid copyright",
+      "url": "https://musically.com/2026/12/07/kings-ai-principles-developed-with-tech-leaders-avoid-copyright/",
+      "summary": "Exciting news: Britain’s King Charles recently “convened leading voices from the artificial intelligence sector” to draw up a set of principles “to ensure that the future development and deployment of artificial intelligence serves human dignity and benefits societies”.",
+      "published": "2026-12-07T14:00:00.000Z",
+      "source": "Music Ally",
+      "sourceId": "musically",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "キングがテクノロジーリーダーと共同で策定したAI原則は、著作権を回避",
+      "summaryJa": "嬉しいニュースです。英国のチャールズ国王は最近、「人工知能分野の有力な意見を持つ人々を招集」し、「人工知能の将来の発展と展開が人間の尊厳に役立ち、社会に利益をもたらすことを確実にする」ための原則を策定しました。",
+      "score": 19
+    },
+    {
+      "id": "da9034565aaecafb",
+      "title": "YouTube is barring fully-AI music from its subscription payouts",
+      "url": "https://musically.com/2026/12/07/youtube-is-barring-fully-ai-music-from-its-subscription-payouts/",
+      "summary": "The dominoes are falling when it comes to the biggest music-streaming services toughening up their rules for AI-generated music. But are they moving as fast and as far as the music industry would like? That remains a debate.",
+      "published": "2026-12-07T13:30:00.000Z",
+      "source": "Music Ally",
+      "sourceId": "musically",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "YouTubeが、完全にAIで作られた音楽のサブスクリプション収益分配を禁止",
+      "summaryJa": "最大の音楽ストリーミングサービスが、AI生成音楽に関する規則を厳格化する動きが次々と起こっています。しかし、音楽業界が望むほど迅速かつ徹底的に対応しているのでしょうか？それは議論の余地のあることです。",
+      "score": 12
+    },
+    {
       "id": "411867d16a18d817",
       "title": "The Ivors Academy Confirms AI-Generated Music Ineligible for 2027 Awards: See Full Rule Changes",
       "url": "https://www.billboard.com/pro/the-ivors-academy-2027-awards-eligiblity-artificial-intelligence/",
@@ -306,6 +539,20 @@
       "titleJa": "アイヴァーズ・アカデミーが、AI生成音楽は2027年の賞の対象外であることを確認：規則変更の全容を見る",
       "summaryJa": "アカデミーは以前、受賞作品の90%が人間の創作物であることを条件としていました。",
       "score": 12
+    },
+    {
+      "id": "aedb7bfdca4d4c1f",
+      "title": "AI音楽、主要プラットフォームでラベルなしに流通…報告書「表示の一貫性なし」",
+      "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTFAxeW1pYzk4QTVyZ2xiV3FYTEJsLUZjVXVJd3NDNXNxaGw4d3dNcjFIeEtUdzVRRU5HX3AtaG1tNGl5QXh6Sm5fSXJJa2RQcy03UVZhWjVVcUpkdDR2WFYtak5IWVJuMlY5RnVkTW5iRVRqZVF0?oc=5",
+      "summary": "",
+      "published": "2026-12-07T07:25:00.000Z",
+      "source": "BigGo ファイナンス",
+      "sourceId": "gnews-ja-aimusic",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 15
     },
     {
       "id": "9bc73757d3b4363d",
@@ -388,8 +635,8 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 2,
-      "score": 34
+      "coverage": 3,
+      "score": 42
     },
     {
       "id": "7b0d6292add65aeb",
@@ -402,8 +649,8 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 2,
-      "score": 23
+      "coverage": 3,
+      "score": 31
     },
     {
       "id": "c273a065fed0d772",
@@ -472,10 +719,10 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 5,
+      "coverage": 6,
       "titleJa": "YouTubeがAI音楽の収益化を停止",
       "summaryJa": "YouTubeは、そのプラットフォーム全体でAIが生成した音楽の収益化を停止しています。この動きは、TidalやDeezerなどの他のストリーミングプラットフォームが、AIによって完全に生成された音楽のほとんどをロイヤルティプールから削除する措置を講じた後に続くものです。また、アーティストの声を盗用するAIによる模倣をフラグ付けするための、新しい類似性検出ツールも導入されます。YouTubeにはすでに動画の類似性検出機能がありましたが、",
-      "score": 43
+      "score": 38
     },
     {
       "id": "496ef27acb3193ff",
@@ -587,7 +834,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 11,
+      "coverage": 13,
       "score": 43
     },
     {
@@ -660,8 +907,23 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 8,
+      "coverage": 9,
       "score": 34
+    },
+    {
+      "id": "2a312ea7e32e9c10",
+      "title": "BMG and Suno Reach Licensing Deal for AI Music Model",
+      "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9yOWlkQUVGWmRHYlFKdTlqZlZxNFZEaDRkY0JfTmZITl9YZ3hBSmNHa3FOa2w1Z3R6Q3B3bEFXWEdvMVQyd0VCSGtiSG5LRGRXOVJScWxQaDJTN09CUnlfZkF2aW5FUGNzenR5SnhvZ2VsT1JydEE?oc=5",
+      "summary": "",
+      "published": "2026-12-05T10:33:50.000Z",
+      "source": "Billboard",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "BMGとSunoがAI音楽モデルのライセンス契約を締結",
+      "score": 16
     },
     {
       "id": "af1904f40629937b",
@@ -718,7 +980,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 18,
+      "coverage": 20,
       "score": 45
     },
     {
@@ -748,7 +1010,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 11,
+      "coverage": 12,
       "titleJa": "YouTubeがAI音楽の収益化を停止し、音声のAIディープフェイク検出システムを導入",
       "summaryJa": "YouTubeのワリード・ディアブ氏が新しいインタビューで、同社がプラットフォーム上でのAIの有害な使用を規制するために新たに推進している取り組みについて説明しています。",
       "score": 38
@@ -780,7 +1042,7 @@
       "category": "global",
       "lang": "en",
       "coverage": 1,
-      "score": 7,
+      "score": 3,
       "titleJa": "AIが音楽を変える中で、アーティストを保護し、報酬を提供する方法"
     },
     {
@@ -796,7 +1058,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "YouTubeがプラットフォーム全体でAI生成音楽の収益化を停止し、音声ディープフェイクを検出するツールを導入",
-      "score": 14
+      "score": 10
     },
     {
       "id": "349efd8cea5485c7",
@@ -810,7 +1072,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 30
+      "score": 26
     },
     {
       "id": "384ba46f1b9beddb",
@@ -826,7 +1088,7 @@
       "coverage": 1,
       "titleJa": "DistroKidが、Universalが競合他社を「妨害」するために提起したと主張し、UMGの「AIスロップ」訴訟を棄却するよう裁判所に求める",
       "summaryJa": "「UMGのAIの潜在的なリスクに関する主張は、法的に認識可能な著作権侵害または欺瞞的な取引慣行の申し立てを述べておらず、述べることもできないUMGの訴状を救済することはできません」とDistroKidの訴訟要旨には記されています。",
-      "score": 14
+      "score": 10
     },
     {
       "id": "2f893cf3d9a6f4f7",
@@ -841,7 +1103,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "映画におけるAI音楽の深刻化する危機を探る新しいポッドキャスト",
-      "score": 7
+      "score": 3
     },
     {
       "id": "2983a1761293fc91",
@@ -855,7 +1117,7 @@
       "category": "global",
       "lang": "en",
       "coverage": 1,
-      "score": 16,
+      "score": 12,
       "titleJa": "SpotifyのDistroKidへの2億3,000万ドル（約350億円）の予期せぬ windfallから、Sunoのデンマークの法廷闘争まで… MBWのウィークリー・ラウンドアップ",
       "summaryJa": "ここ数日の主な見出し..."
     },
@@ -873,7 +1135,7 @@
       "coverage": 1,
       "titleJa": "2026年AIソングコンテストが人間のミュージシャンの創造性を示す",
       "summaryJa": "金曜日の朝を爽快な音楽で始めたいなら、先日開催されたAIソングコンテストの決勝戦で披露された、生成AIコレクティブ「Dadabots」のライブパフォーマンスをぜひお試しください。これは、ステージ上でノートパソコンを使い、Sunoにプロンプトを入力するようなものではまったくありません。",
-      "score": 16
+      "score": 12
     },
     {
       "id": "0fc9de2b92af70fe",
@@ -1084,7 +1346,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 15,
+      "coverage": 16,
       "score": 30
     },
     {
@@ -1156,7 +1418,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 14,
+      "coverage": 15,
       "score": 46
     },
     {
@@ -1259,7 +1521,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 20,
+      "coverage": 21,
       "titleJa": "SunoがホリデーミュージックのAIリミックスをリリース",
       "summaryJa": "Sunoのユーザーは、パブリックドメインの楽曲を使用して、生成AIで「ジングルベル」、「ひいらぎ飾ろう」、「きよしこの夜」などのクリスマス定番曲を新たにアレンジできるようになりました。",
       "score": 47
@@ -1347,7 +1609,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 17,
+      "coverage": 18,
       "score": 30
     },
     {
@@ -1492,7 +1754,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 21,
+      "coverage": 22,
       "score": 30
     },
     {
@@ -1576,7 +1838,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 15,
+      "coverage": 16,
       "score": 40
     },
     {
@@ -1591,7 +1853,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 6
+      "score": -3
     },
     {
       "id": "0d8541bcec458a90",
@@ -1605,7 +1867,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 6
+      "score": -3
     },
     {
       "id": "7e909a71ee549849",
@@ -1619,7 +1881,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 6
+      "score": -3
     },
     {
       "id": "597a2b988f985f61",
@@ -1635,7 +1897,7 @@
       "coverage": 1,
       "titleJa": "MBWポッドキャスト：ワーナーの大躍進、TidalのAI禁止、そして2027年の展望",
       "summaryJa": "今すぐこちら、またはお好みのポッドキャストプラットフォーム（Spotify、YouTube、Apple Podcastsなど）で視聴/聴取できます。",
-      "score": 3
+      "score": -6
     },
     {
       "id": "7b665408c6c0182a",
@@ -1651,7 +1913,7 @@
       "coverage": 1,
       "titleJa": "オランダのPROであるBumaStemraが、AI音楽企業YourNeuroTuneを訴える予定",
       "summaryJa": "最新のAI音楽訴訟がオランダで起こりつつあります。著作権管理団体のBumaStemraが、スタートアップ企業のYourNeuroTuneと争うことになっています。この記事はMusic Allyからのものです。",
-      "score": 3
+      "score": -6
     },
     {
       "id": "fa0321ae57683e25",
@@ -1748,7 +2010,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 36,
+      "coverage": 37,
       "score": 21
     },
     {
@@ -2105,6 +2367,20 @@
       "score": -3
     },
     {
+      "id": "77051470e418cee7",
+      "title": "AIと楽曲制作（中） 細かい編集、対応できない:音楽人・井上裕治",
+      "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE5jN0RCRzduOFNRTlZzOE1lQlFSakpUQUlXUWxWUTN0WWk5dENYdTdyOFJhNFlvRnl6NFltcFBnNk8xbjJzbDVoMjhRUHZENm1OZGxFQ0hKaW9NcUE0VHFkWjdiRlFHcUJV?oc=5",
+      "summary": "",
+      "published": "2026-11-26T08:00:00.000Z",
+      "source": "福島民友新聞社",
+      "sourceId": "gnews-ja-suno",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": -3
+    },
+    {
       "id": "6718cc41063ce182",
       "title": "オランダの著作権管理団体BumaStemra、AI音楽企業YourNeuroTuneに商業供給の停止を要求",
       "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTFBzbUx4RS13d2NiMzItNG5acjR3MjFXVXZabW83YnAyUlRlVm9DTjlvaDktMUlpWlFNVm0tTEdjOWkwYzBkOHh6Z3BfNHFacHNmbk40VnNxTnhTb0Q0ZjlwRUFOaG4zZw?oc=5",
@@ -2147,21 +2423,6 @@
       "score": 4
     },
     {
-      "id": "34db7e6c1f0a0254",
-      "title": "Why I Switched to AI Music for My YouTube Videos",
-      "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxPbndyMVFBMng5TFl0U0liNDcwaE1qaUdMa0hPUVg5Z2VWOHFueGMyRUhzWEZSSVIzWmktbnY1NmRpdktjeURCUkUwSDZranJ3X1cwS29BX1NFRzNjM0dXZG92aVlFZGRja3JmYXJZcFpKY1Zvbm1ha2hna0JZQUJweG5UNUtzNkhZVmJsNEZnQ3ZialdJcnBWN2xvdW1SNGlQVjZQYUxXV0hHVkU?oc=5",
-      "summary": "",
-      "published": "2026-11-26T03:01:29.000Z",
-      "source": "Fstoppers",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "score": -6,
-      "titleJa": "YouTube動画にAI音楽を採用した理由"
-    },
-    {
       "id": "01e55ebca87bdbf1",
       "title": "海外の音楽配信サービス、AI生成楽曲の一律禁止を発表。約2700万曲を削除へ",
       "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTFBPdHg1SWhFWkpsS1otVVVQR3dURnJzUmI3LUtDaF9hMWZEenFodTUySlJPa1owU1YyYzBFRS12d05QT1VqNlJmMkFzT3V3U0Ztd011clp5ZWZEeXE2LXNGM2xTc1hONzVEczl1YTBwQQ?oc=5",
@@ -2174,20 +2435,6 @@
       "lang": "ja",
       "coverage": 3,
       "score": 31
-    },
-    {
-      "id": "77051470e418cee7",
-      "title": "AIと楽曲制作（中） 細かい編集、対応できない:音楽人・井上裕治",
-      "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE5jN0RCRzduOFNRTlZzOE1lQlFSakpUQUlXUWxWUTN0WWk5dENYdTdyOFJhNFlvRnl6NFltcFBnNk8xbjJzbDVoMjhRUHZENm1OZGxFQ0hKaW9NcUE0VHFkWjdiRlFHcUJV?oc=5",
-      "summary": "",
-      "published": "2026-11-26T02:25:00.000Z",
-      "source": "福島民友新聞社",
-      "sourceId": "gnews-ja-suno",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": -3
     },
     {
       "id": "bc50a9468692315c",
@@ -2457,7 +2704,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 34,
+      "coverage": 35,
       "score": 39
     },
     {
@@ -3091,6 +3338,21 @@
       "summaryJa": "『The Binding of Isaac: Repentance Plus』は、ゲームのあるセグメントでAI音楽が使用されていることが判明した後、ここ数日間Steamでレビュー爆撃を受けています。RedditユーザーのShweetsStuffさんが、『グランド・セフト・オート』をテーマにしたセクションで使用されている楽曲を発見しました。Sunoのメタデータを含む複数の音声ファイルが見つかり、それらは"
     },
     {
+      "id": "34db7e6c1f0a0254",
+      "title": "Why I Switched to AI Music for My YouTube Videos",
+      "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxPbndyMVFBMng5TFl0U0liNDcwaE1qaUdMa0hPUVg5Z2VWOHFueGMyRUhzWEZSSVIzWmktbnY1NmRpdktjeURCUkUwSDZranJ3X1cwS29BX1NFRzNjM0dXZG92aVlFZGRja3JmYXJZcFpKY1Zvbm1ha2hna0JZQUJweG5UNUtzNkhZVmJsNEZnQ3ZialdJcnBWN2xvdW1SNGlQVjZQYUxXV0hHVkU?oc=5",
+      "summary": "",
+      "published": "2026-11-22T17:15:40.000Z",
+      "source": "Fstoppers",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "score": -6,
+      "titleJa": "YouTube動画にAI音楽を採用した理由"
+    },
+    {
       "id": "f2b3f422046ae417",
       "title": "PLAVEをAI音楽グループと誤認したユニセフ韓国事務所は、緊急に謝罪すべきである。",
       "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxOTTVaaVIxcUlvSEN3UU42WEhkMXVPaE1sVml1THZydHlYS0hoWlhud1YxN0NVR3l0TkVpRXBtTDZmbjZpNEJ5LTJCU2RrMjRRX3BZUzc2TEVxNUo4b3ZMaU9sVk9hSzhDWkdLaTVVb3VJZXJVR1hoeEFCTGExNVdSazF4dE5pdmhYUURueXk2bXdDbm8?oc=5",
@@ -3528,7 +3790,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 86,
+      "coverage": 87,
       "score": 41
     },
     {
@@ -3542,7 +3804,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 66,
+      "coverage": 67,
       "titleJa": "UMGとソニーが、Suno訴訟におけるDistroKidに対する召喚状請求を撤回。ディストリビューターがAI検出文書を提出したため",
       "summaryJa": "レーベルは、AI生成とフラグ付けされたDistroKidの楽曲の数、Sunoに帰属された楽曲の数、およびそれらの楽曲がどれだけの収益を上げたかに関するデータを求めていました。",
       "score": 27
@@ -3782,7 +4044,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 138,
+      "coverage": 140,
       "score": 41
     },
     {
@@ -3796,7 +4058,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 60,
+      "coverage": 61,
       "score": 34,
       "titleJa": "DistroKid、Sunoの著作権訴訟を受けてUMGとソニーにAIアップロードデータを提供。当初は拒否",
       "summaryJa": "この大手DIYディストリビューターは、UMGとSonyがコンプライアンスを強制するために法的措置を講じた後、データ提出を求める召喚状に応じました。"
@@ -3890,7 +4152,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 50,
+      "coverage": 51,
       "titleJa": "ユニバーサルとソニーが、Sunoによる2件目の訴訟を凍結する動きに反対。Sunoの最新のAIモデルが少なくとも2028年まで審査を免れる可能性があると警告",
       "summaryJa": "レーベル各社は、6万件を超える録音物の所有権の証明を延期することを申し出ましたが、v6のトレーニング方法に関する証拠開示を今すぐ開始することを望んでいます。",
       "score": 27
@@ -4013,7 +4275,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 25,
+      "coverage": 26,
       "titleJa": "エルヴィス・プレスリーの権利者がSunoに対する訴訟を修正し、著作権を侵害しているとされるAI楽曲を100曲以上追加",
       "summaryJa": "修正された訴状は、著作権侵害を主たる訴因としており、Sunoが訴訟の対象となる859曲すべてにおいて侵害となるアウトプットを作成したと主張しています。",
       "score": 34
@@ -4299,7 +4561,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 76,
+      "coverage": 77,
       "titleJa": "SunoがAbleton LiveにAIステムを組み込むアプリ「Bridge」をリリース",
       "summaryJa": "リリース時点では、Mac上のAbleton Live 12でのみ動作し、Suno Premierのサブスクリプションが必要です。",
       "score": 38
@@ -4649,7 +4911,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 52,
+      "coverage": 53,
       "titleJa": "Reservoir、SunoとAnthropicに対する著作権訴訟を合わせて2,500曲以上に拡大",
       "summaryJa": "Reservoirは10月に2つのAI企業を最初に訴えました",
       "score": 34
@@ -5584,7 +5846,7 @@
       "via": "Googleニュース",
       "category": "global",
       "lang": "en",
-      "coverage": 104,
+      "coverage": 105,
       "titleJa": "エルビス・プレスリーの著作権所有者がAIミュージックジェネレーターをライセンス、著作権侵害で訴える",
       "score": 25
     },
@@ -5833,7 +6095,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 110,
+      "coverage": 111,
       "titleJa": "エルビスとエミネムの権利所有者がスノを訴えている",
       "summaryJa": "Sunoはさらに別の訴訟に直面しています。エルヴィス・プレスリーの音楽の著作権者のグループとエミネムの最大のレコードのいくつかの出版社は、AI音楽会社がそれらのアーティストを模倣した音楽と歌詞を違法に生成していると主張して訴えている。Presley訴訟の弁護士は、Sunoがテネシー州の",
       "score": 34
@@ -5940,258 +6202,6 @@
       "coverage": 1,
       "titleJa": "エルヴィス・プレスリー・エンタープライズ、AI音楽ジェネレーターのSunoを著作権侵害で訴える",
       "score": 10
-    },
-    {
-      "id": "b2b2f8bcb4d03a65",
-      "title": "Ferndale's Eight Mile Style Sues Suno for $41M Over Eminem AI Training Claims",
-      "url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxNUzdoZ0xqQUJrd3VQVU12UlAwalp6Y3F0RnFBek1JZ3Q2bmJKcDJRMDgwU3Z0aXNaQ0xGQ0NRcDVyYktUdGhCSV9jM2U5c2lHT2J2S0ZtRldNd0tnbXN4LV9JaDUtb1N0Q3RJRTd3WlA2Q2F0UjMwbi1YVVBsTjJYWWpqNVk4dk1XQ1p0eWJ4UjJ0ZmZXYjFZYzR2WV9JZGZ5TGE3MVN3MFpKZw?oc=5",
-      "summary": "",
-      "published": "2026-11-07T22:47:12.000Z",
-      "source": "Hoodline",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "ファーンデールのエイトマイルスタイルは、エミネムAIトレーニングクレームのためにスノを$ 41 Mで訴えます",
-      "score": 3
-    },
-    {
-      "id": "664051fa70be9bd9",
-      "title": "Eight Mile Style Sues Suno Over 269 Eminem Songs [2026]",
-      "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPWTJXZEtWM3IyUGthOTh2TVdjNkNSbFdZOWdSMHRIdjRZbWx0Y1RPR0NVZUhYaHRxME5LQ1BhWGFxVkItOVVaM3dTdkt5QVVqZ194TUN3b3hKMDBMX1JINUQyVE1DWGRFNFdGcVhTdDFLQS12Zkpad0Q2a1BkaDlyZXhIRkNuNFdV?oc=5",
-      "summary": "",
-      "published": "2026-11-07T18:48:51.000Z",
-      "source": "shattered.io",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "エミネムの269曲を超えるエイトマイルスタイルがスノーを訴える[2026]",
-      "score": 3
-    },
-    {
-      "id": "a7f9a72e6e947baf",
-      "title": "Splice Create Combines A Full DAW With Integrated Sound Library & AI Assistance",
-      "url": "https://www.synthtopia.com/content/2026/11/07/splice-create-combines-a-full-daw-with-integrated-sound-library-ai-assistance/",
-      "summary": "Splice has introduced Create, a new digital audio workstation that combines its extensive sample library, virtual instruments and effects with AI-assisted production tools and interactive tutorials.… Read More Splice Create Combines A Full DAW With Integrated Sound Library & AI Assistance",
-      "published": "2026-11-07T17:53:24.000Z",
-      "source": "Synthtopia",
-      "sourceId": "synthtopia",
-      "via": null,
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "Splice Createは、完全なDAWと統合されたサウンドライブラリとAIアシスタンスを組み合わせています",
-      "summaryJa": "Spliceは、その豊富なサンプルライブラリ、仮想楽器、エフェクトとAI支援の制作ツール、インタラクティブなチュートリアルを組み合わせた新しいデジタルオーディオワークステーションであるCreateを導入しました。…続きを読むSplice Createは、完全なDAWと統合されたサウンドライブラリとAIアシスタンスを組み合わせています",
-      "score": -6
-    },
-    {
-      "id": "bf519320a2a2517e",
-      "title": "115 suno DJMIX (Lyric Video）歌詞入り",
-      "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE1GMXRYZThQMjdCTFFWMmxsV1c5TjBTQUhwTmYwNmlZTzdRRFE3LU1UeFNBS2ctYWVyWWN1U01JRlZoa21BT2xiVzJfckpKaGlDdUNHOV9ydllzbmhG?oc=5",
-      "summary": "",
-      "published": "2026-11-07T16:13:23.000Z",
-      "source": "YouTube",
-      "sourceId": "gnews-ja-suno",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": 6
-    },
-    {
-      "id": "e04fefdbbbbbbc2c",
-      "title": "Elvis Presley Rights Owners Sue Suno Over AI Voice Cloning: ‘Elvis’ Identity Was Stolen’",
-      "url": "https://www.billboard.com/pro/elvis-presley-ai-voice-cloning-lawsuit-suno/",
-      "summary": "The singer's legendary voice is at the center of a cutting-edge lawsuit that aims to hold the AI firm legally liable for allowing users to create knockoff vocals.",
-      "published": "2026-11-07T15:38:11.000Z",
-      "source": "Billboard",
-      "sourceId": "billboard",
-      "via": null,
-      "category": "global",
-      "lang": "en",
-      "coverage": 43,
-      "titleJa": "エルヴィス・プレスリーの権利所有者、AIボイスクローニングをめぐるスー・スノ：「エルヴィスのアイデンティティが盗まれた」",
-      "summaryJa": "この歌手の伝説的な声は、ユーザーがノックオフボーカルを作成できるようにするためにAI企業に法的責任を負わせることを目的とした最先端の訴訟の中心にあります。",
-      "score": 34
-    },
-    {
-      "id": "68f3a6e3a75a6821",
-      "title": "Sampleson Wavefinder Uses Local AI To Search Audio Libraries By Sound",
-      "url": "https://www.synthtopia.com/content/2026/11/07/sampleson-wavefinder-uses-local-ai-to-search-audio-libraries-by-sound/",
-      "summary": "Rather than relying on filenames or manually assigned tags, Wavefinder analyzes audio files and ranks them by similarity to a text description or reference recording.… Read More Sampleson Wavefinder Uses Local AI To Search Audio Libraries By Sound",
-      "published": "2026-11-07T14:00:57.000Z",
-      "source": "Synthtopia",
-      "sourceId": "synthtopia",
-      "via": null,
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "Sampleson Wavefinderは、ローカルAIを使用してサウンドでオーディオライブラリを検索します",
-      "summaryJa": "ファイル名や手動で割り当てられたタグに依存するのではなく、Wavefinderはオーディオファイルを分析し、テキスト説明や参照録音との類似性によってランク付けします。…続きを読むSampleson Wavefinderは、ローカルAIを使用してサウンドでオーディオライブラリを検索します",
-      "score": -6
-    },
-    {
-      "id": "58e05e8f29e0c0ea",
-      "title": "AIがAIと対峙する曲「It’s AI」ミュージックビデオをプレミア公開（音楽ナタリー）",
-      "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE41cFp3UmY4cWtUakd0cmRTbzhIcGhlbV94NHNNWUlKYmVCNHlpNWRvRUQ3LUVKS2RwaFM4M0YtV0VkSjlNTHJQejhNTlVzY2huQm9HRW83dXY3Y01QT0EwMnRpdEZfdXdaczRXTGotNEpfUDhpMzBpRzhvTGR5ckk?oc=5",
-      "summary": "",
-      "published": "2026-11-07T09:00:32.000Z",
-      "source": "Yahoo!ニュース",
-      "sourceId": "gnews-ja-aimusic",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": 8
-    },
-    {
-      "id": "66bfc3e9a4cffa5c",
-      "title": "Eminem publisher Eight Mile Style has sued the AI music platform Suno for $41 million, claiming the rapper's music was illicitly used for training. See link below ⬇️ 📸 Theo Wargo, Getty Images",
-      "url": "https://news.google.com/rss/articles/CBMi3wFBVV95cUxNNkFNQjNZTW1JZDYzYnd2b1gyQ0tBOE9FYk9oTVcyR3hQc2RCejR0ZHJkNVBZUno4cjRqSHBXUUhNclgwd3dCcEljTGtiZ01pWGVGYlIyNEV5Nm1oUm5lN3I3ck1ZemFRUjJxNXp2UTV3aWJ6RXk4eFNtZHZEYmlvR2ZGaFg2bTR4WWtwQ09ZMVlfTHZ6U1k2ZzN0TEFxMmFJSzVGYzNYU2VkSkYxam83UkNFakctRE8yUUhIWjYwVm9WRHgzeTAwXzJRYkt6TVhNZm96WVZQYk4tRC1hLXZB?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "Facebook",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "Eminemの出版社であるEight Mile Styleは、AI音楽プラットフォームSunoを4100万$で訴え、ラッパーの音楽がトレーニングのために不正に使用されたと主張している。⬇️ 📸Theo Wargo、Getty Imagesの下のリンクを参照してください",
-      "score": 3
-    },
-    {
-      "id": "650cfd49df72eb53",
-      "title": "Elvis Music Owners, Eminem Publisher File Sprawling New Lawsuits Against AI Music Generator Suno: ‘The Next Elvis Won’t Pick Up a Guitar’",
-      "url": "https://news.google.com/rss/articles/CBMikgFBVV95cUxQY29vaGFSTlN1SWJTTWpWcVdiTWZaTWppNlFJanZGR1d0S3A2Vm1LVjVGWFNiODB1TkJWc3pQUGQyWHF2SWR1Zk9lX09WRm9GTm12UHh4bTlpdXkxQkpidF8wRm5yTWI4X29IenM1NmtGOC0tSUdfOTRSaEtsTkl3eVZtbkFfUTUtTDVjbWU1cWRrdw?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "Variety",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "エルヴィス・ミュージック・オーナーズ、エミネム出版社、AIミュージック・ジェネレーター・スノーに対する新たな訴訟を起こす：「次のエルヴィスはギターを拾わない」",
-      "score": 3
-    },
-    {
-      "id": "03e47406e025496d",
-      "title": "AI platform reproduced Michigan music publishers' copyrighted works without authorization, lawsuit says",
-      "url": "https://news.google.com/rss/articles/CBMijAFBVV95cUxNN3NEUjkxX25lTGgzYXJtdG9nazU3VzRHMENEWG9RVjg3RndNajVWS1VPWHdBOXV6R3JoWE51RlJ1NGdSM3JXWFpQN1hKZmxEU2ZxYjU0S3BTNDhoYTFHd0Q3bHFrQTdlSFRlaTBOTEMydmRvcEpaeGU1dktFekp2VTZ4QjhvZUYyT1ZQRg?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "CBS News",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 4,
-      "titleJa": "AIプラットフォームは、許可なくミシガン州の音楽出版社の著作物を複製したと訴訟は述べている",
-      "score": 18
-    },
-    {
-      "id": "7335b637f8e56eb2",
-      "title": "ないものねだり ★★★★ #ai #音楽 #suno #オリジナル曲 #hiphop #GOLDENTORTOISE",
-      "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE13ODQ4U2dBYjk2ZkRmeC0xLUp5NFprQTJLVERoLXhOcmFuLXBkRzU3TWpFWG9XZ1pkWmVzNGdUQVZqRlNQUEZaVGpGNDlsd1BEaWVPbE1LcVU0ZXpI?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "YouTube",
-      "sourceId": "gnews-ja-suno",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": 6
-    },
-    {
-      "id": "3d19a004ef396011",
-      "title": "Soundverse AI – AI音楽スタジオ、対話による制作、マルチトラック編集",
-      "url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxQdGZTdVNJQW9oeDZQWll4S1RKcUpqdWVpUzk1cG04UFVGSlFEQXVSQ216OEY4UXBfUVVCOVBLT0RPVG1ZaGc3dUFqTElUYkFGUmNZaE5IbjNxMjUxMndkNzE4SXZxV2NNWWFZUVdYUC1tUlNIdFpwS0hMRVZvTHh5WUhxako2VzFGWWRpb2VSTDRhNjRrU1VzbDh6QW5JT0lNalR5WQ?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "quasa.io",
-      "sourceId": "gnews-ja-aimusic",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": -3
-    },
-    {
-      "id": "b447827327e0ee9d",
-      "title": "エルヴィスの権利保有者とエミネムの音楽出版社、AI音楽生成サービスSunoを提訴",
-      "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxPZ29VZUpfbF85eV9LbTZ6RVBOd2cxSnRCUE96MlNfRGJwYzA5Nkc3TG1FR3RQZDFMT2htMUdjOWViZEN1QXBXTnRuZ0xtTW1LNGV3Z0c2WnRKTUZ4YWJibkFVZVZ6WnloQTF6c0RRTlBBdUtseEgwckhIRUNvQUpJejdBV05ySkVKTXNGN3BOYlNoZXE2UlJZU1NZbGZwY09Y?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "Mezha.net",
-      "sourceId": "gnews-ja-suno",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": 13
-    },
-    {
-      "id": "70aa57db13670213",
-      "title": "Elvis Presley Enterprises suing AI music generator company over copyright infringement",
-      "url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxQa0x0STBhcWpOek56dkwzalZicnprVVNRQmMwVGIzZFV1NWd1UXJHZlZ3SVU5cUtHbGprZ3BoV3BxaDZKMEhqZVhBMmt4SDE4d3Zia1VtamdYMzBBdDlaWllkQjI1bTByakxIcGNQQzV1eTQydml1ZXZYdDZyX250QkI0bE1qMU5RczBFeTlUaVU2NkhCSlNVRG1aRjFGSWtZTDlhWU5CMU5uNmJfbUhkMmVqcDFqMTh2ZEpPWklXWVdwbnQwZWZz?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "localmemphis.com",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "エルヴィス・プレスリー・エンタープライズ、AIミュージックジェネレーター企業を著作権侵害で訴える",
-      "score": 1
-    },
-    {
-      "id": "a9a509ce89855f3e",
-      "title": "Elvis Presley’s music owners file new lawsuit against AI music generator",
-      "url": "https://news.google.com/rss/articles/CBMiogFBVV95cUxNWTlheDRXY1BBUTBpT2hpRXNEZExYdkV4Q0lWeGRwaDdmUEp3cHVxS0hSUHBGZnl1UjV1b1cwRlloS0dxam9qVE95WlM1RzNMd2dJeEZmQklxUXBxUFRybkY2cGxJVnV4Mk5xT2N6dnphYVEzUlhBSTBGaC1HczllTHUzc3VWUVdKQ3F6QkxSbHEtZ1lyZEYyQVR5NVdVXy1FUkHSAacBQVVfeXFMT3Z1MFlKc2thRkl2LVc3V254RE5CYTVhQ2VHVXZXQ2YxQzl6WUxiRmtQVmtaX1pTNWZkSEljYjljTTFKY05uS1ZONU9UVGdOV2p3LTZJamtBRHFkQmIzMXJUZEkzN055dEg4OWZ0WHpucXpnQ3J4S1M5TnFFU2RhUHJjYlVxUEUzdHViVXZySlA0OEtSN2QwVDE2VUh6V1RCeG5kSFFsbEE?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "WREG.com",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 26,
-      "titleJa": "エルビス・プレスリーの音楽所有者がAIミュージックジェネレーターに対して新たな訴訟を起こす",
-      "score": 18
-    },
-    {
-      "id": "2b28dd6279c04539",
-      "title": "Elvis Estate, Eminem Publisher File Lawsuits Against AI Startup Suno",
-      "url": "https://news.google.com/rss/articles/CBMikgFBVV95cUxQY29vaGFSTlN1SWJTTWpWcVdiTWZaTWppNlFJanZGR1d0S3A2Vm1LVjVGWFNiODB1TkJWc3pQUGQyWHF2SWR1Zk9lX09WRm9GTm12UHh4bTlpdXkxQkpidF8wRm5yTWI4X29IenM1NmtGOC0tSUdfOTRSaEtsTkl3eVZtbkFfUTUtTDVjbWU1cWRrdw?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "Variety",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "Elvis Estate、Eminem出版社、AIスタートアップSunoに対する訴訟",
-      "score": 3
-    },
-    {
-      "id": "db789ddb6cff8466",
-      "title": "SunoがMIDIアップロードに対応、音符通りの再現から編曲の指示まで可能に",
-      "url": "https://news.google.com/rss/articles/CBMiQkFVX3lxTE5QMktMdlB4c2JZQWg5NnZnQkswUlQ5Ny1xdlU3WUVRT1ZGU21PUnUzVlFMbDF6NndJcUdGUkFkMmVjUQ?oc=5",
-      "summary": "",
-      "published": "2026-11-07T08:00:00.000Z",
-      "source": "shiritomo",
-      "sourceId": "gnews-ja-suno",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": 6
     }
   ]
 }
