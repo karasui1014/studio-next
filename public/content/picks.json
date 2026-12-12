@@ -1,8 +1,16 @@
 {
-  "generatedAt": "2026-12-12T06:14:10.881Z",
+  "generatedAt": "2026-12-12T10:51:58.001Z",
   "source": "https://www.toptal.com/developers/feed2json/convert?url=https%3A%2F%2Fkarasui.substack.com%2Ffeed",
-  "count": 11,
+  "count": 12,
   "items": [
+    {
+      "id": "domoai31livemv",
+      "title": "DomoAI×ナノバナナ3で、1枚の絵が「動くLive版MV」になる｜レイヤー分解・部分編集・背景透過の使い方",
+      "url": "https://karasui.substack.com/p/domoai31livemv",
+      "excerpt": "こんにちは、カラスイです。 12月8日にGoogleが発表した画像AI「ナノバナナ3（Nano Banana 3）」が、もうDomoAIで使えるようになりました。 これ、正直かなり来てます。何がすごいかというと、1枚の絵を「背景」「キャラ」「文字」のように、パーツごとに分けてくれるんです。今までは1枚の絵は1枚の絵でしかありませんでした。それが、パーツを別々に動かせる「素材」に変わります。 MVを作っている人ならピンとくると思うのですが、Live版の背景や、ジャケットを少しだけ動かすアニメーションなど、今まで手間がかかっていたところが一気にラクになります。 この記事では、ナノバナナ3で何がで…",
+      "image": "https://substackcdn.com/image/fetch/$s_!Ie5V!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F6a4f6ca3-289b-4de9-b52b-ccb1f6426580_1600x900.jpeg",
+      "published": "2026-12-11T23:05:13.000Z"
+    },
     {
       "id": "claudesunosuno-studio",
       "title": "ClaudeにSunoを自動操作してもらう方法｜曲作りからSuno Studioの編集まで",
