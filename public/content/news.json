@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-15T05:47:28.919Z",
+  "generatedAt": "2026-12-15T10:24:11.226Z",
   "count": 400,
-  "newCount": 37,
-  "translatedCount": 3,
+  "newCount": 22,
+  "translatedCount": 0,
   "ranking": [
     "82c7a71f1f010abe",
     "d9ee424f078cb041",
@@ -17,7 +17,7 @@
       "category": "jp",
       "ok": true,
       "fetched": 40,
-      "matched": 32,
+      "matched": 34,
       "error": null
     },
     {
@@ -34,8 +34,8 @@
       "name": "Google News (AI music)",
       "category": "global",
       "ok": true,
-      "fetched": 40,
-      "matched": 40,
+      "fetched": 0,
+      "matched": 0,
       "error": null
     },
     {
@@ -107,7 +107,7 @@
       "category": "global",
       "ok": true,
       "fetched": 15,
-      "matched": 6,
+      "matched": 5,
       "error": null
     },
     {
@@ -197,7 +197,7 @@
       "category": "jp",
       "ok": true,
       "fetched": 30,
-      "matched": 2,
+      "matched": 1,
       "error": null
     },
     {
@@ -455,7 +455,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 5,
+      "coverage": 6,
       "score": 81
     },
     {
@@ -515,7 +515,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 10
+      "score": 6
     },
     {
       "id": "f4c5d27d8ead81cd",
@@ -1012,7 +1012,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 50,
+      "coverage": 52,
       "score": 57
     },
     {
@@ -1059,7 +1059,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 33
+      "score": 24
     },
     {
       "id": "67d52d7cae002e5e",
@@ -1072,8 +1072,8 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 96,
-      "score": 39
+      "coverage": 100,
+      "score": 30
     },
     {
       "id": "20ad2f0590a27900",
@@ -1087,7 +1087,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 15
+      "score": 6
     },
     {
       "id": "2a312ea7e32e9c10",
@@ -1102,7 +1102,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "BMGとSunoがAI音楽モデルのライセンス契約を締結",
-      "score": 12
+      "score": 3
     },
     {
       "id": "a88d9d3c5f75b355",
@@ -1116,7 +1116,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 6
+      "score": -3
     },
     {
       "id": "79da2788daf33475",
@@ -1130,7 +1130,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 25,
-      "score": 30
+      "score": 21
     },
     {
       "id": "f2ce1839f134cd61",
@@ -1549,7 +1549,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 22,
+      "coverage": 23,
       "score": 32
     },
     {
@@ -1563,7 +1563,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 28,
+      "coverage": 29,
       "score": 21
     },
     {
@@ -1715,7 +1715,7 @@
       "title": "YouTube 完全にAIでつくられた楽曲を収益分配の対象外に",
       "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE50N1JpQ2VmQk0yaGI3b0ZqTFJNYV9YczJlRHNmOG1IQS1YUk5RNFpKNXNsWjJyaGVpczBGMUItbS1iNklkMGloWGVLV0FsOFhkNTV4WGZqckpqRnM4LWQ0?oc=5",
       "summary": "",
-      "published": "2026-12-06T04:20:00.000Z",
+      "published": "2026-12-06T08:00:00.000Z",
       "source": "NHKニュース",
       "sourceId": "gnews-ja-aimusic",
       "via": "Googleニュース",
@@ -1763,7 +1763,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 63,
+      "coverage": 64,
       "score": 30
     },
     {
@@ -1866,7 +1866,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 36,
+      "coverage": 37,
       "score": 21
     },
     {
@@ -1936,7 +1936,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 74,
+      "coverage": 76,
       "score": 32
     },
     {
@@ -2390,6 +2390,20 @@
       "lang": "ja",
       "coverage": 8,
       "score": 38
+    },
+    {
+      "id": "f94541fe054345d1",
+      "title": "AI曲初の「音楽番組1位」モムル「AIへの危機感、AIで突破」",
+      "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxQcUZqWExJazMxbG5tcWo4THFZTFowaWc1WTFGSGt6cS1BdFY1d1Q5cXRVXzJKOGVJanItMXFhbENuR21RTXBJaU5Zckl1WE1tTXJBRVNWOU92cWlnQXZNZ1loX2ZBNWxNa3dtNjc0MkpTS19wa1lxb01LUDhBbXpFNmN3S1lzOU0?oc=5",
+      "summary": "",
+      "published": "2026-12-03T08:00:00.000Z",
+      "source": "조선일보",
+      "sourceId": "gnews-ja-aimusic",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": -3
     },
     {
       "id": "019b75375ae6358c",
@@ -3024,7 +3038,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 4,
+      "coverage": 5,
       "score": 21
     },
     {
@@ -3047,8 +3061,22 @@
       "title": "AI楽曲が音楽番組1位、歌謡界騒然…ジェジュン苦言、TXTボムギュ「カチッ」",
       "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxObnRoWWMwMXBQeEpRc3BnV1p1ZHdid2lfd3h4aUR0ZTEtVmRhSjJjcTFYWmNGaXdtNkdMV3RmRktBT3hQcXNJY2V5d2J3UGVLSE52bG10bkI3RE5wc1lXa0tBby01ZkpmLWZ2Z2QtSmZVdVpIWThfYzlBS3hBYm9VbGM4MW9rLVE?oc=5",
       "summary": "",
-      "published": "2026-11-30T04:45:00.000Z",
+      "published": "2026-11-30T08:00:00.000Z",
       "source": "조선일보",
+      "sourceId": "gnews-ja-aimusic",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": -3
+    },
+    {
+      "id": "bc68b769f33d6e7e",
+      "title": "ジェジュン「歌手たちが気の毒」→TXT「カチッ」…AI音源が「音楽番組1位」の波紋【突破口】",
+      "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE85MkR0TVRmQVlVRGhIMTVHaElrY2F2YzBmRTEtMy04T2lvOEpEZlF4amJ5eTBybjZwZzU4QldwTHBrd0hHOXFSMWE4N3luYTVz?oc=5",
+      "summary": "",
+      "published": "2026-11-30T08:00:00.000Z",
+      "source": "매일경제",
       "sourceId": "gnews-ja-aimusic",
       "via": "Googleニュース",
       "category": "jp",
@@ -3081,7 +3109,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 57,
+      "coverage": 59,
       "score": 21
     },
     {
@@ -3506,7 +3534,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 53,
+      "coverage": 54,
       "score": 30
     },
     {
@@ -4921,7 +4949,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 115,
+      "coverage": 116,
       "score": 41
     },
     {
@@ -5175,7 +5203,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 188,
+      "coverage": 190,
       "score": 41
     },
     {
@@ -6190,35 +6218,6 @@
       "lang": "ja",
       "coverage": 1,
       "score": 6
-    },
-    {
-      "id": "89a1858959114adc",
-      "title": "Will the Real Artist Please Stand Up? Suno Sued Over Elvis and Eminem Music.",
-      "url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxQMFFJOTRLakN0dDFadjNOYndUaUVMRnlFOG5sU3J2cGJ6UWF5OXByM1hHazhhZ2prWXlBanZpMzk3eVdRNGNJMjlkS0U4TzNZN2ZuSE5qeVdlS3NzNkU5bE1PYjVzdHczamJaV2NPTzZPQnBobmk3bmVxclFjVDRlcEFWTUtJYlR1MFp3TE9ZUWhXN194Mi1CT2pFdFVvUnVHY2RTUWJpcGtzQkFKQURuVlk2TnZfNUhuLVUzTlpSSnRhTFhpT0Zr?oc=5",
-      "summary": "",
-      "published": "2026-11-13T08:00:00.000Z",
-      "source": "FindLaw",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "本物のアーティストは立ち上がってくれますか？Sunoがエルビスとエミネムの楽曲をめぐって訴えられる。",
-      "score": 3
-    },
-    {
-      "id": "4cad20ca90dea4d9",
-      "title": "Spotify、提供予定のAIリミックスツールに反発の声",
-      "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9BSXdkOXJTLUhUa3pQbXpxeDlzZXFOendCSjZHLUxaTUxnejB6MlIzR2pBbE1Kc1F3a2hEVFNLcXpwSmxGVnU5N0lDcVJjdlczeGJpZQ?oc=5",
-      "summary": "",
-      "published": "2026-11-13T08:00:00.000Z",
-      "source": "音楽業界総合情報サイト",
-      "sourceId": "gnews-ja-aimusic",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": -3
     }
   ]
 }
