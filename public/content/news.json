@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-16T06:12:05.440Z",
+  "generatedAt": "2026-12-16T09:23:57.204Z",
   "count": 400,
-  "newCount": 38,
-  "translatedCount": 0,
+  "newCount": 39,
+  "translatedCount": 1,
   "ranking": [
     "82c7a71f1f010abe",
     "6433a18fce0f80c8",
@@ -292,6 +292,20 @@
   ],
   "items": [
     {
+      "id": "bb4c2805ee3ee136",
+      "title": "Lyria 4 対 Udio 2：料金、API、そして存在しないモデル",
+      "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTFBBdk1BTHhzcXdnSXhnUVBRZkFzS042TV9PM3lJV3Nhay1GVUlldGdPNGtWVjl1aE9kcFpJakNKdk51VWxnWWdVQmd2N1V2X1VyQnRLU0VKNFNpbmZjeUh5Wg?oc=5",
+      "summary": "",
+      "published": "2026-12-16T06:37:00.000Z",
+      "source": "OrcaRouter",
+      "sourceId": "gnews-ja-suno",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 24
+    },
+    {
       "id": "79900de249e40716",
       "title": "グーグル、音楽生成AI「Lyria 4」提供開始。曲の一部や楽器ごとの編集に対応（あたらしい経済）",
       "url": "https://news.google.com/rss/articles/CBMijgFBVV95cUxOcDI5X2VlX1oyd0loSkRYQlBSamRsMzV6V0VoazVMZ2drdjRlZlphMElhNl9iMnhnaEl3eHU2S3ZIWFhKMUc5U29pTjRwUnUwZFJxLUtrN2twc1hoMGZHU21PZ1lGWmhyQ0VkOXo4ajhWcFFXWG1qOFhkQVBkemkyRlAxMk1IMldCbF9URmZ3?oc=5",
@@ -302,8 +316,8 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 1,
-      "score": 35
+      "coverage": 3,
+      "score": 51
     },
     {
       "id": "37907fb9f0c44582",
@@ -344,8 +358,8 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 3,
-      "score": 51
+      "coverage": 4,
+      "score": 59
     },
     {
       "id": "77f6ae00a25909e0",
@@ -358,8 +372,8 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 3,
-      "score": 51
+      "coverage": 4,
+      "score": 59
     },
     {
       "id": "950a040236bdbe56",
@@ -372,7 +386,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 4,
+      "coverage": 7,
       "score": 59
     },
     {
@@ -386,8 +400,8 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 3,
-      "score": 51
+      "coverage": 4,
+      "score": 59
     },
     {
       "id": "ab0c63464d748002",
@@ -414,7 +428,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 7,
+      "coverage": 9,
       "score": 69
     },
     {
@@ -477,6 +491,20 @@
       "score": 12
     },
     {
+      "id": "14ebdb25711437a9",
+      "title": "「ストリーミング詐欺」が奪うアーティストの収入 AIで大量再生？",
+      "url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTFBmSnc4eDN6LTRtYXpUSXUxdFNqRGdEcFRaN0JnaWFXUXFUQ1hnaG1JaE1vT2VLWmphdzEwM2VnUVo0WXJDUXVCZnVHbFA2Wjd4VDhHR2dXdFRrN3JIM05LbGdWdFc2U0E?oc=5",
+      "summary": "",
+      "published": "2026-12-15T21:00:00.000Z",
+      "source": "朝日新聞",
+      "sourceId": "gnews-ja-aimusic",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 15
+    },
+    {
       "id": "b7d2ff6cea8024a4",
       "title": "グーグルが音楽生成AI「Lyria 4」発表、最長5分の曲を作成し、楽器や部分ごとに直せる",
       "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE83NmRGNVN4czJTMEJyVjFUbVRqNUwwZGRaaTRVQWpzVk5KdVN0SWtJSEpZc3NTVXZXZ3B3UkFhdVRnVkNGVnk1OHpVV0ZGaFpRcHFV?oc=5",
@@ -487,7 +515,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 5,
+      "coverage": 7,
       "score": 59
     },
     {
@@ -778,7 +806,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 10,
+      "coverage": 11,
       "score": 81
     },
     {
@@ -909,7 +937,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 6,
+      "coverage": 7,
       "titleJa": "メジャーレーベルがスノとイレブンラボにひざまずく中、インディーレーベルは権利を求めて戦う",
       "summaryJa": "「私たちは、それがどのようなものになるか、少なくとも、どのようなものになるかという基礎を築こうとしています。」",
       "score": 43
@@ -1290,7 +1318,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 6
+      "score": -3
     },
     {
       "id": "a5e9e5cc62eeb3e6",
@@ -1349,7 +1377,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 58,
+      "coverage": 59,
       "score": 48
     },
     {
@@ -1409,7 +1437,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 111,
+      "coverage": 113,
       "score": 30
     },
     {
@@ -1580,7 +1608,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 34,
+      "coverage": 35,
       "titleJa": "Sunoは、新しいレーベルでAI生成音楽の定義を見直したいと考えています",
       "summaryJa": "新しいラベルは、作成プロセスにおいてAIが使用されなかった、または最小限しか使用されなかったことを示すものではありません。",
       "score": 27
@@ -1844,7 +1872,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 32,
+      "coverage": 33,
       "score": 21
     },
     {
@@ -1900,8 +1928,8 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 3,
-      "score": 13
+      "coverage": 4,
+      "score": 21
     },
     {
       "id": "bc48874562a423f2",
@@ -2114,7 +2142,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 68,
+      "coverage": 69,
       "score": 30
     },
     {
@@ -2217,7 +2245,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 41,
+      "coverage": 42,
       "score": 21
     },
     {
@@ -2287,7 +2315,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 84,
+      "coverage": 86,
       "score": 32
     },
     {
@@ -2317,7 +2345,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 43,
+      "coverage": 44,
       "titleJa": "YouTubeがAI音楽の収益化を停止し、音声のAIディープフェイク検出システムを導入",
       "summaryJa": "YouTubeのワリード・ディアブ氏が新しいインタビューで、同社がプラットフォーム上でのAIの有害な使用を規制するために新たに推進している取り組みについて説明しています。",
       "score": 25
@@ -2871,7 +2899,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 53,
+      "coverage": 54,
       "titleJa": "SunoがホリデーミュージックのAIリミックスをリリース",
       "summaryJa": "Sunoのユーザーは、パブリックドメインの楽曲を使用して、生成AIで「ジングルベル」、「ひいらぎ飾ろう」、「きよしこの夜」などのクリスマス定番曲を新たにアレンジできるようになりました。",
       "score": 38
@@ -3547,7 +3575,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 10,
+      "coverage": 11,
       "score": 18,
       "titleJa": "ワーナーミュージックのYouTubeからの10億ドル（約1,500億円）の windfall、TidalがAI音楽を禁止…MBWのウィークリーラウンドアップ",
       "summaryJa": "ここ数日の主な見出し..."
@@ -3871,7 +3899,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 58,
+      "coverage": 59,
       "score": 30
     },
     {
@@ -3927,7 +3955,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 31,
+      "coverage": 32,
       "titleJa": "The Chicksが、Sunoに対するジェイソン・イズベルの集団訴訟に参加。修正された訴状には16人の原告が追加され、v6を対象としている。",
       "summaryJa": "イズベルは8月31日に、デビッド・ロウリー、ガイ・フォーサイス、エドゥアルド・カレーとともに最初の訴訟を起こしました。",
       "score": 27
@@ -4724,7 +4752,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 10,
+      "coverage": 11,
       "titleJa": "SunoのAIビデオへの参入、DistroKidの文書、v6をめぐる争いについて知っておくべき5つのこと",
       "summaryJa": "Sunoは今週ビデオ分野に進出し、DistroKidはAI検出に関する文書を提出し、UMGとソニーは2回目の訴訟を継続するために闘っています。",
       "score": 27
@@ -5113,6 +5141,21 @@
       "score": 6
     },
     {
+      "id": "e60ac0cc9d5bb93e",
+      "title": "Eminem Publisher Files Expanded Suno Copyright and NIL Lawsuit",
+      "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPSjZILWZPWkZfS1RuWXZXXzIza1IteHA2a2lUbVVkeDE0M01tekRsN2FHUEVoOEV3RnM3RlRGUG5hbWFkeTdIWVQyNnF1SGM5OVB6QjBPY1dFUFlsZS04MEZhOGxzTGhEVVhrWElMS1RwSFFpbUZUOGN3Z3NteXBJT0lkcTlXSW5B?oc=5",
+      "summary": "",
+      "published": "2026-11-20T08:00:00.000Z",
+      "source": "Digital Music News",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "エミネムの出版社がSunoに対する著作権およびNIL（氏名・肖像・類似性）訴訟を拡大",
+      "score": 10
+    },
+    {
       "id": "58c108104c832cd6",
       "title": "More Than 80% of Americans Want an AI Music ‘Kill Switch,’ UMG Research Finds",
       "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTE9RY25UYlpNa1IydW9vcWhyUnV3OWhRZDR2NkY0R2ZhYy1Fdmd3UjlTS0phd1hETjNjYkpScVZ6OHk3Y052ZXItU003SmtGMVpoSkc5YXotaEJ3TDhPck1zQWc0NnJRbXB6SUVqWHQxeEpUTzN4MHhUSmt0S18?oc=5",
@@ -5301,7 +5344,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 120,
+      "coverage": 121,
       "score": 41
     },
     {
@@ -5315,7 +5358,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 99,
+      "coverage": 100,
       "titleJa": "UMGとソニーが、Suno訴訟におけるDistroKidに対する召喚状請求を撤回。ディストリビューターがAI検出文書を提出したため",
       "summaryJa": "レーベルは、AI生成とフラグ付けされたDistroKidの楽曲の数、Sunoに帰属された楽曲の数、およびそれらの楽曲がどれだけの収益を上げたかに関するデータを求めていました。",
       "score": 27
@@ -5555,7 +5598,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 196,
+      "coverage": 197,
       "score": 41
     },
     {
@@ -5569,7 +5612,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 93,
+      "coverage": 94,
       "score": 34,
       "titleJa": "DistroKid、Sunoの著作権訴訟を受けてUMGとソニーにAIアップロードデータを提供。当初は拒否",
       "summaryJa": "この大手DIYディストリビューターは、UMGとSonyがコンプライアンスを強制するために法的措置を講じた後、データ提出を求める召喚状に応じました。"
@@ -5599,7 +5642,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 78,
+      "coverage": 79,
       "score": 38,
       "titleJa": "Sunoが、MiniMaxのモデルをベースにしたAIミュージックビデオツールをリリース。MiniMaxは、ディズニーやその他のハリウッドスタジオから訴えられている中国のAI企業",
       "summaryJa": "「ビジュアル」は、Sunoのプラットフォームで作成された楽曲に添える動画や画像を生成します"
@@ -5663,7 +5706,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 83,
+      "coverage": 84,
       "titleJa": "ユニバーサルとソニーが、Sunoによる2件目の訴訟を凍結する動きに反対。Sunoの最新のAIモデルが少なくとも2028年まで審査を免れる可能性があると警告",
       "summaryJa": "レーベル各社は、6万件を超える録音物の所有権の証明を延期することを申し出ましたが、v6のトレーニング方法に関する証拠開示を今すぐ開始することを望んでいます。",
       "score": 27
@@ -6179,49 +6222,6 @@
       "lang": "ja",
       "coverage": 1,
       "score": 6
-    },
-    {
-      "id": "c47e047e0736015c",
-      "title": "Does AI Music 'Count' as Real Music? Yes, Says Inaugural AI Music Awards",
-      "url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxOYTdBdTdpZkVSNDhBT3RoX2ZIUXdzbWZDVXFURnFkR18ybmtBNm42ZEpxVEV5b0tBdy1ZQkZfbWg0REs0dnBtVmpleUVsZlY3ekg1Z0pUNG5NNS1zRGNfSXFWM01ONkphQWt6d192WjJSSVVPV1dmcW4wMHlEQUZLU0lHeXRfU2loYU1USzBIUWVteVFOZTRyelROdDhzOHRDSllyVUZWbDJWZw?oc=5",
-      "summary": "",
-      "published": "2026-11-16T08:00:00.000Z",
-      "source": "ExtremeTech",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "AI音楽は「本物の」音楽として認められるのか？はい、と第1回AIミュージックアワードが答えます",
-      "score": -6
-    },
-    {
-      "id": "0ca567171ed28c8f",
-      "title": "韓国、AI生成の曲が初の音楽チャート1位に K-POPアイドルを抜く",
-      "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE5DUERkaVRfcUVNLTVqcWZiYkVheGFfOW5kdEJHQmtBeUJVbHI3VVQ2alN6SzdVRUlDZGJiZ1pDTldKRE1ETl9qR1gtYmlVUEpxNDZzcURzMTlTV0ZNYzZNQjlvTFBJcnVzS1h3Vg?oc=5",
-      "summary": "",
-      "published": "2026-11-16T08:00:00.000Z",
-      "source": "日本経済新聞",
-      "sourceId": "gnews-ja-aimusic",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": -3
-    },
-    {
-      "id": "957190f7b88acc16",
-      "title": "AIスマートグラスRay-Ban Meta (Gen 2)が音楽の楽しみ方を変える! 外国語のリアルタイム翻訳など日常に溶け込む次世代デバイス",
-      "url": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE9hRDR2VTNwSkdGbUZCMDVKZHVibjgwc3p0UDNGYXh2LTNQeDFvRUpYRmpyVVZvWG5scktQSk9UTEhpZmx1NVUzV3owUFVQa0lqcWc?oc=5",
-      "summary": "",
-      "published": "2026-11-16T08:00:00.000Z",
-      "source": "Mikiki by TOWER RECORDS",
-      "sourceId": "gnews-ja-aimusic",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": -3
     }
   ]
 }
