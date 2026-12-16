@@ -1,42 +1,42 @@
 {
-  "generatedAt": "2026-12-16T13:47:21.088Z",
+  "generatedAt": "2026-12-16T19:12:01.958Z",
   "count": 400,
-  "newCount": 4,
-  "translatedCount": 4,
+  "newCount": 40,
+  "translatedCount": 1,
   "ranking": [
     "82c7a71f1f010abe",
     "6433a18fce0f80c8",
     "c7517aceda957b07",
-    "bce11fd55526b62b",
-    "30e475db40713674"
+    "30e475db40713674",
+    "bce11fd55526b62b"
   ],
   "sources": [
     {
       "id": "gnews-ja-aimusic",
       "name": "Googleニュース（AI音楽）",
       "category": "jp",
-      "ok": false,
-      "fetched": 0,
-      "matched": 0,
-      "error": "HTTP 503"
+      "ok": true,
+      "fetched": 40,
+      "matched": 31,
+      "error": null
     },
     {
       "id": "gnews-ja-suno",
       "name": "Googleニュース（Suno/生成AI作曲）",
       "category": "jp",
-      "ok": false,
-      "fetched": 0,
-      "matched": 0,
-      "error": "HTTP 503"
+      "ok": true,
+      "fetched": 40,
+      "matched": 40,
+      "error": null
     },
     {
       "id": "gnews-en-aimusic",
       "name": "Google News (AI music)",
       "category": "global",
-      "ok": false,
-      "fetched": 0,
-      "matched": 0,
-      "error": "HTTP 503"
+      "ok": true,
+      "fetched": 40,
+      "matched": 40,
+      "error": null
     },
     {
       "id": "google-deepmind",
@@ -292,10 +292,25 @@
   ],
   "items": [
     {
+      "id": "f07330d766bba333",
+      "title": "How Payments From Spotify’s AI Music Remix Product Will Work",
+      "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxORFpvLVdpd0NvVWljV1FwRnQtMG02cWZuc0pUel9od1ZSZi1Qb1RyV0RycEF1NUY4ZTZGWVRPR0kxY00weDdfMGliMHBYSFkzNXljTUhjWTBnMFZQYTRLVGVMWnFTRDBGSFVRU1JHaDhYU0l1b1g1Y29yNHlTZTczM3ZtU0U?oc=5",
+      "summary": "",
+      "published": "2026-12-16T17:21:10.000Z",
+      "source": "Billboard",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "SpotifyのAIミュージックリミックス製品からの支払いの仕組み",
+      "score": 12
+    },
+    {
       "id": "2300e0d2ba916a2c",
       "title": "AI Agents now ‘substantially outnumber’ human staff at Anthropic",
       "url": "https://musically.com/2026/12/16/ai-agents-now-substantially-outnumber-human-staff-at-anthropic/",
-      "summary": "Wondering how AI agents might be playing their part in music-industry companies in the years to come? Anthropic has published a detailed look at how it’s using agents, although given the source, this is clearly a hyper-early-adopting case. The post is from Music Ally .",
+      "summary": "Wondering how AI agents might be playing their part in music-industry companies in the years to come? Anthropic has published a detailed look at how it’s using agents, although given the source, this is clearly a hyper-early-adopting case.",
       "published": "2026-12-16T13:42:41.000Z",
       "source": "Music Ally",
       "sourceId": "musically",
@@ -350,10 +365,24 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 1,
+      "coverage": 2,
       "titleJa": "ユーザーからの「音声がこもっている」という苦情を受けて、Suno が v6.1 AI 音楽モデルを公開",
       "summaryJa": "Suno 氏によると、v6.1 では長い曲でも品質が安定し、プロンプトにより厳密に従うため、加入者には追加料金がかかりません。",
-      "score": 32
+      "score": 40
+    },
+    {
+      "id": "0dce57b80556a64c",
+      "title": "岡山のインディーズレーベル「アンダードックレコーズ」、AIで楽曲制作",
+      "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1NQVdEVG5NQnN6eVlWUTA5TjRLRG93dlJMN09WMDJOWU4wRV8yN0tXdjBQWWFjQVpYeFJlWTVDeFBKd3B3RnNwNU9jWG9zZEpVZmQw?oc=5",
+      "summary": "",
+      "published": "2026-12-16T09:48:59.000Z",
+      "source": "岡山経済新聞",
+      "sourceId": "gnews-ja-aimusic",
+      "via": "Googleニュース",
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 15
     },
     {
       "id": "bb4c2805ee3ee136",
@@ -380,8 +409,8 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 3,
-      "score": 51
+      "coverage": 4,
+      "score": 59
     },
     {
       "id": "37907fb9f0c44582",
@@ -422,7 +451,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 4,
+      "coverage": 5,
       "score": 59
     },
     {
@@ -436,7 +465,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 4,
+      "coverage": 6,
       "score": 59
     },
     {
@@ -450,7 +479,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 7,
+      "coverage": 10,
       "score": 59
     },
     {
@@ -464,7 +493,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 4,
+      "coverage": 5,
       "score": 59
     },
     {
@@ -492,7 +521,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 9,
+      "coverage": 11,
       "score": 69
     },
     {
@@ -579,7 +608,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 7,
+      "coverage": 9,
       "score": 59
     },
     {
@@ -596,7 +625,7 @@
       "coverage": 1,
       "titleJa": "GoogleがLyria 4を発表：スタジオでのコラボレーターのように機能するように構築されたAI音楽モデル",
       "summaryJa": "Googleの最新の音楽モデルは、音符を生成する前に各楽曲を計画するため、ユーザーは最初からやり直すことなく、1つの歌詞を書き直したり、1つの楽器をリワークしたりできます。",
-      "score": 32
+      "score": 27
     },
     {
       "id": "fd803ee44b47d641",
@@ -612,7 +641,7 @@
       "coverage": 1,
       "titleJa": "GoogleのLyria 4は、楽曲を生成する前に楽曲の構成を決定します",
       "summaryJa": "Googleの音楽制作AIの最新バージョンであるLyria 4は、曲を生成する前にアウトラインを作成します。これには「イントロから始まり、ビルドアップ、バース、サビ、ブリッジ、アウトロの各セクションに加え、BPM、楽器編成、スタイル、歌詞が含まれます」。セクションにはタイムスタンプが付けられているため、変更することなく、特定のセクション、楽器、または歌詞を修正するようAIに指示できます。",
-      "score": 21
+      "score": 16
     },
     {
       "id": "4919146e15d7ff79",
@@ -627,7 +656,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "Lyria 4：音楽生成を共同制作へと進化させる",
-      "score": 21
+      "score": 16
     },
     {
       "id": "eb06b7ef9536df04",
@@ -643,7 +672,7 @@
       "coverage": 1,
       "titleJa": "Googleが、より「クリエイティブなコントロール」を備えた音楽AI「Lyria 4」を発表",
       "summaryJa": "DeepMindチームは、Lyria 4が皆さんの創造的な表現の一部となりうるものであると考えています。",
-      "score": 32
+      "score": 27
     },
     {
       "id": "cdf7d7ce733926f9",
@@ -658,7 +687,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "Sunoが人間の創造性を定義しようとする中、PRSがSunoに対する訴訟に参加",
-      "score": 21
+      "score": 16
     },
     {
       "id": "ea4184c9805c09d5",
@@ -673,7 +702,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "Googleの最新AI音楽モデルで、より多くのコントロールが可能に",
-      "score": 12
+      "score": 7
     },
     {
       "id": "a60320595af903a6",
@@ -870,7 +899,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 11,
+      "coverage": 12,
       "score": 81
     },
     {
@@ -939,7 +968,7 @@
       "summary": "",
       "published": "2026-12-12T05:46:55.000Z",
       "source": "伊賀タウン情報 YOU",
-      "sourceId": "gnews-ja-aimusic",
+      "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
@@ -1307,7 +1336,7 @@
       "coverage": 1,
       "titleJa": "AIはストリーミング詐欺を産業に変えました。解決策はアップロードの段階から始まります。",
       "summaryJa": "以下のMBWの論説は、フロリダ大学のMusic Business & Entrepreneurshipプログラムの創設者であり、ラテン系グラミー賞を複数受賞したレコーディングアーティストであるJosé Valentino Ruiz氏によるものです。",
-      "score": 3
+      "score": -6
     },
     {
       "id": "a419655cf1e61e24",
@@ -1323,7 +1352,7 @@
       "coverage": 1,
       "titleJa": "イ・スマン氏が支援するNeutuneが、K-POP企業RBWとAIリミックスのライセンス契約を締結し、Beyond Musicとのパイロット版をリリース",
       "summaryJa": "Neutuneは、そのmusicDNAプラットフォームが99.88%の精度でAI生成の楽曲を検出すると述べており、Beyond Musicはそのプラットフォームをカタログに使用する予定です。",
-      "score": 14
+      "score": 5
     },
     {
       "id": "94065cd2b0d5bef0",
@@ -1337,7 +1366,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 6
+      "score": -3
     },
     {
       "id": "ba22388933162b90",
@@ -1441,7 +1470,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 59,
+      "coverage": 60,
       "score": 48
     },
     {
@@ -1501,7 +1530,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 113,
+      "coverage": 115,
       "score": 30
     },
     {
@@ -1672,7 +1701,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 35,
+      "coverage": 36,
       "titleJa": "Sunoは、新しいレーベルでAI生成音楽の定義を見直したいと考えています",
       "summaryJa": "新しいラベルは、作成プロセスにおいてAIが使用されなかった、または最小限しか使用されなかったことを示すものではありません。",
       "score": 27
@@ -1841,7 +1870,7 @@
       "title": "After fighting for independent music careers, they face another obstacle: AI copycats",
       "url": "https://news.google.com/rss/articles/CBMixgFBVV95cUxPb1hQczYzU2RQejlFbE13czFTc2UtWm4tUkc4QWRrVTZzVkFNbzhMT0h1bmNOQTVpRU1NQ3A1TWZuQkttT01ockZveF9fVndDOEt5b2J5MEdqYi16V0RRR1BhcHRraEtwNlp2U3hneUVPNVhBVkRBU014aXJiUU1GdDh6LTN4M3R6dFpzTjRMbU5kWVQwR1RySElUdDliMkJYdlp4RjU4Z1Y3UDJNYkdidjkzNVlaTEFxR0FPc0gzekRmbEhaVmc?oc=5",
       "summary": "",
-      "published": "2026-12-07T09:44:49.000Z",
+      "published": "2026-12-07T08:00:00.000Z",
       "source": "NPR",
       "sourceId": "gnews-en-aimusic",
       "via": "Googleニュース",
@@ -1936,7 +1965,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 33,
+      "coverage": 34,
       "score": 21
     },
     {
@@ -1992,7 +2021,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 4,
+      "coverage": 5,
       "score": 21
     },
     {
@@ -2076,7 +2105,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 34,
+      "coverage": 35,
       "titleJa": "YouTubeがAI音楽の収益化を停止",
       "summaryJa": "YouTubeは、そのプラットフォーム全体でAIが生成した音楽の収益化を停止しています。この動きは、TidalやDeezerなどの他のストリーミングプラットフォームが、AIによって完全に生成された音楽のほとんどをロイヤルティプールから削除する措置を講じた後に続くものです。また、アーティストの声を盗用するAIによる模倣をフラグ付けするための、新しい類似性検出ツールも導入されます。YouTubeにはすでに動画の類似性検出機能がありましたが、",
       "score": 25
@@ -2206,7 +2235,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 69,
+      "coverage": 70,
       "score": 30
     },
     {
@@ -2309,7 +2338,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 42,
+      "coverage": 43,
       "score": 21
     },
     {
@@ -2379,7 +2408,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 86,
+      "coverage": 88,
       "score": 32
     },
     {
@@ -2409,7 +2438,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 44,
+      "coverage": 45,
       "titleJa": "YouTubeがAI音楽の収益化を停止し、音声のAIディープフェイク検出システムを導入",
       "summaryJa": "YouTubeのワリード・ディアブ氏が新しいインタビューで、同社がプラットフォーム上でのAIの有害な使用を規制するために新たに推進している取り組みについて説明しています。",
       "score": 25
@@ -2699,7 +2728,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 21,
+      "coverage": 22,
       "score": 34,
       "titleJa": "PRS for Musicが、a-ha、Coldplay、Oasis、Wham!の楽曲を挙げて、KodaがデンマークでSunoに対して起こした著作権訴訟に参加",
       "summaryJa": "Sunoのデンマークにおける法廷闘争が拡大、英国のPRSがKodaの訴訟に参加"
@@ -2963,7 +2992,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 54,
+      "coverage": 55,
       "titleJa": "SunoがホリデーミュージックのAIリミックスをリリース",
       "summaryJa": "Sunoのユーザーは、パブリックドメインの楽曲を使用して、生成AIで「ジングルベル」、「ひいらぎ飾ろう」、「きよしこの夜」などのクリスマス定番曲を新たにアレンジできるようになりました。",
       "score": 38
@@ -3963,7 +3992,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 59,
+      "coverage": 60,
       "score": 30
     },
     {
@@ -4019,7 +4048,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 32,
+      "coverage": 33,
       "titleJa": "The Chicksが、Sunoに対するジェイソン・イズベルの集団訴訟に参加。修正された訴状には16人の原告が追加され、v6を対象としている。",
       "summaryJa": "イズベルは8月31日に、デビッド・ロウリー、ガイ・フォーサイス、エドゥアルド・カレーとともに最初の訴訟を起こしました。",
       "score": 27
@@ -4321,7 +4350,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 42,
+      "coverage": 43,
       "score": 39
     },
     {
@@ -4816,7 +4845,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 11,
+      "coverage": 12,
       "titleJa": "SunoのAIビデオへの参入、DistroKidの文書、v6をめぐる争いについて知っておくべき5つのこと",
       "summaryJa": "Sunoは今週ビデオ分野に進出し、DistroKidはAI検出に関する文書を提出し、UMGとソニーは2回目の訴訟を継続するために闘っています。",
       "score": 27
@@ -5408,7 +5437,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 121,
+      "coverage": 122,
       "score": 41
     },
     {
@@ -5422,7 +5451,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 100,
+      "coverage": 101,
       "titleJa": "UMGとソニーが、Suno訴訟におけるDistroKidに対する召喚状請求を撤回。ディストリビューターがAI検出文書を提出したため",
       "summaryJa": "レーベルは、AI生成とフラグ付けされたDistroKidの楽曲の数、Sunoに帰属された楽曲の数、およびそれらの楽曲がどれだけの収益を上げたかに関するデータを求めていました。",
       "score": 27
@@ -5662,7 +5691,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 197,
+      "coverage": 198,
       "score": 41
     },
     {
@@ -5676,7 +5705,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 94,
+      "coverage": 95,
       "score": 34,
       "titleJa": "DistroKid、Sunoの著作権訴訟を受けてUMGとソニーにAIアップロードデータを提供。当初は拒否",
       "summaryJa": "この大手DIYディストリビューターは、UMGとSonyがコンプライアンスを強制するために法的措置を講じた後、データ提出を求める召喚状に応じました。"
@@ -5706,7 +5735,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 79,
+      "coverage": 80,
       "score": 38,
       "titleJa": "Sunoが、MiniMaxのモデルをベースにしたAIミュージックビデオツールをリリース。MiniMaxは、ディズニーやその他のハリウッドスタジオから訴えられている中国のAI企業",
       "summaryJa": "「ビジュアル」は、Sunoのプラットフォームで作成された楽曲に添える動画や画像を生成します"
@@ -5770,7 +5799,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 84,
+      "coverage": 85,
       "titleJa": "ユニバーサルとソニーが、Sunoによる2件目の訴訟を凍結する動きに反対。Sunoの最新のAIモデルが少なくとも2028年まで審査を免れる可能性があると警告",
       "summaryJa": "レーベル各社は、6万件を超える録音物の所有権の証明を延期することを申し出ましたが、v6のトレーニング方法に関する証拠開示を今すぐ開始することを望んでいます。",
       "score": 27
@@ -6199,36 +6228,6 @@
       "titleJa": "Suno Bridgeは、AIによる創作物を制作プロジェクトと同期させる新しい方法です。",
       "summaryJa": "現在、Suno Bridgeはベータ版であり、Ableton Live 12（特にMac版）でのみ動作します。Sunoは今後、互換性を拡大していく予定です。",
       "score": 3
-    },
-    {
-      "id": "b9c0841365d431a6",
-      "title": "Suno Bridge takes AI music to DAWs – starting with Ableton Live",
-      "url": "https://musically.com/2026/11/16/suno-bridge-takes-ai-music-to-daws-starting-with-ableton-live/",
-      "summary": "Suno building a bridge? No, this isn’t news of a licensing deal with any of the AI-music firm’s current litigants. Instead, it’s the latest step in the company’s efforts to position itself as a legitimate music-making tool for professionals. The post is from Music Ally .",
-      "published": "2026-11-16T13:33:40.000Z",
-      "source": "Music Ally",
-      "sourceId": "musically",
-      "via": null,
-      "category": "global",
-      "lang": "en",
-      "coverage": 2,
-      "titleJa": "Suno BridgeがAI音楽をDAWに導入。まずはAbleton Liveから",
-      "summaryJa": "Sunoが架け橋を築く？いいえ、これはAI音楽企業の現在の訴訟当事者とのライセンス契約に関するニュースではありません。むしろ、これは同社がプロ向けの正当な音楽制作ツールとしての地位を確立するための取り組みにおける最新のステップなのです。この記事はMusic Allyからのものです。",
-      "score": 11
-    },
-    {
-      "id": "5c2c1db2085e8260",
-      "title": "【AC6】セー〇ー〇ーン対ユエユーで草【SUNO実況】【カスマ】",
-      "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE9ybEZGVFZZZlVyaVh0V2psTnVYeFcwSk1Fd1dYLWh3YjJzTW1sVEVFZ3RjUFZ3SExXaUY4R0ZMNDBDRy1NcUdORmgybFpwcmlqRjJ4a0YzSzBRMFhh?oc=5",
-      "summary": "",
-      "published": "2026-11-16T12:54:29.000Z",
-      "source": "YouTube",
-      "sourceId": "gnews-ja-suno",
-      "via": "Googleニュース",
-      "category": "jp",
-      "lang": "ja",
-      "coverage": 1,
-      "score": 6
     }
   ]
 }
