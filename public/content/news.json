@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-16T21:27:12.083Z",
+  "generatedAt": "2026-12-17T01:40:53.264Z",
   "count": 400,
   "newCount": 41,
-  "translatedCount": 0,
+  "translatedCount": 2,
   "ranking": [
     "82c7a71f1f010abe",
     "6433a18fce0f80c8",
@@ -17,7 +17,7 @@
       "category": "jp",
       "ok": true,
       "fetched": 40,
-      "matched": 32,
+      "matched": 33,
       "error": null
     },
     {
@@ -71,7 +71,7 @@
       "category": "global",
       "ok": true,
       "fetched": 15,
-      "matched": 0,
+      "matched": 1,
       "error": null
     },
     {
@@ -179,7 +179,7 @@
       "category": "jp",
       "ok": true,
       "fetched": 10,
-      "matched": 2,
+      "matched": 1,
       "error": null
     },
     {
@@ -249,10 +249,10 @@
       "id": "ascii",
       "name": "ASCII.jp",
       "category": "jp",
-      "ok": true,
-      "fetched": 30,
+      "ok": false,
+      "fetched": 0,
       "matched": 0,
-      "error": null
+      "error": "HTTP 500"
     },
     {
       "id": "av-watch",
@@ -292,6 +292,22 @@
   ],
   "items": [
     {
+      "id": "6d8a0e15250ce3a4",
+      "title": "Native Instruments Opens Maschine+ to Custom VSTs, Scripting & AI Control",
+      "url": "https://www.synthtopia.com/content/2026/12/16/native-instruments-maschine-plus-2-4-custom-vst-scripting-ai-control/",
+      "summary": "Native Instruments’ Maschine+ 2.4.0 update adds third-party Linux VST support, custom Lua scripts and interfaces, an MCP server for AI control, and SSH root access for developers.… Read More Native Instruments Opens Maschine+ to Custom VSTs, Scripting & AI Control",
+      "published": "2026-12-16T23:49:40.000Z",
+      "source": "Synthtopia",
+      "sourceId": "synthtopia",
+      "via": null,
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "Native InstrumentsがMaschine+をカスタムVST、スクリプト、AIコントロールに対応",
+      "summaryJa": "Native InstrumentsのMaschine+ 2.4.0アップデートでは、サードパーティのLinux VSTサポート、カスタムLuaスクリプトとインターフェース、AI制御用のMCPサーバー、開発者向けのSSHルートアクセスが追加されました。…続きを読む Native InstrumentsがMaschine+をカスタムVST、スクリプト、AIコントロールに対応",
+      "score": 29
+    },
+    {
       "id": "7537edcd774da7e8",
       "title": "Is AI music the next wave of sound in restaurants?",
       "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxNU24zZWFCdjEySTgzSW5pZ2E3TldsRndaNzE5QnRlOWNoZVFjNWhrQ0N5Uk1xUk5CcDdGTWJfRjVDNUtCZ1BjWEVzSnNGNlNya2t6ZVlqMFB3Nkd6cE9GckstNEtZdVlNOUZFbnd0UEt4a0VjM1dhUkNxY2dtdThIU3JMOTlaWWg1TWFvUkNuWjJlZFpGd0VJ?oc=5",
@@ -303,7 +319,8 @@
       "category": "global",
       "lang": "en",
       "coverage": 1,
-      "score": 12
+      "score": 12,
+      "titleJa": "AI音楽はレストランにおける次なる音の波となるでしょうか？"
     },
     {
       "id": "f07330d766bba333",
@@ -379,10 +396,10 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 3,
+      "coverage": 4,
       "titleJa": "ユーザーからの「音声がこもっている」という苦情を受けて、Suno が v6.1 AI 音楽モデルを公開",
       "summaryJa": "Suno 氏によると、v6.1 では長い曲でも品質が安定し、プロンプトにより厳密に従うため、加入者には追加料金がかかりません。",
-      "score": 48
+      "score": 56
     },
     {
       "id": "0dce57b80556a64c",
@@ -437,7 +454,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 6,
+      "coverage": 8,
       "score": 59
     },
     {
@@ -451,8 +468,8 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 2,
-      "score": 32
+      "coverage": 3,
+      "score": 40
     },
     {
       "id": "c93b645115e9fed0",
@@ -479,7 +496,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 6,
+      "coverage": 7,
       "score": 59
     },
     {
@@ -493,7 +510,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 8,
+      "coverage": 10,
       "score": 59
     },
     {
@@ -507,8 +524,8 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 13,
-      "score": 59
+      "coverage": 16,
+      "score": 54
     },
     {
       "id": "f1c55ec69a28e1f9",
@@ -521,8 +538,8 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 6,
-      "score": 59
+      "coverage": 8,
+      "score": 54
     },
     {
       "id": "ab0c63464d748002",
@@ -536,7 +553,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 24
+      "score": 19
     },
     {
       "id": "6433a18fce0f80c8",
@@ -549,8 +566,8 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 13,
-      "score": 69
+      "coverage": 15,
+      "score": 64
     },
     {
       "id": "08a09ba3bd069968",
@@ -564,7 +581,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 50
+      "score": 45
     },
     {
       "id": "1f35f72228613fbf",
@@ -579,7 +596,7 @@
       "lang": "en",
       "coverage": 1,
       "titleJa": "Googleが、音声を生成する前に楽曲を計画するAI音楽モデル「Lyria 4」をリリース",
-      "score": 32
+      "score": 27
     },
     {
       "id": "15db5911a6a41337",
@@ -593,7 +610,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 35
+      "score": 30
     },
     {
       "id": "af64d65dd4e563b2",
@@ -636,7 +653,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 11,
+      "coverage": 13,
       "score": 54
     },
     {
@@ -927,7 +944,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 13,
+      "coverage": 14,
       "score": 81
     },
     {
@@ -942,7 +959,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 3
+      "score": -1
     },
     {
       "id": "a4cc316e0afaefad",
@@ -996,7 +1013,7 @@
       "summary": "",
       "published": "2026-12-12T05:46:55.000Z",
       "source": "伊賀タウン情報 YOU",
-      "sourceId": "gnews-ja-aimusic",
+      "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
@@ -1348,7 +1365,7 @@
       "coverage": 1,
       "titleJa": "Audial Synthが、無料のオープンソースVitalフォークにAIリシンセシスを追加",
       "summaryJa": "Audial Synthは、Vitalの無料のGPLv3フォークで、Audialのホスト型Resynthエンジンを使用して、ワンショットサンプルを編集可能なシンセプリセットに変換します。このプラグインは、macOSとWindowsで利用できます。…続きを読む Audial Synthが、無料のオープンソースVitalフォークにAIリシンセシスを追加",
-      "score": 15
+      "score": 6
     },
     {
       "id": "94ef80e858edb2aa",
@@ -1498,7 +1515,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 61,
+      "coverage": 62,
       "score": 48
     },
     {
@@ -1558,7 +1575,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 117,
+      "coverage": 119,
       "score": 30
     },
     {
@@ -1615,7 +1632,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 27,
+      "coverage": 28,
       "score": 21
     },
     {
@@ -1729,7 +1746,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 37,
+      "coverage": 38,
       "titleJa": "Sunoは、新しいレーベルでAI生成音楽の定義を見直したいと考えています",
       "summaryJa": "新しいラベルは、作成プロセスにおいてAIが使用されなかった、または最小限しか使用されなかったことを示すものではありません。",
       "score": 27
@@ -2049,7 +2066,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 6,
+      "coverage": 7,
       "score": 21
     },
     {
@@ -2297,21 +2314,6 @@
       "score": -3
     },
     {
-      "id": "752e64ee93202d70",
-      "title": "YouTube Demonetizes AI Music",
-      "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE1ObGdLS2x2U1NiUkt5UDUtT0RuUUVjQ1VuR3Uwb1pKU2RXeHdwUWhheldfZy1PYjMzakFHbnlUMGdZaXBGdWxnUE5uaVJ1Rmd0c21BRkNuYU5VTklNOEpjaTVvSjRBbFlLTXNNZ2NoTjg?oc=5",
-      "summary": "",
-      "published": "2026-12-05T16:55:00.000Z",
-      "source": "Stereogum",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "score": 1,
-      "titleJa": "YouTubeがAI音楽の収益化を停止"
-    },
-    {
       "id": "5010d48ea637fac8",
       "title": "AI生成楽曲は「収益対象外」 ユーチューブ、声の権利保護",
       "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE1KMGN0MGd3Y3VsMHplaEVRYzZmUEgxT0ZfNXJZU19uQmRQOGx0NkJsSDQ1YndELVlnZHE2SjhQeFgtS3E0WERFVUVyOXJFSTVUb0MwWE9Wc0FnQQ?oc=5",
@@ -2356,6 +2358,21 @@
       "summaryJa": "「ファンがYouTubeの音楽サブスクリプションに料金を支払う場合、そのお金は音楽を作る人々に還元されるべきです」とGoogleの巨人は述べています。"
     },
     {
+      "id": "752e64ee93202d70",
+      "title": "YouTube Demonetizes AI Music",
+      "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE1ObGdLS2x2U1NiUkt5UDUtT0RuUUVjQ1VuR3Uwb1pKU2RXeHdwUWhheldfZy1PYjMzakFHbnlUMGdZaXBGdWxnUE5uaVJ1Rmd0c21BRkNuYU5VTklNOEpjaTVvSjRBbFlLTXNNZ2NoTjg?oc=5",
+      "summary": "",
+      "published": "2026-12-05T08:00:00.000Z",
+      "source": "Stereogum",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "score": 1,
+      "titleJa": "YouTubeがAI音楽の収益化を停止"
+    },
+    {
       "id": "1723bae180fc508b",
       "title": "【速報】ユーチューブ、AI生成楽曲を収益対象外に",
       "url": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE52YXFLYWZBeTd2aFdhOTFaWkJXc0pjYTBmMjh3MV8wSnhGVDBXdHVCY1VYbmk0MmdZQzhINUh2MXBZR29UbVpMSlgwZw?oc=5",
@@ -2366,7 +2383,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 44,
+      "coverage": 45,
       "score": 21
     },
     {
@@ -2436,7 +2453,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 89,
+      "coverage": 90,
       "score": 32
     },
     {
@@ -2466,7 +2483,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 46,
+      "coverage": 47,
       "titleJa": "YouTubeがAI音楽の収益化を停止し、音声のAIディープフェイク検出システムを導入",
       "summaryJa": "YouTubeのワリード・ディアブ氏が新しいインタビューで、同社がプラットフォーム上でのAIの有害な使用を規制するために新たに推進している取り組みについて説明しています。",
       "score": 25
@@ -2756,7 +2773,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 23,
+      "coverage": 24,
       "score": 34,
       "titleJa": "PRS for Musicが、a-ha、Coldplay、Oasis、Wham!の楽曲を挙げて、KodaがデンマークでSunoに対して起こした著作権訴訟に参加",
       "summaryJa": "Sunoのデンマークにおける法廷闘争が拡大、英国のPRSがKodaの訴訟に参加"
@@ -2946,10 +2963,10 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 1,
+      "coverage": 2,
       "titleJa": "テイラー・スウィフトがAIについて語る：「自分の音楽を守るために必要なことは何でもする」",
       "summaryJa": "The Hollywood Reporterの表紙を飾った貴重なインタビューで、世界で最も有名なアーティストの一人が音楽業界におけるAIについての見解を述べました。",
-      "score": -6
+      "score": 2
     },
     {
       "id": "835e79af6a8f8403",
@@ -3020,7 +3037,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 56,
+      "coverage": 57,
       "titleJa": "SunoがホリデーミュージックのAIリミックスをリリース",
       "summaryJa": "Sunoのユーザーは、パブリックドメインの楽曲を使用して、生成AIで「ジングルベル」、「ひいらぎ飾ろう」、「きよしこの夜」などのクリスマス定番曲を新たにアレンジできるようになりました。",
       "score": 38
@@ -4020,7 +4037,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 61,
+      "coverage": 62,
       "score": 30
     },
     {
@@ -4076,7 +4093,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 34,
+      "coverage": 35,
       "titleJa": "The Chicksが、Sunoに対するジェイソン・イズベルの集団訴訟に参加。修正された訴状には16人の原告が追加され、v6を対象としている。",
       "summaryJa": "イズベルは8月31日に、デビッド・ロウリー、ガイ・フォーサイス、エドゥアルド・カレーとともに最初の訴訟を起こしました。",
       "score": 27
@@ -4378,7 +4395,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 43,
+      "coverage": 44,
       "score": 39
     },
     {
@@ -4873,7 +4890,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 13,
+      "coverage": 14,
       "titleJa": "SunoのAIビデオへの参入、DistroKidの文書、v6をめぐる争いについて知っておくべき5つのこと",
       "summaryJa": "Sunoは今週ビデオ分野に進出し、DistroKidはAI検出に関する文書を提出し、UMGとソニーは2回目の訴訟を継続するために闘っています。",
       "score": 27
@@ -5465,7 +5482,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 123,
+      "coverage": 124,
       "score": 41
     },
     {
@@ -5479,7 +5496,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 102,
+      "coverage": 103,
       "titleJa": "UMGとソニーが、Suno訴訟におけるDistroKidに対する召喚状請求を撤回。ディストリビューターがAI検出文書を提出したため",
       "summaryJa": "レーベルは、AI生成とフラグ付けされたDistroKidの楽曲の数、Sunoに帰属された楽曲の数、およびそれらの楽曲がどれだけの収益を上げたかに関するデータを求めていました。",
       "score": 27
@@ -5719,7 +5736,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 199,
+      "coverage": 200,
       "score": 41
     },
     {
@@ -5733,7 +5750,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 96,
+      "coverage": 97,
       "score": 34,
       "titleJa": "DistroKid、Sunoの著作権訴訟を受けてUMGとソニーにAIアップロードデータを提供。当初は拒否",
       "summaryJa": "この大手DIYディストリビューターは、UMGとSonyがコンプライアンスを強制するために法的措置を講じた後、データ提出を求める召喚状に応じました。"
@@ -5763,7 +5780,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 81,
+      "coverage": 82,
       "score": 38,
       "titleJa": "Sunoが、MiniMaxのモデルをベースにしたAIミュージックビデオツールをリリース。MiniMaxは、ディズニーやその他のハリウッドスタジオから訴えられている中国のAI企業",
       "summaryJa": "「ビジュアル」は、Sunoのプラットフォームで作成された楽曲に添える動画や画像を生成します"
@@ -5827,7 +5844,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 86,
+      "coverage": 87,
       "titleJa": "ユニバーサルとソニーが、Sunoによる2件目の訴訟を凍結する動きに反対。Sunoの最新のAIモデルが少なくとも2028年まで審査を免れる可能性があると警告",
       "summaryJa": "レーベル各社は、6万件を超える録音物の所有権の証明を延期することを申し出ましたが、v6のトレーニング方法に関する証拠開示を今すぐ開始することを望んでいます。",
       "score": 27
@@ -5998,7 +6015,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 77,
+      "coverage": 78,
       "score": 28
     },
     {
@@ -6208,22 +6225,6 @@
       "titleJa": "IDOLのLabelcampがAIコネクターをリリース。ディストリビューターやレーベルがClaudeやChatGPTを通じてサプライチェーン業務を運営できるように",
       "summaryJa": "Labelcampは、パリに本社を置くディストリビューターIDOLが所有しており、15年以上IDOLの独自のディストリビューションを担当してきました。",
       "score": 5
-    },
-    {
-      "id": "8a48c3fe91b7a782",
-      "title": "ByteDance sued by automotive photography firm EVOX, alleging TikTok parent copied 7,095 images to train its Seedream AI image generator",
-      "url": "https://www.musicbusinessworldwide.com/bytedance-sued-by-automotive-photography-firm-evox-alleging-tiktok-parent-copied-7095-images-to-train-its-seedream-ai-image-generator/",
-      "summary": "EVOX, based in California, says it has spent more than 30 years building a library of photographs covering several thousand vehicle makes and models.",
-      "published": "2026-11-16T15:41:07.000Z",
-      "source": "Music Business Worldwide",
-      "sourceId": "mbw",
-      "via": null,
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "自動車写真撮影会社EVOXがByteDanceを提訴。TikTokの親会社がSeedream AI画像ジェネレーターのトレーニングに7,095枚の画像をコピーしたと主張",
-      "summaryJa": "カリフォルニア州に拠点を置くEVOXは、数千種類の自動車メーカーとモデルを網羅する写真ライブラリの構築に30年以上を費やしてきたと述べている。",
-      "score": -6
     }
   ]
 }
