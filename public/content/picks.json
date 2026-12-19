@@ -1,8 +1,24 @@
 {
-  "generatedAt": "2026-12-19T08:43:44.258Z",
+  "generatedAt": "2026-12-19T14:46:25.506Z",
   "source": "https://www.toptal.com/developers/feed2json/convert?url=https%3A%2F%2Fkarasui.substack.com%2Ffeed",
-  "count": 12,
+  "count": 14,
   "items": [
+    {
+      "id": "kling-45145domoai3",
+      "title": "【Kling 4.5】画像1枚から45秒の映画？DomoAIで3本作って分かったこと",
+      "url": "https://karasui.substack.com/p/kling-45145domoai3",
+      "excerpt": "こんにちは、カラスイです。 DomoAIに、新しい動画AI「Kling 4.5 Preview」が入りました。画像1枚から、カットの切り替え・セリフ・効果音まで入った動画を、最大45秒で作れます。 そこで、ファンタジー・満員電車・カフェVlogの3本を実際に作ってみました。この記事では、何が新しくなったのか、プロンプトに書いたことがどこまで出たのか、AI音楽でどう使えるのかをまとめます。 ※2026年12月17日時点の内容です。クレジットや画面は変わることがあるので、使う前に最新の表示を確認してください。 ※筆者は、DomoAIのクリエイター向けプログラムに参加しています。 ① Kling …",
+      "image": "https://substackcdn.com/image/fetch/$s_!6EJJ!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Ff3d308a3-a7c4-4784-9437-93cd7774d06c_1440x810.jpeg",
+      "published": "2026-12-18T08:30:34.000Z"
+    },
+    {
+      "id": "2027sunoai1studiomv",
+      "title": "【2027年最新】SunoAiの使い方まとめ｜最初の1曲から日本語歌詞・Studio・配信・MVまで",
+      "url": "https://karasui.substack.com/p/2027sunoai1studiomv",
+      "excerpt": "こんにちは、カラスイです。 Sunoは、この1年でびっくりするくらい変わりました。去年のやり方が、そのままでは通用しなくなったところも結構あります。 この記事では、「曲を作る → 直す → Studioで仕上げる → 配信する → MVにする」までの流れを、2027年版としてまとめます。 前半は初めての方向け、後半は今まで使ってきた方向けです。気になるところだけ読んでもらっても大丈夫です。 ※2026年12月17日時点の内容です。料金・クレジット・ダウンロード枠・画面は変わることがあるので、使う前に最新の表示を確認してください。 ① 2026年に変わった、大きな3つのこと Sunoは、作りた…",
+      "image": "https://substackcdn.com/image/fetch/$s_!mGZH!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F40d445e6-2ff5-4da7-bf9b-25550768a49c_1280x720.jpeg",
+      "published": "2026-12-17T11:29:04.000Z"
+    },
     {
       "id": "domoai31livemv",
       "title": "DomoAI×ナノバナナ3で、1枚の絵が「動くLive版MV」になる｜レイヤー分解・部分編集・背景透過の使い方",
