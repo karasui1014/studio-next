@@ -1,8 +1,16 @@
 {
-  "generatedAt": "2026-12-22T02:31:01.777Z",
+  "generatedAt": "2026-12-22T09:38:34.419Z",
   "source": "https://www.toptal.com/developers/feed2json/convert?url=https%3A%2F%2Fkarasui.substack.com%2Ffeed",
-  "count": 14,
+  "count": 15,
   "items": [
+    {
+      "id": "magi-27aimvseedance-25",
+      "title": "【MAGI-2】7倍安い動画AIはMVに使える？Seedance 2.5と同じ絵・同じ曲で比べてみた",
+      "url": "https://karasui.substack.com/p/magi-27aimvseedance-25",
+      "excerpt": "こんにちは、カラスイです。 DomoAIに、新しい動画AI「MAGI-2」が入りました。同じ1080pで比べると、いつもMVに使っているSeedance 2.5より、使うクレジットが7倍くらい少なくてすみます。 でも、安くても絵がくずれたら意味がありません。そこで、新曲「Drive C」のMVを作りながら、同じ絵・同じ曲・同じ指示でSeedance 2.5と比べてみました。 試したのは、次の3つです。 サビの1カット キャラにセリフを話させる 曲に合わせて歌わせる（口パク） ※2026年12月21日時点の内容です。クレジットや画面は変わることがあるので、使う前に最新の表示を確認してください。…",
+      "image": "https://substackcdn.com/image/fetch/$s_!Sk8T!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fbfa87df9-8b2c-44f2-bfe8-971d1711bb5f_1440x810.jpeg",
+      "published": "2026-12-21T09:41:54.000Z"
+    },
     {
       "id": "kling-45145domoai3",
       "title": "【Kling 4.5】画像1枚から45秒の映画？DomoAIで3本作って分かったこと",
