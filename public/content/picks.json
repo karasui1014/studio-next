@@ -1,16 +1,8 @@
 {
-  "generatedAt": "2026-12-25T19:06:43.345Z",
+  "generatedAt": "2026-12-26T00:49:39.471Z",
   "source": "https://www.toptal.com/developers/feed2json/convert?url=https%3A%2F%2Fkarasui.substack.com%2Ffeed",
-  "count": 16,
+  "count": 15,
   "items": [
-    {
-      "id": "elevenlabsai5",
-      "title": "ElevenLabsの使い方｜自分の声をAIにしてナレーションを作る方法と読み間違い5つの直し方【スキル無料配布】",
-      "url": "https://karasui.substack.com/p/elevenlabsai5",
-      "excerpt": "こんにちは、カラスイです。 前回のMAGI-2解説の動画は、いつもどおり自分の声で収録する予定でした。ところが収録の前に風邪をひいてしまい、声がまったく出なくなりました。 そこで、前に登録しておいたElevenLabsの「自分の声のクローン」に、ナレーションを全部しゃべってもらうことにしました。 声はそっくりです。でも、やってみると読み間違いがけっこう出ました。この記事では、その読み間違いを1つずつどう直したかを、失敗もふくめてまとめます。最後に、このやり方をまとめた「スキル」も無料で配っています。 ※2026年12月時点の内容です。設定やクレジットは変わることがあるので、使う前に最新の表示…",
-      "image": "https://substackcdn.com/image/fetch/$s_!8qJ-!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F65ab2789-3c62-495f-8aba-3b3520b94987_1440x810.jpeg",
-      "published": "2026-12-24T11:34:18.000Z"
-    },
     {
       "id": "magi-27aimvseedance-25",
       "title": "【MAGI-2】7倍安い動画AIはMVに使える？Seedance 2.5と同じ絵・同じ曲で比べてみた",
