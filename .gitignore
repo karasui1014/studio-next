@@ -18,3 +18,7 @@ content/premium.json
 worker/api/.dev.vars
 worker/api/.wrangler/
 .wrangler/
+
+# Python の道具が作るもの。絵の確認用の書き出し（build-art.py --crop）も、元絵からいつでも作れる
+__pycache__/
+kakei/assets/art/
