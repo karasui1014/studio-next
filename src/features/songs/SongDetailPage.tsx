@@ -9,7 +9,7 @@ import {
 import { cn } from '@/core/ui/cn'
 import { Field, inputClass } from '../tools/ui'
 
-/** 曲から使える制作ツールへの近道 */
+/** 曲から使える制作ツールへの近道。?song= を付けて、開いた先で曲の内容を読み込めるようにする */
 const TOOL_LINKS = [
   { to: '/tools/lyrics-review', label: '歌詞をレビューする' },
   { to: '/tools/mv-idea', label: 'MVアイデアを出す' },
@@ -175,7 +175,7 @@ export function SongDetailPage() {
             {TOOL_LINKS.map((t) => (
               <Link
                 key={t.to}
-                to={t.to}
+                to={`${t.to}?song=${encodeURIComponent(song.id)}`}
                 className="rounded-lg border border-border px-3 py-2 text-[12.5px] font-semibold transition-colors hover:border-primary/40"
               >
                 {t.label}
