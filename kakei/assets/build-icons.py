@@ -18,73 +18,72 @@
 そこで生成りの地に、タン色の細い縁を1本入れて形が残るようにした。
 縁の太さは辺の2.5%。16pxでも1px弱残る。
 
-元絵は ../../shukatsu/assets/akari-normal.webp（同じ探偵）。
-差し替えるときは shukatsu 側で build-art.py を動かしてから、これを実行する。
+元絵はキャラクターシート。切り抜きは build-art.py の matte をそのまま使う
+（以前は引き継ぎ書の切り抜きを借りていて、帽子の左はしが欠けていた）。
+numpy・scipy・Pillow が要る。
 """
 import base64, io, os, re, sys
+from importlib.machinery import SourceFileLoader
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KAKEI = os.path.dirname(HERE)
 ROOT = os.path.dirname(KAKEI)
-SRC = os.path.join(ROOT, "shukatsu", "assets", "akari-normal.webp")
 OUT = os.path.join(ROOT, "public", "kakei", "icons")
 HTML = os.path.join(KAKEI, "index.html")
+art = SourceFileLoader("build_art", os.path.join(HERE, "build-art.py")).load_module()
 
 BG = (247, 244, 236, 255)       # 生成り（--paper より少し明るい）
 EDGE = (217, 185, 140, 255)     # タン。白地でも輪郭が残るように
 EDGE_W = 0.025                  # 縁の太さ（辺に対する比）
-BOX = (0.02, 0.00, 0.98, 0.88)  # 元絵のどこを使うか（肩を落とす）
 ROUND = 0.22                    # 角丸の半径（辺に対する比）
 
 
-def head():
-    im = Image.open(SRC).convert("RGBA")
-    w, h = im.size
-    return im.crop((int(w * BOX[0]), int(h * BOX[1]), int(w * BOX[2]), int(h * BOX[3])))
+def bust():
+    """胸から上（ふつうの表情）。4倍の大きさのまま返す"""
+    b = art.BUSTS["normal"]
+    sheet = Image.open(art.SHEET).convert("RGB")
+    return art.tight(art.matte(sheet, b["box"], b["holes"]), pad=0)
 
 
-def icon(size, pad=0.06, rounded=True, edge=True):
-    """pad を大きくすると顔が小さくなる。Android のマスク用は削られる前提で小さく置く。"""
-    hd = head()
-    r = int(size * ROUND) if rounded else 0
-    w = max(1, round(size * EDGE_W))
-    c = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(c)
+BUST = bust()
+
+
+def icon(size, wide=0.9, top=0.07, rounded=True, edge=True):
+    """wide … 帽子の横幅を、辺の何割にするか ／ top … 帽子のてっぺんの位置（辺に対する比）
+    胸の下の切れ目が見えないように、足りないときは下のふちまで届く位置へずらす。"""
+    k = size * wide / BUST.shape[1]
+    w, h = max(1, round(BUST.shape[1] * k)), max(1, round(BUST.shape[0] * k))
+    im = art.shrink(BUST, (w, h))
+    y = max(round(size * top), size - h)
+    r, line = int(size * ROUND) if rounded else 0, max(1, round(size * EDGE_W))
     box = [0, 0, size - 1, size - 1]
-    if rounded:
-        d.rounded_rectangle(box, radius=r, fill=BG, outline=EDGE if edge else None, width=w)
-    else:
-        d.rectangle(box, fill=BG, outline=EDGE if edge else None, width=w)
-
-    inner = int(size * (1 - pad * 2))
-    s = min(inner / hd.width, inner / hd.height)
-    hh = hd.resize((max(1, round(hd.width * s)), max(1, round(hd.height * s))), Image.LANCZOS)
-    c.alpha_composite(hh, ((size - hh.width) // 2, int((size - hh.height) * 0.5)))
-
-    if rounded:
-        m = Image.new("L", (size, size), 0)
-        ImageDraw.Draw(m).rounded_rectangle(box, radius=r, fill=255)
-        o = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        o.paste(c, (0, 0), m)
-        return o
-    return c
+    c = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    ImageDraw.Draw(c).rounded_rectangle(box, radius=r, fill=BG)
+    c.alpha_composite(im.crop((0, 0, w, min(h, size - y))), ((size - w) // 2, y))
+    if edge:                                       # 縁は、絵の手前に引く
+        ImageDraw.Draw(c).rounded_rectangle(box, radius=r, outline=EDGE, width=line)
+    if not rounded:
+        return c
+    m = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(m).rounded_rectangle(box, radius=r, fill=255)
+    o = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    o.paste(c, (0, 0), m)
+    return o
 
 
 def main():
-    if not os.path.exists(SRC):
-        sys.exit("元絵が無い: %s（先に shukatsu/assets/build-art.py を動かす）" % SRC)
     os.makedirs(OUT, exist_ok=True)
     plan = [
         # タブの中は小さい。ここだけ余白を詰めて、顔を大きく見せる
-        ("icon-32.png",          icon(32, pad=0.035)),
-        ("icon-48.png",          icon(48, pad=0.035)),
+        ("icon-32.png",          icon(32, wide=0.98, top=0.03)),
+        ("icon-48.png",          icon(48, wide=0.98, top=0.03)),
         ("icon-192.png",         icon(192)),
         ("icon-512.png",         icon(512)),
         # iOS は自分で角を丸めるので、こちらは四角のまま渡す
-        ("apple-touch-icon.png", icon(180, pad=0.08, rounded=False)),
+        ("apple-touch-icon.png", icon(180, rounded=False, edge=False)),
         # Android のマスクは最大で外側20%が削られる。縁は削られるので描かない
-        ("icon-maskable.png",    icon(512, pad=0.20, rounded=False, edge=False)),
+        ("icon-maskable.png",    icon(512, wide=0.62, rounded=False, edge=False)),
     ]
     for name, im in plan:
         p = os.path.join(OUT, name)
@@ -92,7 +91,7 @@ def main():
         print("%-22s %4dpx %6.1f KB" % (name, im.width, os.path.getsize(p) / 1024))
 
     buf = io.BytesIO()
-    icon(48, pad=0.035).save(buf, "PNG", optimize=True)
+    icon(48, wide=0.98, top=0.03).save(buf, "PNG", optimize=True)
     uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
     with open(HTML, encoding="utf-8") as f:
         html = f.read()

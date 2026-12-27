@@ -286,7 +286,25 @@ describe('pickFrom（ひとことの選び方）', () => {
 describe('LINES（言葉の中身）', () => {
   /* LINES は関数ではないので、宣言からそのまま切り出して評価する */
   const src = html.slice(html.indexOf('var LINES = {'), html.indexOf('/* 直前に出した'))
-  const lines = new Function(src + 'return LINES;')() as Record<string, string[]>
+  const raw = new Function(src + 'return LINES;')() as Record<string, (string | { t: string; p: string })[]>
+  /* ちょっとした話（chat）だけは「言葉と、添える小物」の組。言葉のほうを取り出してそろえる */
+  const lines = Object.fromEntries(
+    Object.entries(raw).map(([k, list]) => [k, list.map((x) => (typeof x === 'string' ? x : x.t))]),
+  ) as Record<string, string[]>
+
+  it('ちょっとした話に添える小物は、絵がある', () => {
+    const props = raw.chat.map((c) => (c as { p: string }).p)
+    for (const p of props) expect(html, p).toContain(`\n  ${p}: "data:image/webp;base64,`)
+  })
+
+  it('前の月より多いときの言葉には、何が・いくらの差しこみ口がある', () => {
+    for (const line of lines.up) {
+      expect(line).toContain('{w}')
+      expect(line).toContain('{t}')
+      expect(line).toContain('{d}')
+      expect(line, '「先月」は、くらべた月によって変わるので直に書かない').not.toContain('先月')
+    }
+  })
 
   it('どの場面にも複数の言葉がある（毎回同じにならない）', () => {
     for (const [key, list] of Object.entries(lines)) {
@@ -505,5 +523,385 @@ describe('入金の行き先', () => {
     link.writeLink(s, '2026-10', 'income', 50)
     expect(s.months[0].income).toBe(50)
     expect(s.months[0].sides).toEqual({ kyt: 2 })
+  })
+})
+
+/* ---------- 未入力のお知らせ・前の月とのくらべ・記録 ---------- */
+const rec = new Function(
+  ['num', 'pad2', 'ymNow', 'ymPlusMonths', 'ymOf', 'payDate', 'mSide', 'monthHasData', 'skipKey',
+   'linkName', 'payLink', 'monthRow', 'readLink', 'missingPays', 'payProgress',
+   'gainOverPrev', 'sideGainOverPrev', 'diffLog']
+    .map(grab)
+    .join('\n') +
+    '; return { payDate, missingPays, payProgress, gainOverPrev, sideGainOverPrev, diffLog };',
+)() as {
+  payDate: (ym: string, day: number) => Date | null
+  missingPays: (s: object, today: Date) => { pay: { id: string; name: string }; ym: string; link: string }[]
+  payProgress: (s: object, today: Date) => { total: number; done: number }
+  gainOverPrev: (s: object, ym: string, link: string, amount: number) => number
+  sideGainOverPrev: (s: object, ym: string) => number
+  diffLog: (a: object, b: object, at: string, by: string) =>
+    { at: string; by: string; kind: string; what: string; ym: string; from: number; to: number }[]
+}
+
+/* 種目2つ、入金予定3つ（給料→本業、YouTube→副業、行き先なし1つ） */
+const book = (months: object[], extra: object = {}) => ({
+  savings: 850,
+  loans: [{ id: 'l1', name: '住宅ローン', balance: 2800 }],
+  sideKinds: [
+    { id: 'kyt', name: 'YouTube', who: 'M' },
+    { id: 'khm', name: 'ハンドメイド販売', who: 'Y' },
+  ],
+  paydays: [
+    { id: 'p25', name: '会社の給料日', day: 25, link: 'income' },
+    { id: 'p21', name: 'YouTube 支払い', day: 21, link: 'kyt' },
+    { id: 'pxx', name: 'その他', day: 10, link: '' },
+  ],
+  months,
+  skips: {},
+  ...extra,
+})
+const row = (ym: string, income: number, sides: Record<string, number>, expense: number) =>
+  ({ id: 'm' + ym, ym, income, sides, expense })
+
+describe('payDate（その月の入金日）', () => {
+  it('ふつうの日', () => {
+    const d = rec.payDate('2026-12', 25)!
+    expect([d.getFullYear(), d.getMonth() + 1, d.getDate()]).toEqual([2026, 12, 25])
+  })
+  it('その月に無い日は、月末に寄せる', () => {
+    expect(rec.payDate('2027-02', 31)!.getDate()).toBe(28)
+    expect(rec.payDate('2026-11', 31)!.getDate()).toBe(30)
+  })
+  it('月の形が違えば null', () => {
+    expect(rec.payDate('2026/12', 25)).toBe(null)
+  })
+})
+
+describe('missingPays（入金が未入力のお知らせ）', () => {
+  const dec27 = new Date(2026, 11, 27, 9, 0)
+
+  it('入金日を過ぎて、今月ぶんが空のものを古い順に返す', () => {
+    const s = book([row('2026-12', 0, {}, 0)])
+    expect(rec.missingPays(s, dec27).map((x) => x.pay.name)).toEqual(['YouTube 支払い', '会社の給料日'])
+  })
+
+  it('まだ入金日が来ていないものは返さない', () => {
+    const s = book([])
+    const dec22 = new Date(2026, 11, 22, 9, 0)
+    expect(rec.missingPays(s, dec22).map((x) => x.pay.name)).toEqual(['YouTube 支払い'])
+  })
+
+  it('入金日の当日は、その日から尋ねる', () => {
+    const s = book([])
+    const dec21 = new Date(2026, 11, 21, 0, 5)
+    expect(rec.missingPays(s, dec21).map((x) => x.pay.name)).toEqual(['YouTube 支払い'])
+  })
+
+  it('金額が入っていれば返さない', () => {
+    const s = book([row('2026-12', 46, { kyt: 2 }, 0)])
+    expect(rec.missingPays(s, dec27)).toEqual([])
+  })
+
+  it('「無かった」と答えたものは返さない', () => {
+    const s = book([], { skips: { 'p21|2026-12': 1 } })
+    expect(rec.missingPays(s, dec27).map((x) => x.pay.name)).toEqual(['会社の給料日'])
+  })
+
+  it('行き先が決まっていない入金予定は尋ねない', () => {
+    const s = book([])
+    expect(rec.missingPays(s, dec27).some((x) => x.pay.name === 'その他')).toBe(false)
+  })
+
+  it('消された種目を指している入金予定も尋ねない', () => {
+    const s = book([])
+    ;(s.paydays[1] as { link: string }).link = 'kieta'
+    expect(rec.missingPays(s, dec27).map((x) => x.pay.name)).toEqual(['会社の給料日'])
+  })
+
+  it('先月ぶんは、先月から使っていたときだけ尋ねる', () => {
+    // 先月に数字がある → 先月の YouTube が空なら尋ねる
+    const used = book([row('2026-11', 45, {}, 39)])
+    const jan3 = new Date(2026, 11, 3, 9, 0) // 12月3日。今月の入金日はまだどれも来ていない
+    expect(rec.missingPays(used, jan3).map((x) => x.ym + ' ' + x.pay.name)).toEqual(['2026-11 YouTube 支払い'])
+    // 先月に何も無い（使いはじめ）→ 先月ぶんは尋ねない
+    const fresh = book([])
+    expect(rec.missingPays(fresh, jan3)).toEqual([])
+  })
+})
+
+describe('payProgress（今月の入金の片づき具合）', () => {
+  const dec27 = new Date(2026, 11, 27)
+  it('行き先のある入金予定だけを数える', () => {
+    expect(rec.payProgress(book([]), dec27)).toEqual({ total: 2, done: 0 })
+  })
+  it('金額が入ったもの・「無かった」と答えたものを、片づいたと数える', () => {
+    const s = book([row('2026-12', 46, {}, 0)], { skips: { 'p21|2026-12': 1 } })
+    expect(rec.payProgress(s, dec27)).toEqual({ total: 2, done: 2 })
+  })
+})
+
+describe('gainOverPrev（前の月より多いときだけ祝う）', () => {
+  const s = book([row('2026-11', 45, { kyt: 2 }, 39), row('2026-12', 46, {}, 0)])
+
+  it('前の月より多ければ、その差を返す', () => {
+    expect(rec.gainOverPrev(s, '2026-12', 'kyt', 2.3)).toBeCloseTo(0.3, 6)
+    expect(rec.gainOverPrev(s, '2026-12', 'income', 46)).toBe(1)
+  })
+  it('同じ・少ないときは0（祝わない）', () => {
+    expect(rec.gainOverPrev(s, '2026-12', 'kyt', 2)).toBe(0)
+    expect(rec.gainOverPrev(s, '2026-12', 'kyt', 1.5)).toBe(0)
+  })
+  it('前の月に何も入れていなければ0（くらべる相手がいない）', () => {
+    expect(rec.gainOverPrev(s, '2026-11', 'kyt', 2)).toBe(0)
+    expect(rec.gainOverPrev(book([]), '2026-12', 'kyt', 5)).toBe(0)
+  })
+  it('前の月にその種目が無くても、月に数字があればくらべる（0から増えた）', () => {
+    expect(rec.gainOverPrev(s, '2026-12', 'khm', 1.5)).toBe(1.5)
+  })
+})
+
+describe('sideGainOverPrev（副業の合計が前の月より多いとき）', () => {
+  it('多ければ差、そうでなければ0', () => {
+    const up = book([row('2026-11', 45, { kyt: 2 }, 39), row('2026-12', 46, { kyt: 2, khm: 0.8 }, 38)])
+    expect(rec.sideGainOverPrev(up, '2026-12')).toBeCloseTo(0.8, 6)
+    const down = book([row('2026-11', 45, { kyt: 2 }, 39), row('2026-12', 46, { kyt: 1 }, 38)])
+    expect(rec.sideGainOverPrev(down, '2026-12')).toBe(0)
+  })
+})
+
+describe('diffLog（変わった金額を記録の行にする）', () => {
+  const at = '2026-12-27T12:00:00.000Z'
+  const before = book([row('2026-12', 46, { kyt: 2 }, 38)])
+
+  it('変わっていなければ何も出さない', () => {
+    expect(rec.diffLog(before, book([row('2026-12', 46, { kyt: 2 }, 38)]), at, 'M')).toEqual([])
+  })
+
+  it('貯蓄とローン残高の変化', () => {
+    const after = book([row('2026-12', 46, { kyt: 2 }, 38)], { savings: 900 })
+    ;(after.loans[0] as { balance: number }).balance = 2790
+    const log = rec.diffLog(before, after, at, 'M')
+    expect(log.map((e) => [e.kind, e.what, e.from, e.to])).toEqual([
+      ['savings', '貯蓄', 850, 900],
+      ['loan', '住宅ローンの残高', 2800, 2790],
+    ])
+    expect(log[0].by).toBe('M')
+    expect(log[0].at).toBe(at)
+  })
+
+  it('月の数字は、月と種目の名前つきで残す', () => {
+    const after = book([row('2026-12', 46, { kyt: 2.3, khm: 1.5 }, 40)])
+    const log = rec.diffLog(before, after, at, 'Y')
+    expect(log.map((e) => [e.ym, e.what, e.from, e.to])).toEqual([
+      ['2026-12', '支出', 38, 40],
+      ['2026-12', 'YouTube', 2, 2.3],
+      ['2026-12', 'ハンドメイド販売', 0, 1.5],
+    ])
+  })
+
+  it('新しい月を足したときは、0からの変化として残す', () => {
+    const after = book([row('2026-12', 46, { kyt: 2 }, 38), row('2027-01', 47, {}, 0)])
+    expect(rec.diffLog(before, after, at, '').map((e) => [e.ym, e.what, e.from, e.to])).toEqual([
+      ['2027-01', '本業の収入', 0, 47],
+    ])
+  })
+
+  it('同じ月が2行あっても、足した数でくらべる', () => {
+    const twoRows = book([row('2026-12', 40, {}, 38), { id: 'dup', ym: '2026-12', income: 6, sides: { kyt: 2 }, expense: 0 }])
+    expect(rec.diffLog(before, twoRows, at, '')).toEqual([])
+  })
+})
+
+/* ---------- あいさつ・月の仕上がり・これまでの金額 ---------- */
+const life = new Function(
+  ['num', 'pad2', 'ymNow', 'ymPlusMonths', 'ymOf', 'mSide', 'mIncome', 'monthHasData', 'skipKey', 'linkName',
+   'payLink', 'monthRow', 'readLink', 'payProgress', 'hourSlot', 'incomeGainOverPrev', 'recentAmounts',
+   'monthDone', 'tidySkips']
+    .map(grab)
+    .join('\n') + '; return { hourSlot, incomeGainOverPrev, recentAmounts, monthDone, tidySkips };',
+)() as {
+  hourSlot: (h: number) => string
+  incomeGainOverPrev: (s: object, ym: string) => number
+  recentAmounts: (s: object, ym: string, link: string, n: number) => { ym: string; amount: number }[]
+  monthDone: (s: object, m: object, today: Date) => boolean
+  tidySkips: (s: object, today: Date) => void
+}
+
+describe('hourSlot（あいさつの時間帯）', () => {
+  it('朝・昼・夕方・夜を分ける。真夜中と未明は夜', () => {
+    expect([5, 10, 11, 16, 17, 21, 22, 23, 0, 4].map(life.hourSlot)).toEqual([
+      'morning', 'morning', 'noon', 'noon', 'evening', 'evening', 'night', 'night', 'night', 'night',
+    ])
+  })
+})
+
+describe('incomeGainOverPrev（収入ぜんたいが前の月より多いとき）', () => {
+  it('本業と副業を合わせてくらべる', () => {
+    const s = book([row('2026-11', 45, { kyt: 2 }, 39), row('2026-12', 46, { kyt: 1.5 }, 38)])
+    expect(life.incomeGainOverPrev(s, '2026-12')).toBeCloseTo(0.5, 6)
+  })
+  it('少ない・同じ・くらべる月が無いときは0', () => {
+    const s = book([row('2026-11', 45, { kyt: 2 }, 39), row('2026-12', 45, { kyt: 2 }, 38)])
+    expect(life.incomeGainOverPrev(s, '2026-12')).toBe(0)
+    expect(life.incomeGainOverPrev(s, '2026-11')).toBe(0)
+  })
+})
+
+describe('recentAmounts（入金の画面に出す、これまでの金額）', () => {
+  const s = book([row('2026-08', 44, { kyt: 1 }, 36), row('2026-10', 45, {}, 39), row('2026-11', 45, { kyt: 2 }, 39)])
+  it('前の月までを古い順に返す。数字の無い月は飛ばす', () => {
+    expect(life.recentAmounts(s, '2026-12', 'kyt', 5)).toEqual([
+      { ym: '2026-08', amount: 1 },
+      { ym: '2026-10', amount: 0 },
+      { ym: '2026-11', amount: 2 },
+    ])
+  })
+  it('さかのぼるのは指定した月数まで', () => {
+    expect(life.recentAmounts(s, '2026-12', 'kyt', 2).map((x) => x.ym)).toEqual(['2026-10', '2026-11'])
+  })
+  it('年をまたいでさかのぼれる', () => {
+    expect(life.recentAmounts(s, '2027-01', 'income', 2).map((x) => x.ym)).toEqual(['2026-11'])
+  })
+})
+
+describe('monthDone（その月の帳面が仕上がっているか）', () => {
+  const dec27 = new Date(2026, 11, 27)
+  it('過ぎた月は、本業の収入と支出がそろっていれば仕上がり', () => {
+    const s = book([])
+    expect(life.monthDone(s, row('2026-11', 45, {}, 39), dec27)).toBe(true)
+    expect(life.monthDone(s, row('2026-11', 45, {}, 0), dec27)).toBe(false)
+    expect(life.monthDone(s, row('2026-11', 0, { kyt: 2 }, 39), dec27)).toBe(false)
+  })
+  it('今月は、入金予定もぜんぶ片づいていること', () => {
+    const m = row('2026-12', 46, {}, 38)
+    expect(life.monthDone(book([m]), m, dec27)).toBe(false) // YouTube がまだ
+    expect(life.monthDone(book([m], { skips: { 'p21|2026-12': 1 } }), m, dec27)).toBe(true)
+  })
+})
+
+describe('tidySkips（「無かった」の印の掃除）', () => {
+  const dec27 = new Date(2026, 11, 27)
+  it('金額が入ったもの・消された入金予定・2年より古いものを捨て、ほかは残す', () => {
+    const s = book([row('2026-12', 0, { kyt: 2 }, 0)], {
+      skips: { 'p21|2026-12': 1, 'p25|2026-12': 1, 'kieta|2026-12': 1, 'p25|2024-11': 1, 'p25|2024-12': 1 },
+    }) as unknown as { skips: Record<string, number> }
+    life.tidySkips(s, dec27)
+    expect(Object.keys(s.skips).sort()).toEqual(['p25|2024-12', 'p25|2026-12'])
+  })
+})
+
+/* ---------- お祝いで、何とくらべたかを正しく言う ---------- */
+describe('savingsGainOverPrev・thanText（くらべた相手の月）', () => {
+  /* きょうを 2026年12月27日 に固定して評価する */
+  const at = (y: number, m: number, d: number) =>
+    new Function(
+      'Date',
+      ['num', 'pad2', 'ymNow', 'ymPlusMonths', 'ymText', 'savingsGainOverPrev', 'thanText'].map(grab).join('\n') +
+        '; return { savingsGainOverPrev, thanText };',
+    )(
+      class extends Date {
+        constructor(...a: unknown[]) {
+          if (a.length) super(...(a as [number]))
+          else super(y, m - 1, d)
+        }
+      },
+    ) as {
+      savingsGainOverPrev: (s: object, v: number) => { ym: string; gain: number } | null
+      thanText: (ym: string) => string
+    }
+  const dec = at(2026, 12, 27)
+  const s = { history: [{ ym: '2026-09', savings: 800 }, { ym: '2026-11', savings: 830 }, { ym: '2026-12', savings: 999 }] }
+
+  it('今月の記録ではなく、いちばん近い前の月の記録とくらべる', () => {
+    expect(dec.savingsGainOverPrev(s, 850)).toEqual({ ym: '2026-11', gain: 20 })
+  })
+  it('間があいていれば、記録のある月とくらべ、その月を返す', () => {
+    const t = { history: [{ ym: '2026-09', savings: 800 }] }
+    expect(dec.savingsGainOverPrev(t, 800.5)).toEqual({ ym: '2026-09', gain: 0.5 })
+  })
+  it('少ない・同じ・くらべる記録が無いときは出さない', () => {
+    expect(dec.savingsGainOverPrev(s, 830)).toBeNull()
+    expect(dec.savingsGainOverPrev(s, 700)).toBeNull()
+    expect(dec.savingsGainOverPrev({ history: [{ ym: '2026-12', savings: 1 }] }, 850)).toBeNull()
+  })
+  it('先月なら「先月より」、もっと前なら月の名前で言う。年をまたいでも合う', () => {
+    expect(dec.thanText('2026-11')).toBe('先月より')
+    expect(dec.thanText('2026-09')).toBe('9月より')
+    expect(at(2027, 1, 5).thanText('2026-12')).toBe('先月より')
+  })
+})
+
+/* ---------- 保存の最中に、続けて操作したとき ---------- */
+describe('save（送っているあいだに変わったぶんを、保存したことにしない）', () => {
+  /* 通信と暗号化は偽物に差しかえ、save と settleSave の本物だけを動かす */
+  const make = () => {
+    const src = `
+      var state = { v:0, log:[], skips:{} }, published = clone(state), MAXLOG = 1000, DKEY = "d", route = "home";
+      var dirty = false, saving = false, saveAgain = false, localOnly = false, vaultTimer = null, draftGen = 0;
+      var serverRev = 1, publishedRev = 1, cryptoKey = {}, authToken = "t";
+      var sent = [], waiting = [], drafts = 0, toasts = [], renders = 0;
+      function stampHistory(){} function tidySkips(){} function diffLog(){ return []; } function readMe(){ return ""; }
+      function paintSaveBar(){} function writeLocalVault(){} function clearDraft(){ draftGen++; drafts = 0; }
+      function flushDraft(){ drafts++; } function conflictSheet(){ toasts.push("conflict"); }
+      function toast(m){ toasts.push(m); } function afterSave(){ renders++; }
+      function seal(s){ return Promise.resolve({ body: clone(s) }); }
+      function apiPut(v, rev){ sent.push({ rev: rev, body: v.body });
+        return new Promise(function(ok, ng){ waiting.push({ ok: ok, ng: ng }); }); }
+      ${grab('clone')}
+      ${grab('save')}
+      ${grab('settleSave')}
+      return {
+        edit: function(n){ state.v = n; dirty = true; }, save: save,
+        lock: function(){ cryptoKey = null; state = { v:-1, log:[], skips:{} }; saving = false; saveAgain = false; dirty = false; },
+        reply: function(rev){ waiting.shift().ok({ rev: rev }); return tick(); },
+        fail: function(code){ waiting.shift().ng({ code: code }); return tick(); },
+        look: function(){ return { sent: sent.map(function(x){ return [x.rev, x.body.v]; }), dirty: dirty, saving: saving,
+          published: published.v, drafts: drafts, toasts: toasts, renders: renders }; }
+      };
+      function tick(){ return new Promise(function(r){ setTimeout(r, 0); }); }`
+    return new Function(src)() as {
+      edit: (n: number) => void; save: () => void; lock: () => void
+      reply: (rev: number) => Promise<void>; fail: (code: string) => Promise<void>
+      look: () => { sent: number[][]; dirty: boolean; saving: boolean; published: number; drafts: number; toasts: string[]; renders: number }
+    }
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+
+  it('最中にもう一度保存を頼むと、済んでから新しい版番号で続けて送る', async () => {
+    const a = make()
+    a.edit(1); a.save(); await tick()
+    a.edit(2); a.save(); a.edit(3); a.save(); await tick()
+    expect(a.look().sent).toEqual([[1, 1]]) // まだ1回目が終わっていない
+    await a.reply(2)
+    expect(a.look().sent).toEqual([[1, 1], [2, 3]]) // まとめて1回で送る
+    expect(a.look().toasts).toEqual([]) // まだ「保存した」とは言わない
+    await a.reply(3)
+    expect(a.look()).toMatchObject({ dirty: false, saving: false, published: 3, toasts: ['保存した'], renders: 1 })
+  })
+
+  it('最中に打った続きは「未保存」のまま残し、画面を動かさない', async () => {
+    const a = make()
+    a.edit(1); a.save(); await tick()
+    a.edit(2)
+    await a.reply(2)
+    expect(a.look()).toMatchObject({ dirty: true, saving: false, published: 1, drafts: 1, toasts: [], renders: 0 })
+  })
+
+  it('最中に鍵がかかったら、届いても画面の中身にはさわらない', async () => {
+    const a = make()
+    a.edit(1); a.save(); await tick()
+    a.lock()
+    await a.reply(2)
+    expect(a.look()).toMatchObject({ dirty: false, published: 0, toasts: [], renders: 0 })
+  })
+
+  it('送れなかったときは、未保存のまま控えを残す', async () => {
+    const a = make()
+    a.edit(1); a.save(); await tick()
+    await a.fail('offline')
+    expect(a.look()).toMatchObject({ dirty: true, saving: false, published: 0, drafts: 1 })
+    a.save(); await tick()
+    expect(a.look().sent).toEqual([[1, 1], [1, 1]]) // 同じ版番号でやり直せる
   })
 })
