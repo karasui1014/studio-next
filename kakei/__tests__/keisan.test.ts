@@ -50,12 +50,104 @@ describe('man（万円の書き方）', () => {
     expect(api.man(2800)).toBe('2,800')
     expect(api.man(850)).toBe('850')
   })
-  it('端数があるときだけ小数第1位まで出す', () => {
+  it('端数があるときだけ小数を出す。余分な0は付けない', () => {
     expect(api.man(9.5)).toBe('9.5')
     expect(api.man(10)).toBe('10')
+    expect(api.man(100)).toBe('100')
+  })
+  it('1万円未満（0.35万円＝3,500円）が四捨五入で潰れない', () => {
+    expect(api.man(0.35)).toBe('0.35')
+    expect(api.man(46.35)).toBe('46.35')
+    // 足し算の誤差（0.1+0.2=0.30000000000000004）は出さない
+    expect(api.man(0.1 + 0.2)).toBe('0.3')
+  })
+  it('小数は第2位まで。カンマは整数のところにだけ入る', () => {
+    expect(api.man(1234.567)).toBe('1,234.57')
   })
   it('マイナスは −（全角）で出す', () => {
     expect(api.man(-1200)).toBe('−1,200')
+  })
+  it('丸めて0になるものに、マイナスを付けない', () => {
+    expect(api.man(-0.001)).toBe('0')
+  })
+})
+
+/* ---------- 金額の欄の読み取り ---------- */
+const money = new Function(
+  ['parseMoney', 'yenText', 'moneyReading'].map(grab).join('\n') + '; return { parseMoney, yenText, moneyReading };',
+)() as {
+  parseMoney: (t: unknown) => number
+  yenText: (v: number) => string
+  moneyReading: (v: number) => string
+}
+
+describe('parseMoney（打たれた文字を万円の数にする）', () => {
+  it('ふつうの数はそのまま', () => {
+    expect(money.parseMoney('850')).toBe(850)
+    expect(money.parseMoney('9.5')).toBe(9.5)
+    expect(money.parseMoney('.5')).toBe(0.5)
+  })
+  it('全角の数字でも読める', () => {
+    expect(money.parseMoney('８５０')).toBe(850)
+    expect(money.parseMoney('９．５')).toBe(9.5)
+  })
+  it('カンマや空白が混じっていても読める', () => {
+    expect(money.parseMoney('1,200')).toBe(1200)
+    expect(money.parseMoney(' 2，800 ')).toBe(2800)
+  })
+  it('「円」で終わっていれば万円に直す', () => {
+    expect(money.parseMoney('3500円')).toBe(0.35)
+    expect(money.parseMoney('３，５００円')).toBe(0.35)
+    expect(money.parseMoney('125000円')).toBe(12.5)
+  })
+  it('「万」「万円」は万円のまま', () => {
+    expect(money.parseMoney('3.5万')).toBe(3.5)
+    expect(money.parseMoney('35万円')).toBe(35)
+  })
+  it('読めないもの・空は0', () => {
+    expect(money.parseMoney('')).toBe(0)
+    expect(money.parseMoney('あいう')).toBe(0)
+    expect(money.parseMoney(null)).toBe(0)
+  })
+  it('マイナスは扱わない（マイナスになる欄が無い）', () => {
+    expect(money.parseMoney('-5')).toBe(5)
+    expect(money.parseMoney(-5)).toBe(0)
+  })
+  it('1円より細かいところは丸める', () => {
+    expect(money.parseMoney('0.33333333')).toBe(0.3333)
+  })
+})
+
+describe('yenText（金額の読み）', () => {
+  it('1万円未満は円で', () => {
+    expect(money.yenText(0.35)).toBe('3,500円')
+  })
+  it('万と円をまたぐ', () => {
+    expect(money.yenText(12.5)).toBe('12万5,000円')
+  })
+  it('ちょうどの万円', () => {
+    expect(money.yenText(850)).toBe('850万円')
+    expect(money.yenText(2800)).toBe('2,800万円')
+  })
+  it('1億を超える', () => {
+    expect(money.yenText(12000)).toBe('1億2,000万円')
+    expect(money.yenText(10000)).toBe('1億円')
+  })
+  it('0は空（出さない）', () => {
+    expect(money.yenText(0)).toBe('')
+  })
+})
+
+describe('moneyReading（欄の下に読みを出すかどうか）', () => {
+  it('端数があるときは出す', () => {
+    expect(money.moneyReading(0.35)).toBe('3,500円')
+  })
+  it('4桁以上のときは出す（桁の打ちまちがいに気づけるように）', () => {
+    expect(money.moneyReading(8500)).toBe('8,500万円')
+  })
+  it('それ以外は出さない（欄の「万円」を見れば足りる）', () => {
+    expect(money.moneyReading(850)).toBe('')
+    expect(money.moneyReading(0)).toBe('')
   })
 })
 
