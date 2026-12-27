@@ -122,6 +122,12 @@ button{font:inherit;color:inherit}
 .cards .card:last-child:nth-child(odd){grid-column:1/-1}
 @media (min-width:760px){.cards .card:last-child:nth-child(odd){grid-column:auto}}
 .card{background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(3px);border:1px solid var(--line);border-radius:var(--r);padding:15px 16px;box-shadow:var(--shadow)}
+/* 押せるカード。button にしても、見た目はただの箱と同じにそろえる */
+.card.tap{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;position:relative;
+  -webkit-appearance:none;appearance:none;transition:border-color .15s,transform .1s}
+.card.tap:hover{border-color:var(--accent-line)}
+.card.tap:active{transform:translateY(1px)}
+.card-edit{position:absolute;top:10px;right:12px;font-size:12px;line-height:1;color:var(--ink3);opacity:.7}
 .card-t{font-size:12.5px;color:var(--ink3);margin:0 0 3px;letter-spacing:.03em}
 .card-n{font-family:var(--mono);font-size:clamp(19px,5vw,24px);font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.3}
 .card-n small{font-family:var(--sans);font-size:12px;color:var(--ink3);margin-left:3px;letter-spacing:0}
@@ -200,7 +206,10 @@ button{font:inherit;color:inherit}
 .pay-day{flex:none;font-family:var(--mono);font-size:23px;line-height:1;font-variant-numeric:tabular-nums;
   letter-spacing:-.02em;color:var(--ink2);min-width:44px}
 .pay-day small{font-family:var(--sans);font-size:11px;margin-left:2px;color:var(--ink3)}
-.pay-name{flex:1;min-width:0;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pay-name{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pay-n{font-size:14.5px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pay-st{font-size:11.5px;line-height:1.4;color:var(--ink3);font-variant-numeric:tabular-nums}
+.pay-st.ok{color:var(--done)}
 .pay-left{flex:none;font-family:var(--mono);font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
 .pay.next{border-color:var(--accent);background:var(--accent-soft)}
 .pay.next .pay-day{color:var(--accent)}
@@ -227,8 +236,16 @@ button{font:inherit;color:inherit}
 .money{display:flex;align-items:center;gap:8px}
 .money .in{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
 .money span{flex:none;font-size:13.5px;color:var(--ink2)}
+.money-hint{margin:3px 2px 0;text-align:right;font-family:var(--mono);font-size:11.5px;line-height:1.5;
+  color:var(--accent);font-variant-numeric:tabular-nums}
 .row{background:var(--surface2);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px}
 .row-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.row-fold{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;
+  cursor:pointer;padding:11px 14px}
+.row-fold:hover{border-color:var(--accent-line)}
+.fold-sum{flex:1;min-width:0;font-family:var(--mono);font-size:12px;color:var(--ink2);
+  font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fold-open{flex:none;font-size:12px;color:var(--accent)}
 .row-n{font-family:var(--mono);font-size:11.5px;color:var(--ink3)}
 .grid2{display:grid;gap:10px}
 @media (min-width:620px){.grid2{grid-template-columns:1fr 1fr}.grid2 .span{grid-column:1/-1}}
@@ -246,7 +263,8 @@ button{font:inherit;color:inherit}
 .lock-hint{font-size:13px;color:var(--ink2);background:var(--surface2);border:1px solid var(--line);
   border-radius:9px;padding:9px 12px;margin:0 0 14px;text-align:left}
 .lockcard .in{margin-bottom:10px;text-align:center;font-size:17px;letter-spacing:.08em}
-.lockcard .in[type="text"]{text-align:left;letter-spacing:0;font-size:14.5px}
+.lockcard .in.hint-in{text-align:left;letter-spacing:0;font-size:14.5px}
+.lock-eye{margin:-2px 0 10px}
 .lock-agree{display:flex;gap:9px;align-items:flex-start;text-align:left;font-size:12.5px;color:var(--ink2);
   line-height:1.7;margin:6px 0 12px;cursor:pointer}
 .lock-agree input{margin-top:4px;flex:none;width:17px;height:17px;accent-color:var(--accent)}
@@ -264,7 +282,7 @@ button{font:inherit;color:inherit}
   padding:10px 19px;border-radius:999px;font-size:13.5px;box-shadow:var(--shadow);max-width:88vw;text-align:center}
 .scrim{position:fixed;inset:0;z-index:80;background:rgba(30,34,31,.5);display:flex;align-items:flex-end;justify-content:center}
 @media (min-width:700px){.scrim{align-items:center}}
-.sheet{background:var(--surface);width:100%;max-width:540px;max-height:86vh;overflow:auto;border-radius:18px 18px 0 0;
+.sheet{background:var(--surface);width:100%;max-width:540px;max-height:90%;overflow:auto;border-radius:18px 18px 0 0;
   border:1px solid var(--line);padding:18px 20px calc(22px + env(safe-area-inset-bottom));
   overscroll-behavior:contain}
 @media (min-width:700px){.sheet{border-radius:16px}}
@@ -274,7 +292,16 @@ button{font:inherit;color:inherit}
   background:var(--surface2);color:var(--ink2);border-radius:50%;font-size:14px;line-height:1;
   display:flex;align-items:center;justify-content:center;cursor:pointer}
 .sheet-x:hover{border-color:var(--accent-line);color:var(--accent)}
-.sheet-back{width:100%;justify-content:center;margin-top:18px}
+.sheet-back{width:100%;justify-content:center;margin-top:10px}
+.sheet-go{width:100%;justify-content:center;margin-top:14px}
+.dest{display:flex;align-items:center;gap:10px;padding:9px 8px 9px 12px;border:1px solid var(--line);
+  border-radius:10px;background:var(--surface2)}
+.dest-t{flex:1;min-width:0;font-size:14.5px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dest-t small{display:block;font-size:11px;color:var(--ink3);line-height:1.4}
+/* 金額の欄を2列に並べる。スマホでも2列のまま（数字の欄は短いので収まる） */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.sheet-sum{margin:14px 0 0;padding:9px 12px;border-radius:9px;background:var(--surface2);border:1px solid var(--line);
+  font-family:var(--mono);font-size:12.5px;line-height:1.6;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink2)}
 .sheet-sub{margin:0 0 16px;color:var(--ink2);font-size:14px}
 .menu{display:flex;flex-direction:column;gap:2px;margin:0 -8px}
 .menu button{display:flex;flex-direction:column;width:100%;text-align:left;border:0;background:none;padding:13px 9px;
@@ -356,15 +383,54 @@ function fmtDateTime(iso){
   if(isNaN(d.getTime())) return "";
   return d.getFullYear() + "." + pad2(d.getMonth()+1) + "." + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
 }
-/* 万円。小数第1位まで。3桁ごとにカンマ。 */
+/* 万円。小数第2位まで出す（0.35万円＝3,500円が四捨五入で潰れないように）。
+   余分な0は出さない。整数のところは3桁ごとにカンマ。 */
 function man(v){
   var n = Number(v) || 0;
-  var neg = n < 0; n = Math.abs(n);
-  var s = (Math.round(n * 10) / 10).toFixed(Math.abs(n % 1) > 0.049 ? 1 : 0);
-  s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return (neg ? "−" : "") + s;
+  var r = Math.round(Math.abs(n) * 100) / 100;
+  var neg = n < 0 && r > 0;
+  var parts = r.toFixed(2).split(".");
+  var whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  var frac = parts[1].replace(/0+$/, "");
+  return (neg ? "−" : "") + whole + (frac ? "." + frac : "");
 }
 function num(v){ var n = parseFloat(v); return isFinite(n) ? n : 0; }
+/* 金額欄に打たれた文字を、万円の数にする。
+   全角の数字・カンマ・空白が混じっていても読み、「円」で終わっていれば万円に直す
+   （「3500円」→ 0.35、「3.5万」→ 3.5）。1円より細かいところは丸める。
+   マイナスは扱わない（マイナスになる欄が無いため）。 */
+function parseMoney(t){
+  if(typeof t === "number") return (isFinite(t) && t > 0) ? Math.round(t * 10000) / 10000 : 0;
+  var s = String(t == null ? "" : t)
+    .replace(/[０-９．]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+    .replace(/。/g, ".")
+    .replace(/[,，、\s]/g, "");
+  var m = /\d*\.?\d+/.exec(s);
+  if(!m) return 0;
+  var n = parseFloat(m[0]);
+  if(!isFinite(n)) return 0;
+  if(/円/.test(s) && !/万/.test(s)) n = n / 10000;
+  return Math.round(n * 10000) / 10000;
+}
+/* 金額の欄の下に出す読み。読みが役に立つ数のときだけ返す。
+   端数があるとき（0.35 → 3,500円）と、4桁以上のとき（8500 → 8,500万円）。
+   それ以外（850 など）は、欄の「万円」を見れば足りるので出さない。 */
+function moneyReading(v){
+  var n = Number(v) || 0;
+  var frac = Math.abs(n - Math.round(n)) > 1e-9;
+  return (frac || n >= 1000) ? yenText(n) : "";
+}
+/* 万円の数を、読みやすい金額の言い方にする。打った桁を確かめるためのもの。
+   例: 0.35 → 3,500円 ／ 12.5 → 12万5,000円 ／ 12000 → 1億2,000万円 */
+function yenText(v){
+  var yen = Math.round((Number(v) || 0) * 10000);
+  if(!(yen > 0)) return "";
+  var oku = Math.floor(yen / 100000000);
+  var man4 = Math.floor((yen % 100000000) / 10000);
+  var en = yen % 10000;
+  var c = function(x){ return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ","); };
+  return (oku ? c(oku) + "億" : "") + (man4 ? c(man4) + "万" : "") + (en ? c(en) : "") + "円";
+}
 function ymNow(){ var d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth()+1); }
 /* いまから n か月後の「YYYY年M月」 */
 function ymPlus(months){
@@ -792,14 +858,76 @@ function apiPut(vault, rev, token){
 var state = emptyState(), published = emptyState();
 var dirty = false, saving = false, readOnly = false, localOnly = false;
 var route = "home";
+/* published を読んだ（または保存した）ときの、サーバーの版番号。
+   serverRev は「保存のときに添える版番号」で、ふだんは同じ値。
+   書きかけを戻したときだけ、その書きかけを作った時点の版番号になる。 */
+var publishedRev = 0;
 
-var vaultTimer = null;
+/* ---------- 書きかけの控え ----------
+   保存する前にアプリを閉じても、入れた数字が消えないようにする。
+   打つたびに中身を暗号化してこの端末に置き、次に開いたときに戻す。
+   サーバーと同じ鍵で包むので、合言葉を知らなければ読めない。 */
+var DKEY = LS + ".draft";
+var vaultTimer = null, draftGen = 0;
 function writeDraft(){
   if(!cryptoKey) return;
   clearTimeout(vaultTimer);
-  vaultTimer = setTimeout(function(){ seal(state).then(writeLocalVault, function(){}); }, 400);
+  vaultTimer = setTimeout(flushDraft, 150);
+}
+function flushDraft(){
+  clearTimeout(vaultTimer);
+  if(!cryptoKey || !dirty) return Promise.resolve();
+  var gen = draftGen, base = serverRev;
+  return seal(state).then(function(v){
+    /* 包んでいるあいだに保存や取り消しが済んでいたら、古い控えを書き戻さない */
+    if(gen !== draftGen) return;
+    try { localStorage.setItem(DKEY, JSON.stringify({ v:1, baseRev: base, vault: v })); } catch(e){}
+  }, function(){});
+}
+function readDraft(){
+  try {
+    var o = JSON.parse(localStorage.getItem(DKEY) || "null");
+    return (o && isVault(o.vault)) ? o : null;
+  } catch(e){ return null; }
+}
+function clearDraft(){
+  draftGen++;
+  clearTimeout(vaultTimer);
+  try { localStorage.removeItem(DKEY); } catch(e){}
+}
+/* 開いたとき、保存していなかった入力が残っていれば戻す */
+function restoreDraft(){
+  var d = readDraft();
+  if(!d || !cryptoKey) return;
+  unseal(d.vault, cryptoKey).then(function(data){
+    var mine = normalize(data);
+    if(JSON.stringify(mine) === JSON.stringify(published)){
+      /* 同じ中身なら戻すものは無い。ただし、つながっていないあいだの控えは、
+         つながったときにサーバーへ送るぶんなので残しておく */
+      if(!localOnly) clearDraft();
+      return;
+    }
+    state = mine; dirty = true;
+    /* 書きかけを作ったあとで相手が保存していたら、古い版番号のまま送る。
+       サーバーが「先に保存されています」と返すので、黙って上書きせずに済む。 */
+    if(!localOnly && typeof d.baseRev === "number" && d.baseRev !== publishedRev) serverRev = d.baseRev;
+    render();
+    toast("保存していなかった入力を戻した");
+  }, function(){ clearDraft(); });   /* 合言葉が変わっていて開けない控えは捨てる */
 }
 function markDirty(){ dirty = true; writeDraft(); paintSaveBar(); }
+/* 入れた変更をやめて、保存してある数字に戻す */
+function discardChanges(){
+  if(!dirty || saving) return;
+  if(!window.confirm("入れた変更をやめて、保存してある数字に戻しますか？")) return;
+  state = clone(published);
+  serverRev = publishedRev;
+  dirty = false;
+  clearDraft();
+  closeSheet();
+  render();
+  toast("変更をやめた");
+}
 
 /* ---------- 保存 ---------- */
 function save(){
@@ -808,20 +936,33 @@ function save(){
   state.updatedAt = new Date().toISOString();
   saving = true; paintSaveBar();
   clearTimeout(vaultTimer);
+  var fromEdit = route === "edit";
   seal(state).then(function(vault){
-    writeLocalVault(vault);
     if(localOnly){
-      saving = false; dirty = false; paintSaveBar(); render();
-      toast("この端末に保存した。ネットにつながったら、もう一度保存して。");
+      /* つながっていないあいだは、この端末にだけ置く。書きかけの控えとしても残し、
+         次につながって開いたときに「保存していなかった入力」として戻す。 */
+      vault.rev = publishedRev;
+      writeLocalVault(vault);
+      draftGen++;
+      try { localStorage.setItem(DKEY, JSON.stringify({ v:1, baseRev: serverRev, vault: vault })); } catch(e){}
+      published = clone(state);
+      saving = false; dirty = false;
+      afterSave(fromEdit);
+      toast("この端末に保存した。つながったら、開いたときに続きから保存できる。");
       return;
     }
     return apiPut(vault, serverRev, authToken).then(function(res){
-      serverRev = res.rev;
+      serverRev = publishedRev = res.rev;
       published = clone(state);
-      saving = false; dirty = false; paintSaveBar(); render();
+      vault.rev = res.rev;
+      writeLocalVault(vault);
+      clearDraft();
+      saving = false; dirty = false;
+      afterSave(fromEdit);
       toast("保存した");
     }, function(err){
       saving = false; paintSaveBar();
+      flushDraft();
       var code = err && err.code;
       if(code === "conflict") conflictSheet(err.current);
       else if(code === "bad-pass") toast("合言葉が変わっている。開き直して。");
@@ -833,15 +974,22 @@ function save(){
     toast("保存できなかった。もう一度試して。");
   });
 }
+/* 保存が済んだあとの画面。入力画面で保存したら、結果が見えるダッシュボードへ戻る */
+function afterSave(fromEdit){
+  if(fromEdit && route === "edit"){ openMonthIds = {}; route = "home"; render(); window.scrollTo(0, 0); }
+  else render();
+}
 /* 相手が先に保存していたとき。黙って上書きしない */
 function conflictSheet(current){
   sheet("相手が先に保存していました", "どちらを残すか選んでください。", [
     el("div", { "class":"menu" }, [
-      menuItem("相手の数字を読み込む", "いま画面に入れた変更は消えます（この端末に控えは残ります）", function(){
-        if(!current){ reloadFromServer(); return; }
+      menuItem("相手の数字を読み込む", "いま画面に入れた変更は消えます", function(){
+        if(!current){ reloadFromServer(false, true); return; }
         unseal(current, cryptoKey).then(function(data){
-          serverRev = current.rev;
+          serverRev = publishedRev = current.rev;
           state = normalize(data); published = clone(state); dirty = false;
+          clearDraft();
+          writeLocalVault(current);
           render(); toast("相手の数字を読み込んだ");
         }, function(){ toast("読み込めなかった"); });
       }),
@@ -853,12 +1001,19 @@ function conflictSheet(current){
   ]);
 }
 /* サーバーから読み直す */
-function reloadFromServer(quiet){
+/* force … 書きかけがあっても確かめずに読み直す（確かめ済みのときに使う） */
+function reloadFromServer(quiet, force){
   if(localOnly || !cryptoKey) return Promise.resolve();
+  if(dirty && !force){
+    if(quiet) return Promise.resolve();
+    if(!window.confirm("書きかえたところがあります。それを捨てて、最新を読み込みますか？")) return Promise.resolve();
+  }
   return apiGet(authToken).then(function(doc){
     return unseal(doc, cryptoKey).then(function(data){
-      serverRev = doc.rev;
+      serverRev = publishedRev = doc.rev;
       state = normalize(data); published = clone(state); dirty = false;
+      clearDraft();
+      writeLocalVault(doc);
       render();
       if(!quiet) toast("最新を読み込んだ");
     });
@@ -879,7 +1034,11 @@ function toast(msg){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ if(t.parentNode) t.remove(); }, 3600);
 }
-function go(r){ route = r; render(); window.scrollTo(0, 0); }
+function go(r){
+  /* 入力画面で開いた月の覚えは、その画面にいるあいだだけのもの。出入りしたら、たたみ直す */
+  openMonthIds = {};
+  route = r; render(); window.scrollTo(0, 0);
+}
 function editable(){ return !readOnly; }
 
 function topbar(){
@@ -968,6 +1127,17 @@ function homeLine(){
   if(debt > 0) return pickFrom(LINES.ok);
   return pickFrom(LINES.great);
 }
+/* ダッシュボードのカード。書きかえられるときは押せるようにし、右上に小さく印を出す。
+   見るだけのとき（fn が無い・書けない）は、ただの箱にする。 */
+function card(cls, label, fn, kids){
+  var can = editable() && typeof fn === "function";
+  return el(can ? "button" : "div", {
+    "class": "card" + (cls ? " " + cls : "") + (can ? " tap" : ""),
+    type: can ? "button" : null,
+    "aria-label": can ? label + "を直す" : null,
+    onclick: can ? fn : null
+  }, kids.concat(can ? [ el("span", { "class":"card-edit", "aria-hidden":"true", text:"✎" }) ] : []));
+}
 function homeView(){
   var s = state, wrap = el("main", { "class":"wrap" });
   var net = netWorth(s), last = latestMonth(s), flow = mFlow(last);
@@ -984,22 +1154,24 @@ function homeView(){
     el("p", { "class":"card-s", text:"貯蓄から、ローンの残りを引いた金額です。" })
   ]));
 
+  /* カードを押すと、その数字を直す画面が開く。月の数字は、いま出している月を開く */
+  var shownYm = last.ym || ymNow();
   wrap.appendChild(el("div", { "class":"cards" }, [
-    el("div", { "class":"card" }, [
+    card("", "貯蓄", function(){ openBalances("savings"); }, [
       el("p", { "class":"card-t", text:"貯蓄" }),
       el("p", { "class":"card-n", text: man(s.savings) }, [ el("small", { text:"万円" }) ])
     ]),
-    el("div", { "class":"card debt" }, [
+    card("debt", "ローン残り", function(){ openBalances("loan"); }, [
       el("p", { "class":"card-t", text:"ローン残り" }),
       el("p", { "class":"card-n", text: man(totalDebt(s)) }, [ el("small", { text:"万円" }) ]),
       el("p", { "class":"card-s", text: (s.loans || []).length + "件" })
     ]),
-    el("div", { "class":"card" }, [
+    card("", "収入", function(){ openMonthSheet(shownYm, "income"); }, [
       el("p", { "class":"card-t", text:"収入" + (when ? " " + when : "") }),
       el("p", { "class":"card-n", text: man(mIncome(last)) }, [ el("small", { text:"万円" }) ]),
       el("p", { "class":"card-s", text:"本業 " + man(last.income) + " ＋ 副業 " + man(mSide(last)) })
     ]),
-    el("div", { "class":"card" + (mSide(last) > 0 ? " good" : "") }, [
+    card(mSide(last) > 0 ? "good" : "", "副業収益", function(){ openMonthSheet(shownYm, "side"); }, [
       el("p", { "class":"card-t", text:"副業収益" + (when ? " " + when : "") }),
       el("p", { "class":"card-n", text: man(mSide(last)) }, [ el("small", { text:"万円" }) ]),
       el("div", { "class":"split" }, [
@@ -1009,7 +1181,7 @@ function homeView(){
       el("p", { "class":"card-s", text: mIncome(last) > 0
         ? "収入の " + Math.round(mSide(last) / mIncome(last) * 100) + "％" : "" })
     ]),
-    el("div", { "class":"card" + (flow < 0 ? " debt" : "") }, [
+    card(flow < 0 ? "debt" : "", "支出", function(){ openMonthSheet(shownYm, "expense"); }, [
       el("p", { "class":"card-t", text:"支出" + (when ? " " + when : "") }),
       el("p", { "class":"card-n", text: man(last.expense) }, [ el("small", { text:"万円" }) ]),
       el("p", { "class":"card-s", text: !last.ym ? "まだ入っていません"
@@ -1017,11 +1189,12 @@ function homeView(){
     ])
   ]));
 
-  wrap.appendChild(monthBlock(s));
-
+  /* 入金予定は、毎月いちばんよく押すところなので、カードのすぐ下に置く */
   wrap.appendChild(paydayBlock(s));
 
   wrap.appendChild(speech(homeLine(), net >= 0 ? "smile" : "point"));
+
+  wrap.appendChild(monthBlock(s));
 
   /* ローン */
   var loans = (s.loans || []).filter(function(l){ return l.name || l.balance; });
@@ -1058,6 +1231,17 @@ function linkName(s, link){
   var hit = null;
   (s.sideKinds || []).forEach(function(k){ if(k.id === link) hit = k.name || "副業"; });
   return hit;
+}
+/* 入金予定の行が指している行き先。決まっていない・消えた種目を指しているときは空 */
+function payLink(s, pay){
+  var link = (pay && pay.link) || "";
+  return (link === "income" || (link && linkName(s, link))) ? link : "";
+}
+/* その月の行。無ければ null */
+function monthRow(s, ym){
+  var m = null;
+  (s.months || []).forEach(function(x){ if(x.ym === ym) m = x; });
+  return m;
 }
 /* その月・その行き先に、いま入っている金額 */
 function readLink(s, ym, link){
@@ -1161,16 +1345,24 @@ function paydayBlock(s){
     return box;
   }
   var rows = el("div", { "class":"pays" });
+  var nowYm = ymNow(), nowM = ymText(nowYm);
   list.forEach(function(x, i){
+    /* 今月ぶんがもう入っているかどうか。行き先が決まっている行にだけ出す */
+    var link = payLink(s, x.pay);
+    var got = link ? readLink(s, nowYm, link) : 0;
     /* 押すと、その入金額をその場で入れられる */
     rows.appendChild(el("button", { "class":"pay" + (i === 0 ? " next" : ""), type:"button",
       "aria-label": x.name + "の入金を入れる",
       onclick: editable() ? function(){ openPayInput(x.pay); } : null,
       disabled: editable() ? null : true }, [
       el("span", { "class":"pay-day", text: x.day }, [ el("small", { text:"日" }) ]),
-      el("span", { "class":"pay-name", text: x.name }),
+      el("span", { "class":"pay-name" }, [
+        el("span", { "class":"pay-n", text: x.name }),
+        link ? el("span", { "class":"pay-st" + (got ? " ok" : ""),
+          text: got ? nowM + "ぶん ✓ " + man(got) + "万円" : nowM + "ぶんは未入力" }) : null
+      ]),
       el("span", { "class":"pay-left", text: untilText(x.left) }),
-      editable() ? el("span", { "class":"pay-go", text:"＋" }) : null
+      editable() ? el("span", { "class":"pay-go", text: got ? "✎" : "＋" }) : null
     ]));
   });
   box.appendChild(rows);
@@ -1180,64 +1372,206 @@ function paydayBlock(s){
   }
   return box;
 }
+/* 小さい画面の中の「決める」ボタン */
+function commitButton(label, fn, disabled){
+  return el("button", { "class":"btn btn-solid btn-lg sheet-go", type:"button", text: label,
+    disabled: disabled ? true : null, onclick: fn });
+}
 /* 入金予定の行を押したときに出る、その場で入れる画面。
-   月は「その入金日が属する月」をはじめに選んでおく。 */
-function openPayInput(pay){
+   ・行き先が決まっていれば、選ぶ欄はたたんでおく（毎回見る必要が無いため）
+   ・月は今月をはじめに選ぶ（入ってきたお金は、ふつう今月のぶん）
+   ・開いたらすぐ打てるように、金額の欄へ移る
+   ・行き先の付けかえも金額も、「この金額にする」を押したときにだけ本体へ移す
+     （戻るを押せば、何も変わらない） */
+function openPayInput(pay, ym0){
   var s = state;
-  var link = pay.link || "";
-  if(link && link !== "income" && !linkName(s, link)) link = "";   /* 種目が消えていた */
-  var when = nextPayday(pay.day);
-  var ym = when.getFullYear() + "-" + pad2(when.getMonth() + 1);
+  var link = payLink(s, pay);
+  var ym = /^\d{4}-\d{2}$/.test(ym0 || "") ? ym0 : ymNow();
   var amount = link ? readLink(s, ym, link) : 0;
+  var pickOpen = !link;
   var body = el("div");
 
-  function paint(){
+  function commit(){
+    if(!link) return;
+    pay.link = link;
+    writeLink(s, ym, link, amount);
+    markDirty();
+    closeSheet();
+    render();
+    save();
+  }
+  function paint(focus){
     body.textContent = "";
 
-    /* どこに入れるか。選び直すと、次からその行き先で覚える */
-    var choices = [{ id:"income", name:"本業の収入" }].concat((s.sideKinds || []).map(function(k){
-      return { id: k.id, name: (k.name || "副業") + "（" + WHO[k.who] + "）" };
-    }));
-    body.appendChild(el("span", { "class":"mini-label", text:"どこに入れる" }));
-    body.appendChild(el("div", { "class":"chips" }, choices.map(function(c){
-      return el("button", { "class":"chip", type:"button", "aria-pressed": c.id === link ? "true" : "false",
-        text: c.name, onclick:function(){
-          link = c.id;
-          pay.link = c.id;
-          amount = readLink(s, ym, link);
-          markDirty(); paint();
-        } });
-    })));
+    if(pickOpen){
+      var choices = [{ id:"income", name:"本業の収入" }].concat((s.sideKinds || []).map(function(k){
+        return { id: k.id, name: (k.name || "副業") + "（" + WHO[k.who] + "）" };
+      }));
+      body.appendChild(el("span", { "class":"mini-label", text:"どこに入れる" }));
+      body.appendChild(el("div", { "class":"chips" }, choices.map(function(c){
+        return el("button", { "class":"chip", type:"button", "aria-pressed": c.id === link ? "true" : "false",
+          text: c.name, onclick:function(){
+            link = c.id; amount = readLink(s, ym, link); pickOpen = false; paint(true);
+          } });
+      })));
+    } else {
+      body.appendChild(el("div", { "class":"dest" }, [
+        el("span", { "class":"dest-t" }, [ el("small", { text:"入れる先" }), linkName(s, link) || "" ]),
+        el("button", { "class":"btn btn-sm btn-quiet", type:"button", text:"変える",
+          onclick:function(){ pickOpen = true; paint(false); } })
+      ]));
+    }
 
     var ymIn = el("input", { "class":"in", type:"month", value: ym });
     ymIn.addEventListener("change", function(){
-      if(/^\d{4}-\d{2}$/.test(ymIn.value)){ ym = ymIn.value; amount = link ? readLink(s, ym, link) : 0; paint(); }
-      else ymIn.value = ym;
+      if(/^\d{4}-\d{2}$/.test(ymIn.value)){
+        ym = ymIn.value; amount = link ? readLink(s, ym, link) : 0; paint(true);
+      } else ymIn.value = ym;
     });
     body.appendChild(el("div", { style:"margin-top:14px" }, [
       el("span", { "class":"mini-label", text:"どの月のぶん" }), ymIn
     ]));
 
+    var money = moneyInput(amount, function(v){ amount = v; }, "0", { onenter: commit });
     body.appendChild(el("div", { style:"margin-top:14px" }, [
-      el("span", { "class":"mini-label", text:"入った金額" }),
-      moneyInput(amount, function(v){ amount = v; }, "0")
+      el("span", { "class":"mini-label", text:"入った金額" }), money
     ]));
     body.appendChild(el("p", { "class":"f-help", style:"margin-top:8px",
-      text: link ? "その月に入っている金額を、この金額に置き換えます。" : "どこに入れるかを選んでください。" }));
-
-    body.appendChild(el("button", { "class":"btn btn-solid btn-lg", type:"button",
-      style:"width:100%;justify-content:center;margin-top:14px",
-      text:"この金額にする", disabled: link ? null : true,
-      onclick:function(){
-        writeLink(s, ym, link, amount);
-        markDirty();
-        closeSheet();
-        render();
-        save();
-      } }));
+      text: link ? ymText(ym, true) + "ぶんを、この金額に置き換えます。" : "どこに入れるかを選んでください。" }));
+    body.appendChild(commitButton("この金額にする", commit, !link));
+    if(focus && link) money.input.focus();
   }
-  paint();
-  sheet(pay.name || "入金", ymText(ym, true) + "のぶんを入れます。", [ body ]);
+  /* 先に画面を出してから中身を描く。欄が画面にある状態でないと、キーボードが出ない */
+  sheet(pay.name || "入金", null, [ body ]);
+  paint(true);
+}
+/* その月の数字をまとめて入れる画面。収入・副業・支出のカードを押したときに出す。
+   欄は仮の入れ物に書き、「この内容にする」を押したときだけ本体へ移す。
+   focusKey … "income" / "expense" / "side"。押したカードに合った欄から打てるようにする。 */
+function openMonthSheet(ym0, focusKey){
+  var s = state;
+  var ym = /^\d{4}-\d{2}$/.test(ym0 || "") ? ym0 : ymNow();
+  var tmp = null;
+  var body = el("div");
+
+  function load(){
+    var m = monthRow(s, ym);
+    tmp = { income: m ? num(m.income) : 0, expense: m ? num(m.expense) : 0, sides: {} };
+    (s.sideKinds || []).forEach(function(k){ tmp.sides[k.id] = m ? num((m.sides || {})[k.id]) : 0; });
+  }
+  function sideSum(){
+    var t = 0;
+    (s.sideKinds || []).forEach(function(k){ t += num(tmp.sides[k.id]); });
+    return t;
+  }
+  function commit(){
+    var m = monthRow(s, ym);
+    /* まだ無い月に、ぜんぶ0のままの行は作らない */
+    if(!m && !(tmp.income || tmp.expense || sideSum())){ closeSheet(); return; }
+    if(!m){ m = newMonth(ym); s.months.push(m); sortMonths(s); }
+    m.income = tmp.income;
+    m.expense = tmp.expense;
+    if(!m.sides) m.sides = {};
+    (s.sideKinds || []).forEach(function(k){
+      if(tmp.sides[k.id]) m.sides[k.id] = tmp.sides[k.id]; else delete m.sides[k.id];
+    });
+    markDirty();
+    closeSheet();
+    render();
+    save();
+  }
+  function paint(focus){
+    body.textContent = "";
+    var first = {};
+
+    var ymIn = el("input", { "class":"in", type:"month", value: ym });
+    ymIn.addEventListener("change", function(){
+      if(/^\d{4}-\d{2}$/.test(ymIn.value)){ ym = ymIn.value; load(); paint(focus); }
+      else ymIn.value = ym;
+    });
+    body.appendChild(el("div", {}, [ el("span", { "class":"mini-label", text:"どの月のぶん" }), ymIn ]));
+    if(ym !== ymNow()){
+      body.appendChild(el("button", { "class":"btn btn-sm btn-quiet", type:"button", style:"margin-top:6px",
+        text:"今月（" + ymText(ymNow()) + "）にする",
+        onclick:function(){ ym = ymNow(); load(); paint(focus); } }));
+    }
+
+    /* 打つそばから、その月の収支を出す */
+    var sum = el("p", { "class":"sheet-sum" });
+    function paintSum(){
+      var inc = tmp.income + sideSum(), f = inc - tmp.expense;
+      sum.textContent = "収入 " + man(inc) + " − 支出 " + man(tmp.expense) +
+        " ＝ 収支 " + (f >= 0 ? "+" : "−") + man(Math.abs(f));
+    }
+
+    var incIn = moneyInput(tmp.income, function(v){ tmp.income = v; paintSum(); }, "例：45");
+    var expIn = moneyInput(tmp.expense, function(v){ tmp.expense = v; paintSum(); }, "例：38");
+    first.income = incIn.input; first.expense = expIn.input;
+    body.appendChild(el("div", { "class":"pair", style:"margin-top:14px" }, [
+      el("div", {}, [ el("span", { "class":"mini-label", text:"本業の収入" }), incIn ]),
+      el("div", {}, [ el("span", { "class":"mini-label", text:"支出" }), expIn ])
+    ]));
+
+    if((s.sideKinds || []).length){
+      body.appendChild(el("span", { "class":"mini-label", style:"margin-top:16px", text:"副業（種目ごと）" }));
+      body.appendChild(el("div", { "class":"pair" }, s.sideKinds.map(function(k){
+        var mi = moneyInput(tmp.sides[k.id], function(v){ tmp.sides[k.id] = v; paintSum(); }, "0");
+        if(!first.side) first.side = mi.input;
+        return el("div", {}, [
+          el("span", { "class":"mini-label", text: (k.name || "副業") + "（" + WHO[k.who] + "）" }), mi
+        ]);
+      })));
+    }
+    paintSum();
+    body.appendChild(sum);
+    body.appendChild(commitButton("この内容にする", commit));
+    var target = first[focus] || first.income;
+    if(target) target.focus();
+  }
+  load();
+  sheet("月の数字", null, [ body ]);
+  paint(focusKey);
+}
+/* 貯蓄とローンの残高を直す画面。貯蓄・ローン残りのカードを押したときに出す。
+   毎月いちど残高を書き写すだけなので、ひとつの画面にまとめてある。 */
+function openBalances(focusKey){
+  var s = state;
+  var tmp = { savings: num(s.savings), loans: {} };
+  (s.loans || []).forEach(function(l){ tmp.loans[l.id] = num(l.balance); });
+  var body = el("div"), first = {};
+
+  function commit(){
+    s.savings = tmp.savings;
+    (s.loans || []).forEach(function(l){ l.balance = tmp.loans[l.id]; });
+    markDirty();
+    closeSheet();
+    render();
+    save();
+  }
+  var sv = moneyInput(tmp.savings, function(v){ tmp.savings = v; }, "例：850");
+  first.savings = sv.input;
+  body.appendChild(el("div", {}, [
+    el("span", { "class":"mini-label", text:"貯蓄の合計" }), sv,
+    el("p", { "class":"f-help", style:"margin:6px 0 0", text:"銀行・証券・現金をぜんぶ足した金額。" })
+  ]));
+  if((s.loans || []).length){
+    s.loans.forEach(function(l){
+      var li = moneyInput(tmp.loans[l.id], function(v){ tmp.loans[l.id] = v; }, "例：2800");
+      if(!first.loan) first.loan = li.input;
+      body.appendChild(el("div", { style:"margin-top:14px" }, [
+        el("span", { "class":"mini-label", text: (l.name || "ローン") + "の残高" }), li
+      ]));
+    });
+  } else {
+    body.appendChild(el("p", { "class":"f-help", style:"margin:14px 0 8px",
+      text:"ローンはまだ登録されていません。金利や毎月の返済額と一緒に、「数字を入れる」の画面で足せます。" }));
+    body.appendChild(el("button", { "class":"btn btn-sm", type:"button", text:"ローンを登録する",
+      onclick:function(){ closeSheet(); go("edit"); } }));
+  }
+  body.appendChild(commitButton("この内容にする", commit));
+  sheet("貯蓄とローンの残高", null, [ body ]);
+  var target = first[focusKey] || first.savings;
+  if(target) target.focus();
 }
 
 function loanCard(l){
@@ -1325,11 +1659,48 @@ function legend(){
 }
 
 /* ---------- 入力 ---------- */
-function moneyInput(value, onchange, ph){
-  var i = el("input", { "class":"in", type:"text", inputmode:"decimal",
-    value: value ? String(value) : "", placeholder: ph || "0" });
-  i.addEventListener("input", function(){ onchange(num(i.value)); });
-  return el("div", { "class":"money" }, [ i, el("span", { text:"万円" }) ]);
+/* 金額の欄。
+   ・押すと中身がぜんぶ選ばれるので、すぐ打ち直せる
+   ・読みが役に立つ数のときだけ、下に「＝ 3,500円」と出す（端数がある・4桁以上）。
+     桁の打ちまちがいに気づけるようにするため
+   ・全角や「円」つきで打たれても読み取り、欄を離れたときに読み取った数へ書き直す
+   返すのは外側の箱。中の input は .input で取れる（呼び出し側が focus するため）。
+
+   読みを出すかどうかは、数だけで決める。欄に入っているかどうかでは変えない。
+   欄を離れた瞬間に読みが消えると、下の部品がずれて、
+   いま押そうとしたボタンから指が外れてしまうため。 */
+function moneyInput(value, onchange, ph, opts){
+  var o = opts || {};
+  var i = el("input", { "class":"in", type:"text", inputmode:"decimal", autocomplete:"off",
+    enterkeyhint:"done", value: value ? String(value) : "", placeholder: ph || "0" });
+  var hint = el("p", { "class":"money-hint", hidden: true });
+  function paintHint(){
+    var v = parseMoney(i.value);
+    var t = moneyReading(v);
+    hint.textContent = t ? "＝ " + t : "";
+    hint.hidden = !t;
+  }
+  i.addEventListener("input", function(){ onchange(parseMoney(i.value)); paintHint(); });
+  i.addEventListener("focus", function(){
+    setTimeout(function(){ try { i.setSelectionRange(0, i.value.length); } catch(e){} }, 0);
+  });
+  i.addEventListener("blur", function(){
+    var v = parseMoney(i.value);
+    var canon = v ? String(v) : "";
+    if(i.value !== canon) i.value = canon;
+  });
+  i.addEventListener("keydown", function(e){
+    if(e.key !== "Enter") return;
+    e.preventDefault();
+    if(o.onenter) o.onenter(); else i.blur();
+  });
+  paintHint();
+  var box = el("div", { "class":"moneybox" }, [
+    el("div", { "class":"money" }, [ i, el("span", { text:"万円" }) ]),
+    hint
+  ]);
+  box.input = i;
+  return box;
 }
 function textInput(value, onchange, ph){
   var i = el("input", { "class":"in", type:"text", value: value || "", placeholder: ph || "" });
@@ -1343,6 +1714,10 @@ function field(label, help, node){
     node
   ]);
 }
+/* 入力画面で、はじめから開いておく月の数。それより古い月は1行にたたむ。
+   openMonthIds は「たたんであったのを開いた月」。画面を描き直しても覚えておく。 */
+var OPEN_MONTHS = 3;
+var openMonthIds = {};
 function editView(){
   var wrap = el("main", { "class":"wrap" });
   wrap.appendChild(el("section", { "class":"head" }, [
@@ -1370,8 +1745,10 @@ function editView(){
     state.months.forEach(function(m){ used[m.ym] = true; });
     var ym = ymNow();
     while(used[ym]) ym = ymPlusMonths(ym, 1);
-    state.months.push(newMonth(ym));
+    var added = newMonth(ym);
+    state.months.push(added);
     sortMonths(state);
+    openMonthIds[added.id] = true;
     markDirty(); paintMonths();
   }}));
 
@@ -1381,8 +1758,28 @@ function editView(){
       monBox.appendChild(el("p", { "class":"empty", text:"まだありません。「＋ 月を足す」から今月のぶんを作れます。" }));
       return;
     }
-    /* 新しい月が上。ダッシュボードの並びと合わせる */
-    state.months.slice().reverse().forEach(function(m){
+    /* 新しい月が上。ダッシュボードの並びと合わせる。
+       直近の何か月かだけ開いておき、それより古い月は1行にたたむ（画面が長くなりすぎるため） */
+    state.months.slice().reverse().forEach(function(m, idx){
+      if(idx >= OPEN_MONTHS && !openMonthIds[m.id]){
+        var f = mFlow(m);
+        monBox.appendChild(el("button", { "class":"row row-fold", type:"button",
+          "aria-label": ymText(m.ym, true) + "を開く",
+          onclick:function(){ openMonthIds[m.id] = true; paintMonths(); } }, [
+          el("span", { "class":"row-n", text: ymText(m.ym, true) }),
+          el("span", { "class":"fold-sum", text: "収入 " + man(mIncome(m)) + " ／ 支出 " + man(m.expense) +
+            " ／ 収支 " + (f >= 0 ? "+" : "−") + man(Math.abs(f)) }),
+          el("span", { "class":"fold-open", text:"開く" })
+        ]));
+        return;
+      }
+      /* まだ何も入っていない月には、ひとつ前の月の数字を写すボタンを出す。
+         給料や固定費は毎月ほぼ同じなので、写してから違うところだけ直すほうが早い */
+      var blank = !num(m.income) && !num(m.expense) && !mSide(m);
+      var prev = null;
+      state.months.forEach(function(x){
+        if(x.ym < m.ym && (num(x.income) || num(x.expense) || mSide(x))) prev = x;
+      });
       var ymIn = el("input", { "class":"in", type:"month", value: m.ym });
       ymIn.addEventListener("change", function(){
         if(/^\d{4}-\d{2}$/.test(ymIn.value)){ m.ym = ymIn.value; sortMonths(state); markDirty(); paintMonths(); }
@@ -1400,6 +1797,15 @@ function editView(){
         ]),
         el("div", { "class":"grid2" }, [
           el("div", { "class":"span" }, [ el("span", { "class":"mini-label", text:"どの月" }), ymIn ]),
+          (blank && prev) ? el("div", { "class":"span" }, [
+            el("button", { "class":"btn btn-sm", type:"button", text: ymText(prev.ym) + "の数字を写す",
+              onclick:function(){
+                m.income = num(prev.income);
+                m.expense = num(prev.expense);
+                m.sides = clone(prev.sides || {});
+                markDirty(); paintMonths();
+              } })
+          ]) : null,
           el("div", {}, [ el("span", { "class":"mini-label", text:"本業の収入" }),
             moneyInput(m.income, function(v){ m.income = v; markDirty(); }, "例：45") ]),
           el("div", {}, [ el("span", { "class":"mini-label", text:"支出" }),
@@ -1607,6 +2013,19 @@ function closeSheet(){
   if(openSheetEl){ openSheetEl.remove(); openSheetEl = null; }
   unlockScroll();
 }
+/* スマホのキーボードは画面の下半分を覆う。小さい画面を「いま見えている範囲」に
+   合わせ直さないと、下に置いた欄やボタンがキーボードの裏に隠れてしまう。 */
+function fitSheet(){
+  var vv = window.visualViewport;
+  if(!openSheetEl || !vv) return;
+  openSheetEl.style.top = vv.offsetTop + "px";
+  openSheetEl.style.bottom = "auto";
+  openSheetEl.style.height = vv.height + "px";
+}
+if(window.visualViewport){
+  window.visualViewport.addEventListener("resize", fitSheet);
+  window.visualViewport.addEventListener("scroll", fitSheet);
+}
 function sheet(title, sub, body){
   /* 画面を入れ替えるときは、止めたままにする（戻して止め直すと背景が跳ねる） */
   if(openSheetEl){ openSheetEl.remove(); openSheetEl = null; }
@@ -1626,6 +2045,7 @@ function sheet(title, sub, body){
   ]);
   document.body.appendChild(s);
   openSheetEl = s;
+  fitSheet();
 }
 function menuItem(label, note, fn){
   return el("button", { type:"button", onclick:function(){ closeSheet(); fn(); } }, [
@@ -1665,10 +2085,12 @@ function openAbout(){
   sheet("使いかた", "月に一度、5分で終わります。", [
     el("ol", { "class":"steps" }, [
       el("li", { text:"マネーフォワードなど、いつも使っている家計アプリを開く。" }),
-      el("li", { text:"このページの「数字を入れる」で、貯蓄の合計・ローン残高・その月の収入と支出を書き写す。" }),
-      el("li", { text:"「保存する」を押す。押した月の数字が1点だけ記録され、グラフが伸びていきます。" }),
+      el("li", { text:"ダッシュボードのカードや入金予定を押すと、その数字を入れる小さな画面が出ます。打って「この内容にする」を押せば、保存まで済みます。" }),
+      el("li", { text:"何か月ぶんもまとめて直したいときや、ローン・副業の種目・入金予定そのものを変えたいときは「数字を入れる」へ。" }),
       el("li", { text:"保存すると、相手の画面にも同じ数字が出ます（相手は次に開いたときに反映されます）。" })
     ]),
+    el("p", { "class":"f-help", style:"margin-top:14px",
+      text:"金額はすべて万円です。「3500円」のように円で打っても読み取ります（0.35万円になります）。保存する前に閉じてしまっても、入れた数字はこの端末に控えてあり、次に開いたときに戻ります。" }),
     el("p", { "class":"f-help", style:"margin-top:14px",
       text:"マネーフォワードから自動で数字を取り込むことはできません（外部のアプリに数字を渡す仕組みが公開されていないため）。手で書き写すぶん、口座のログイン情報をどこにも預けずに済みます。" })
   ]);
@@ -1698,6 +2120,7 @@ function paintSaveBar(){
   saveBarEl = el("div", { "class":"savebar" }, [
     el("div", { "class":"savebar-in" }, [
       el("span", { "class":"savebar-t", text: saving ? "保存しています" : "書きかえたところがあります" }),
+      saving ? null : el("button", { "class":"btn btn-quiet", type:"button", text:"やめる", onclick: discardChanges }),
       btn
     ])
   ]);
@@ -1724,6 +2147,8 @@ function render(){
    施錠・解錠
    ======================================================================= */
 function lockNow(quiet){
+  /* 鍵を捨てる前に、書きかけを包んでおく（包む処理は、呼んだ時点の鍵と中身を使う） */
+  flushDraft();
   cryptoKey = null; authToken = ""; locked = true; lockMode = "unlock"; lockErr = "";
   state = emptyState(); published = emptyState();
   dirty = false; saving = false; route = "home";
@@ -1737,10 +2162,12 @@ function afterUnlock(data, key, token){
   cryptoKey = key; authToken = token;
   state = normalize(data);
   published = clone(state);
+  publishedRev = serverRev;
   locked = false; lockErr = ""; dirty = false;
   touch();
   startIdleWatch();
   render();
+  restoreDraft();
 }
 /* 最初の1回。合言葉を決めて、空の家計簿をサーバーに置く */
 function doSetup(pass, hint){
@@ -1802,6 +2229,11 @@ function startIdleWatch(){
 ["pointerdown","keydown","wheel","touchstart"].forEach(function(ev){
   window.addEventListener(ev, function(){ if(!locked) touch(); }, { passive:true });
 });
+/* 画面を離れるとき（ほかのアプリへ移る・タブを閉じる）は、書きかけをすぐ控える */
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "hidden") flushDraft();
+});
+window.addEventListener("pagehide", function(){ flushDraft(); });
 /* 戻ってきたら、相手が保存していないか確かめる */
 document.addEventListener("visibilitychange", function(){
   if(document.visibilityState !== "visible") return;
@@ -1815,12 +2247,27 @@ document.addEventListener("visibilitychange", function(){
 function lockView(){
   var setup = lockMode === "setup";
   var wrap = el("main", { "class":"wrap lockwrap" });
-  var pass = el("input", { "class":"in", type:"password", inputmode:"numeric",
+  /* 以前は数字だけのキーボードを出していた（暗証番号だったころの名残り）。
+     合言葉は8文字以上で文字も使うので、ふつうのキーボードを出す。
+     先頭が勝手に大文字になったり、変換候補に残ったりしないようにもしておく。 */
+  var pass = el("input", { "class":"in", type:"password",
     autocomplete: setup ? "new-password" : "current-password",
+    autocapitalize:"off", autocorrect:"off", spellcheck:"false",
     placeholder: setup ? "8文字以上" : "合言葉", "aria-label":"合言葉" });
   var pass2 = setup ? el("input", { "class":"in", type:"password", autocomplete:"new-password",
+    autocapitalize:"off", autocorrect:"off", spellcheck:"false",
     placeholder:"もう一度", "aria-label":"合言葉（確認）" }) : null;
-  var hint = setup ? el("input", { "class":"in", type:"text", placeholder:"ヒント（任意・合言葉そのものは書かない）" }) : null;
+  var hint = setup ? el("input", { "class":"in hint-in", type:"text", placeholder:"ヒント（任意・合言葉そのものは書かない）" }) : null;
+  /* 打った合言葉を目で確かめられるようにする。打ちまちがいで開かないのを減らす */
+  var showing = false;
+  var eye = el("button", { "class":"btn btn-sm btn-quiet lock-eye", type:"button",
+    "aria-pressed":"false", text:"合言葉を表示する" });
+  eye.addEventListener("click", function(){
+    showing = !showing;
+    [pass, pass2].forEach(function(i){ if(i) i.type = showing ? "text" : "password"; });
+    eye.textContent = showing ? "合言葉を隠す" : "合言葉を表示する";
+    eye.setAttribute("aria-pressed", showing ? "true" : "false");
+  });
   var agree = setup ? el("input", { type:"checkbox", id:"agree-lost" }) : null;
   var err = el("p", { "class":"lockerr", hidden: lockErr ? null : "", text: lockErr });
   var btn = el("button", { "class":"btn btn-solid btn-lg", type:"button",
@@ -1863,7 +2310,7 @@ function lockView(){
       ? "この合言葉で中身を暗号化します。合言葉を知らない人には、預けた先でも意味のない文字列にしか見えません。"
       : "合言葉を入れると開きます。" }),
     (!setup && h) ? el("p", { "class":"lock-hint", text:"ヒント： " + h }) : null,
-    pass, pass2, hint,
+    pass, pass2, eye, hint,
     setup ? el("label", { "class":"lock-agree", for:"agree-lost" }, [
       agree, el("span", { text:"忘れたら中身は二度と読めなくなることを理解した。紙に書いて保管する。" })
     ]) : null,
@@ -1917,7 +2364,12 @@ function boot(){
     /* サーバーに届かない。この端末の控えだけで動かす */
     booting = false; localOnly = true;
     var lv = localVault();
-    if(lv) currentSalt = lv.salt;
+    if(lv){
+      currentSalt = lv.salt;
+      /* 最後にサーバーと合わせたときの版番号。つながり直したとき、
+         そのあいだに相手が保存していたかどうかを見分けるのに使う */
+      serverRev = Number(lv.rev) || 0;
+    }
     lockMode = lv ? "unlock" : "setup";
     render();
     resume();
@@ -1947,7 +2399,8 @@ window.addEventListener("keydown", function(e){
   if(e.key === "Escape") closeSheet();
   if((e.metaKey || e.ctrlKey) && e.key === "s"){ e.preventDefault(); if(dirty) save(); }
 });
-window.addEventListener("beforeunload", function(e){ if(dirty && !saving){ e.preventDefault(); e.returnValue = ""; } });
+/* 以前は、保存せずに閉じようとすると引き止めていた。
+   いまは書きかけをこの端末に控えて次に戻すので、引き止めない。 */
 
 boot();
 })();
