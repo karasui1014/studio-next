@@ -1602,9 +1602,11 @@ function paintBump(c, now){
   c.node.parentNode.appendChild(el("span", { "class":"bump" + (b.good ? " good" : ""), "aria-hidden":"true",
     style:"animation-delay:-" + (now - b.at) + "ms", text: b.text }));
 }
-function countText(key, value){
+/* ym … 月ごとの数字のときに渡す。カードに出す月が切り替わったとき（11月→12月）に、
+   ちがう月どうしを引き算して「−46.5」などと出さないため */
+function countText(kind, value, ym){
   var node = document.createTextNode(man(value));
-  pendingCounts.push({ key: key, node: node, to: num(value) });
+  pendingCounts.push({ kind: kind, key: kind + "|" + (ym || ""), node: node, to: num(value) });
   return node;
 }
 function decimalsOf(n){
@@ -1624,7 +1626,7 @@ function runCounts(){
       var seen = a.from + (a.to - a.from) * (1 - Math.pow(1 - k0, 3));
       var diff = c.to - a.to;
       bumps[c.key] = { at: now, text: (diff > 0 ? "+" : "−") + man(Math.abs(diff)),
-        good: LOWER_IS_GOOD[c.key] ? diff < 0 : diff > 0 };
+        good: LOWER_IS_GOOD[c.kind] ? diff < 0 : diff > 0 };
       a = counts[c.key] = { from: seen, to: c.to, start: now };
     }
     paintBump(c, now);
@@ -1776,12 +1778,12 @@ function homeView(){
     ]),
     card("", "収入", function(){ openMonthSheet(shownYm, "income"); }, [
       el("p", { "class":"card-t", text:"収入" + (when ? " " + when : "") }),
-      el("p", { "class":"card-n" }, [ countText("income", mIncome(last)), el("small", { text:"万円" }) ]),
+      el("p", { "class":"card-n" }, [ countText("income", mIncome(last), last.ym), el("small", { text:"万円" }) ]),
       el("p", { "class":"card-s", text:"本業 " + man(last.income) + " ＋ 副業 " + man(mSide(last)) })
     ]),
     card(mSide(last) > 0 ? "good" : "", "副業収益", function(){ openMonthSheet(shownYm, "side"); }, [
       el("p", { "class":"card-t", text:"副業収益" + (when ? " " + when : "") }),
-      el("p", { "class":"card-n" }, [ countText("side", mSide(last)), el("small", { text:"万円" }) ]),
+      el("p", { "class":"card-n" }, [ countText("side", mSide(last), last.ym), el("small", { text:"万円" }) ]),
       el("div", { "class":"split" }, [
         el("span", {}, [ el("i", { text:"ゆきこ" }), man(mSideBy(s, last, "Y")) ]),
         el("span", {}, [ el("i", { text:"まさひろ" }), man(mSideBy(s, last, "M")) ])
@@ -1791,7 +1793,7 @@ function homeView(){
     ]),
     card(flow < 0 ? "debt" : "", "支出", function(){ openMonthSheet(shownYm, "expense"); }, [
       el("p", { "class":"card-t", text:"支出" + (when ? " " + when : "") }),
-      el("p", { "class":"card-n" }, [ countText("expense", last.expense), el("small", { text:"万円" }) ]),
+      el("p", { "class":"card-n" }, [ countText("expense", last.expense, last.ym), el("small", { text:"万円" }) ]),
       /* 支出がまだ空のうちは収支を出さない（ぜんぶ残ったように見えてしまうため） */
       el("p", { "class":"card-s", text: !num(last.expense) ? "まだ入っていません"
         : (flow >= 0 ? "この月の収支は ＋" + man(flow) : "この月の収支は −" + man(-flow)) })
