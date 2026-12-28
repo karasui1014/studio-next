@@ -884,6 +884,16 @@ function readSentence(text: string, from: number, to: number, sentence: number, 
     lastClause.end = Math.max(lastClause.end, args[0].end)
     args = []
   }
+  // 「最後は、みんなで歌う」。だれがするのかが、ほかに書いていなければ、するのは「みんな」。
+  // 書いてあるとき（「観客も全員で歌う」）と、曲の使い方の希望（「みんなで歌いたい曲」）は、そのまま
+  for (const c of parsed.clauses) {
+    if (c.sentence !== sentence || c.aside || c.head || /(たい|たかった|たくて|れる)$/.test(c.raw) || c.args.some((x) => x.kind === 'who' && /^(が|は|も)$/.test(x.particle))) continue
+    const all = c.adverbs.find((a) => /^(みんな|全員)で$/.test(a.text))
+    if (!all) continue
+    const head = all.text.slice(0, -1)
+    c.adverbs = c.adverbs.filter((a) => a !== all)
+    c.args = [{ text: head, head, mods: [], kind: 'who', start: all.at, end: all.at + all.text.length, particle: 'が', comma: false, mates: [] }, ...c.args]
+  }
   // 「クラスのみんなで歌う」。「で」でも、するのはその人たち。別に「〜が」があれば、いっしょにする人
   for (const c of parsed.clauses) {
     if (c.sentence !== sentence) continue

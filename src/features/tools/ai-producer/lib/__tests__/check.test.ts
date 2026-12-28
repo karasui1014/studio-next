@@ -59,3 +59,19 @@ describe('困りごとの読み取り', () => {
     expect(readNote('イントロが長い。犬が鳴く').unread).toEqual(['犬が鳴く'])
   })
 })
+
+describe('同じ手になる困りごと', () => {
+  const notes = (plan: 'free' | 'pro', troubles: string[]) => analyze({ ...createEmptyInput(), stage: 'fix', plan, troubles }).steps
+    .filter((s) => s.id.startsWith('trouble-')).map((s) => (s.notes ?? []).join(''))
+
+  it.each(['free', 'pro'] as const)('Remaster が2つ並ぶときは、1回でよいと書く（%s）', (plan) => {
+    const [first, second] = notes(plan, ['cheap', 'noise'])
+    expect(first).not.toContain('同じ Remaster')
+    expect(second).toMatch(/の手順と同じ Remaster です。先に1回だけかけて/)
+  })
+
+  it('1つだけのときや、別の手のときは、何も足さない', () => {
+    expect(notes('free', ['cheap']).join('')).not.toContain('同じ Remaster')
+    expect(notes('free', ['cheap', 'intro-long']).join('')).not.toContain('同じ Remaster')
+  })
+})

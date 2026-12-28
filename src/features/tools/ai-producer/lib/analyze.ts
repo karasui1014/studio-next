@@ -344,6 +344,8 @@ function lyricSteps(brief: Brief): Ranked[] {
 
 function troubleSteps(brief: Brief, stage: Stage, troubles: Trouble[]): Ranked[] {
   const { keep } = brief
+  // 「ノイズ」と「音が安っぽい」は、どちらも Remaster から始まる。並べるだけだと、2回かけるのかと迷う
+  let remastered = ''
   return troubles.map((t, i): Ranked => {
     const extra: string[] = []
     if (brief.inferred.includes(t) && !brief.input.note.includes(t.label)) {
@@ -382,6 +384,10 @@ function troubleSteps(brief: Brief, stage: Stage, troubles: Trouble[]): Ranked[]
         : `残したい「${cut(keep, 20)}」が変わりにくい手から並べています。それでも少し変わることはあります。`)
     }
     const howOf = (a: Attempt) => (brief.instrumental && a.inst) || a.how
+    if (route.first.title.includes('Remaster')) {
+      if (remastered) extra.unshift(`「${remastered}」の手順と同じ Remaster です。先に1回だけかけて、両方が直ったかをまとめて聴いてください。`)
+      else remastered = t.label
+    }
     if (brief.instrumental && howOf(route.first).some((h) => /歌詞|歌の/.test(h))) {
       extra.push('歌なしの曲なので、手順の中の歌詞や歌の話は、とばしてください。')
     }

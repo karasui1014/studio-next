@@ -1939,8 +1939,10 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       if (e.place && e.place.ja.includes(name)) e.place = { ...e.place, en: late(e.place.en) }
     }
   }
-  // 同じことを2回書いてあっても、できごとは1つ。「彼女が笑って、男の子も笑う」は、する人が違うので2つ
-  const unique = events.filter((e, i) => events.findIndex((x) => x.ja === e.ja && (e.cast.length === 0 || e.cast.every((p) => x.cast.includes(p)))) === i)
+  // 同じことを2回書いてあっても、できごとは1つ。「彼女が笑って、男の子も笑う」は、する人が違うので2つ。
+  // 「部屋で歌う。最後は、海で歌う」は、場所が違うので2つ。1つにすると「最後に何をするかは書いていない」と、事実と違うことを言う
+  const moved = (x: StoryEvent, e: StoryEvent) => Boolean(e.marker === 'end' && x.place && e.place && x.place.ja !== e.place.ja)
+  const unique = events.filter((e, i) => events.findIndex((x) => x.ja === e.ja && (e.cast.length === 0 || e.cast.every((p) => x.cast.includes(p))) && !moved(x, e)) === i)
   // 「翌朝、手紙を書いて投函する」。時間がたつのは1回だけ
   unique.forEach((e, i) => { if (e.when && unique.slice(0, i).some((x) => x.when === e.when)) e.when = '' })
   // 「もらえずに、桜の下で立ちつくす」。立ちつくす画は、前のできごとに入っている
