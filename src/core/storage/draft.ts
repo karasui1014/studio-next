@@ -98,19 +98,22 @@ export function removeDraft(toolId: string, storage: WriteStore | null = safeSto
  *
  * - restored … 前回の続きから始まったとき true（「前回の続きです」と出すのに使う）
  * - clear    … 書きかけを消して、まっさらに戻す
+ * - saveFailed … いま書いてあることを端末に残せていないとき true。
+ *               黙っていると、残っていると思って閉じてしまうので、入力欄の近くで知らせる
  * create は毎回同じ関数を渡すこと（コンポーネントの外で定義したものなど）。
  */
 export function useDraft<T extends object>(toolId: string, create: () => T) {
   const [loaded] = useState(() => readDraft(toolId, create()))
   const [value, setState] = useState<T>(loaded.value)
   const [restored, setRestored] = useState(loaded.restored)
+  const [saveFailed, setSaveFailed] = useState(false)
   const latest = useRef<T>(loaded.value)
   const dirty = useRef(false)
 
   const flush = useCallback(() => {
     if (!dirty.current) return
     dirty.current = false
-    writeDraft(toolId, latest.current)
+    setSaveFailed(!writeDraft(toolId, latest.current))
   }, [toolId])
 
   const setValue = useCallback((next: T | ((prev: T) => T)) => {
@@ -143,7 +146,8 @@ export function useDraft<T extends object>(toolId: string, create: () => T) {
     latest.current = fresh
     setState(fresh)
     setRestored(false)
+    setSaveFailed(false)
   }, [toolId, create])
 
-  return { value, setValue, restored, clear }
+  return { value, setValue, restored, clear, saveFailed }
 }

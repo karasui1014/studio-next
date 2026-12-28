@@ -11,9 +11,9 @@ import type { MvPlanDetail } from '../lib/types'
 import { buttonClass } from './common'
 import type { Lang } from './ShotRow'
 
-function Item({ title, children, note }: { title: string; note: ReactNode; children: ReactNode }) {
+function Item({ id, title, children, note }: { id?: string; title: string; note: ReactNode; children: ReactNode }) {
   return (
-    <div className="space-y-2 border-t border-border py-3.5 first:border-t-0 first:pt-0 last:pb-0">
+    <div id={id} tabIndex={id ? -1 : undefined} className="scroll-mt-20 space-y-2 border-t border-border py-3.5 outline-none first:border-t-0 first:pt-0 last:pb-0">
       <p className="text-[13px] font-bold">{title}</p>
       <p className="text-[12px] leading-relaxed text-muted-foreground">{note}</p>
       <div className="flex flex-wrap items-start gap-2">{children}</div>
@@ -52,7 +52,7 @@ export function ExportPanel({ run, detail, lang }: { run: MvRun; detail: MvPlanD
         </>}>
         <CopyButton label="Suno に渡す指示文をコピー" text={makeSunoSequenceBrief(input, detail)} />
       </Item>
-      <Item title="ファイルに残す" note="CSV は表計算、Markdown は企画書として読む用、JSON は全部の中身を残す用です。">
+      <Item id="mv-export" title="ファイルに残す" note="CSV は表計算、Markdown は企画書として読む用、JSON は全部の中身を残す用です。">
         <button type="button" className={buttonClass} onClick={() => save(`${base}_ショット表.csv`, shotsToCsv(detail.shots), 'text/csv')}><Download className="h-3.5 w-3.5" />CSV</button>
         <button type="button" className={buttonClass} onClick={() => save(`${base}_企画書.md`, resultToMarkdown(input, run.result, meta()), 'text/markdown')}><Download className="h-3.5 w-3.5" />Markdown</button>
         <button type="button" className={buttonClass} onClick={() => save(`${base}.json`, resultToJson(input, run.result, meta()), 'application/json')}><Download className="h-3.5 w-3.5" />JSON</button>

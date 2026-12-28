@@ -3,7 +3,7 @@ import { newId } from './deps'
 import { createEmptyInput, type MvIdeaInput, type MvIdeaResult, type MvPlanDetail, type MvShot } from './types'
 
 /**
- * 作った企画を端末の中に残す（最新10件）。
+ * 作った企画を端末の中に残す（最新10件。手で直した企画は、数に関係なく残す）。
  *
  * ■ 気をつけていること
  * - プロンプトと「まとめて作る」は、ショットと設定から作り直せるので保存しない。
@@ -159,21 +159,29 @@ export function latestRunOf(songId: string, storage: Store | null = safeStorage(
 
 /**
  * 保存する。10件を超えたら古いものを外す。
- * 先に外すのは「3案を見ただけ」のもの。時間をかけて直したショット表を、見ただけの案で押し出さないため。
+ * 先に外すのは「3案を見ただけ」のもの、次に「開いただけ」のもの。
+ * 手で直したショット表は、作り直せない利用者の作品なので、自動では外さない。
+ * 増えすぎたときは、どれを消すかを画面で選んでもらう（oldEditedRuns）。
  */
 export function storeRun(run: MvRun, storage: Store | null = safeStorage()): boolean {
   let list = [pack(run) as unknown, ...readRaw(storage).filter((r) => !(isRec(r) && r.id === run.id))]
   const readable = list.filter(isReadable) as unknown as MvRun[]
   if (readable.length > MAX_RUNS) {
-    const rank = (r: MvRun) => (r.edited ? 2 : r.result.detail ? 1 : 0)
+    const rank = (r: MvRun) => (r.result.detail ? 1 : 0)
     const drop = new Set(
-      [...readable].filter((r) => r.id !== run.id)
+      [...readable].filter((r) => r.id !== run.id && r.edited !== true)
         .sort((a, b) => rank(a) - rank(b) || timeOf(a) - timeOf(b))
         .slice(0, readable.length - MAX_RUNS).map((r) => r.id),
     )
     list = list.filter((r) => !(isRec(r) && drop.has(String(r.id))))
   }
   return write(list, storage)
+}
+
+/** 直した企画が上限より多いとき、古いほうから知らせるぶん。無ければ空 */
+export function oldEditedRuns(runs: MvRunSummary[]): MvRunSummary[] {
+  const edited = runs.filter((r) => r.edited)
+  return edited.length > MAX_RUNS ? edited.slice(MAX_RUNS).reverse() : []
 }
 
 export function deleteRun(id: string, storage: Store | null = safeStorage()): boolean {

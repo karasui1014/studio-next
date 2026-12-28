@@ -7,7 +7,7 @@ import { editPlan, expandConcept, generateResult, readSong, rerollShot } from '.
 import { makeChatBrief, makeImagePromptsText, makeSongNote, makeSunoSequenceBrief, splitForSequence } from '../handoff'
 import { searchMotifs } from '../motifPick'
 import { removeNames } from '../names'
-import { createRun, deleteRun, latestRunOf, listRuns, loadRun, MAX_RUNS, RUNS_KEY, storeRun, type MvRun } from '../runs'
+import { createRun, deleteRun, latestRunOf, listRuns, loadRun, MAX_RUNS, oldEditedRuns, RUNS_KEY, storeRun, type MvRun } from '../runs'
 import { createEmptyInput, shotSeconds, validateInput, type MvIdeaInput, type MvPlanDetail } from '../types'
 import { createDraft, isStaleInput, toDraft, toInput, withSong } from '../../parts/draft'
 import { SONGS } from './songs'
@@ -135,6 +135,23 @@ describe('作った企画の保存', () => {
     expect(list.some((r) => r.id === edited.id)).toBe(true)
     deleteRun(edited.id, store)
     expect(listRuns(store)).toHaveLength(MAX_RUNS - 1)
+  })
+
+  it('直した企画は、11件目を直しても自動で消えず、古いものを知らせる', () => {
+    const store = memory()
+    const at = (n: number) => new Date(2026, 0, 1 + n).toISOString()
+    for (let n = 0; n < MAX_RUNS; n++) storeRun({ ...made(n), edited: true, updatedAt: at(n) }, store)
+    expect(oldEditedRuns(listRuns(store))).toEqual([])
+    const oldest = listRuns(store)[MAX_RUNS - 1]
+    storeRun({ ...made(MAX_RUNS), edited: true, updatedAt: at(MAX_RUNS) }, store)
+    expect(listRuns(store)).toHaveLength(MAX_RUNS + 1)
+    expect(oldEditedRuns(listRuns(store)).map((r) => r.id)).toEqual([oldest.id])
+    // 見ただけの案は、直した企画を押し出さない。いま見ているものは残る
+    const seen = { ...made(MAX_RUNS + 1), updatedAt: at(MAX_RUNS + 1) }
+    storeRun(seen, store)
+    storeRun({ ...made(MAX_RUNS + 2), updatedAt: at(MAX_RUNS + 2) }, store)
+    expect(listRuns(store).filter((r) => r.edited)).toHaveLength(MAX_RUNS + 1)
+    expect(listRuns(store).some((r) => r.id === seen.id)).toBe(false)
   })
 
   it('入りきらなければ false を返し、前の保存を壊さない', () => {

@@ -7,7 +7,7 @@ import { SongBar } from '../../songLink'
 import { CheckedAt, Field } from '../../ui'
 import { MAX_INPUT_LENGTHS, MV_PLAN_MODES, formatSec, parseDurationSec, type MvIdeaInput } from '../lib/types'
 import { hasWriting, isSameSong, type MvDraft } from './draft'
-import { buttonClass, fieldClass, primaryClass } from './common'
+import { buttonClass, fieldClass, Notice, primaryClass } from './common'
 import type { Song } from '@/core/storage/songs'
 
 type Setter = <K extends keyof MvDraft>(key: K, value: MvDraft[K]) => void
@@ -33,7 +33,7 @@ const DETAIL_FIELDS: { key: 'characters' | 'stage' | 'colorMood' | 'visualStyle'
 ]
 
 export function InputPanel({
-  draft, set, errors, restored, stale, descriptionRef, onSong, onRun, onClear,
+  draft, set, errors, restored, stale, saveFailed, descriptionRef, onSong, onRun, onClear,
 }: {
   draft: MvDraft
   set: Setter
@@ -41,6 +41,8 @@ export function InputPanel({
   restored: boolean
   /** 案を出したあとに、入力が変わったか */
   stale: boolean
+  /** 書いたことを、端末に残せていないか */
+  saveFailed: boolean
   descriptionRef: RefObject<HTMLTextAreaElement | null>
   onSong: (song: Song) => void
   onRun: () => void
@@ -129,6 +131,13 @@ export function InputPanel({
           </button>
         )}
       </div>
+
+      {saveFailed && (
+        <Notice tone="warn" className="mt-1">
+          <p className="font-bold">書いた内容を、保存できていません</p>
+          <p className="mt-0.5">端末の空きが足りないようです。画面を閉じると消えるので、大事な文はコピーしておいてください。前に作った企画を消すと、空きが増えます。</p>
+        </Notice>
+      )}
 
       <div className="mt-2 space-y-4">
         <SongBar songId={draft.songId} hasContent={hasWriting(draft)} isSame={(song) => isSameSong(draft, song)} onLoad={onSong} />

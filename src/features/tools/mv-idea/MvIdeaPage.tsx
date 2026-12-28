@@ -43,7 +43,7 @@ const sameList = (a: string[] = [], b: string[] = []) => a.length === b.length &
  * 展開・手直し・書き出しは run だけを使う。案を出したあとに入力を変えても、古い案と混ざらない。
  */
 export function MvIdeaPage() {
-  const { value: draft, setValue: setDraft, restored, clear } = useDraft<MvDraft>('mv-idea', createDraft)
+  const { value: draft, setValue: setDraft, restored, clear, saveFailed: draftFailed } = useDraft<MvDraft>('mv-idea', createDraft)
   const [run, setRun] = useState<MvRun | null>(() => loadRun(draft.runId))
   const [runs, setRuns] = useState<MvRunSummary[]>(() => listRuns())
   const [errors, setErrors] = useState<string[]>([])
@@ -51,6 +51,8 @@ export function MvIdeaPage() {
   const [notice, setNotice] = useState('')
   const [undo, setUndo] = useState<{ detail: MvPlanDetail; edited: boolean }[]>([])
   const [toast, setToast] = useState<string | null>(null)
+  /** 保存できていない知らせを、読んで閉じたか。次に直したら、また出す */
+  const [failSeen, setFailSeen] = useState(false)
   const [openShots, setOpenShots] = useState<ReadonlySet<string>>(new Set())
   const [openSections, setOpenSections] = useState<ReadonlySet<string>>(() => new Set(run?.result.detail ? [run.result.detail.timeline[0]?.label ?? ''] : []))
   const [follow, setFollow] = useState<string | null>(null)
@@ -62,10 +64,11 @@ export function MvIdeaPage() {
   const stale = run !== null && isStaleInput(draft, run.input)
 
   useEffect(() => {
-    if (toast === null) return
+    // 保存できていないときは、読む前に消えないよう出したままにする
+    if (toast === null || saveFailed) return
     const timer = setTimeout(() => setToast(null), 9000)
     return () => clearTimeout(timer)
-  }, [toast])
+  }, [toast, saveFailed])
 
   // 入れかえたカットが画面の外へ行ってしまわないよう、付いていく
   useEffect(() => {
@@ -85,6 +88,7 @@ export function MvIdeaPage() {
     const stamped = { ...next, updatedAt: new Date().toISOString() }
     setRun(stamped)
     setSaveFailed(!storeRun(stamped))
+    setFailSeen(false)
     setRuns(listRuns())
     return stamped
   }
@@ -254,6 +258,9 @@ export function MvIdeaPage() {
   const removeRun = (r: MvRunSummary) => {
     if (!window.confirm(`「${r.conceptTitle}」を消します。元に戻せません。よろしいですか？`)) return
     deleteRun(r.id)
+    // 空きができたので、保存できていなかった企画をもう一度残す
+    if (saveFailed && run && run.id !== r.id) commit(run)
+    else setSaveFailed(false)
     setRuns(listRuns())
     if (run?.id === r.id) {
       setRun(null)
@@ -282,6 +289,14 @@ export function MvIdeaPage() {
     return next
   }
 
+  /** 書き出しのところまで動かす。保存できていないときに、いちばん早く残せる方法 */
+  const goToExport = () => {
+    const el = document.getElementById('mv-export')
+    el?.scrollIntoView({ block: 'start' })
+    el?.focus({ preventScroll: true })
+  }
+
+  const barOpen = detail !== null && (toast !== null || (saveFailed && !failSeen))
   const drifted = detail !== null && sectionDrift(detail.timeline, detail.shots).length > 0
   const fit = () => { if (detail) edit({ shots: fitToSong(detail.timeline, detail.shots) }, '秒数をならして、曲に合わせました') }
   const found = run?.result.found ?? []
@@ -298,14 +313,14 @@ export function MvIdeaPage() {
 
       <div className="mt-4 grid items-start gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <InputPanel
-          draft={draft} set={set} errors={errors} restored={restored} stale={stale} descriptionRef={descriptionRef}
+          draft={draft} set={set} errors={errors} restored={restored} stale={stale} saveFailed={draftFailed} descriptionRef={descriptionRef}
           onSong={loadSong} onRun={start} onClear={startOver}
         />
 
         <div className="min-w-0 space-y-6">
           {saveFailed && (
             <Notice tone="warn">
-              端末の空きが足りないため、この企画を保存できませんでした。画面を閉じると消えます。下の「ファイルに残す」で書き出すか、前に作った企画を減らしてください。
+              端末の空きが足りないため、この企画を保存できていません。画面を閉じると消えます。ショット表の下の「ファイルに残す」で書き出すか、「前に作った企画」のいらないものを消してください。
             </Notice>
           )}
           {notice && <Notice>{notice}</Notice>}
@@ -376,14 +391,19 @@ export function MvIdeaPage() {
         /></div>
       )}
 
-      {toast !== null && detail && (
-        <div role="status" className="fixed inset-x-3 bottom-20 z-30 mx-auto flex max-w-xl flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-card px-3.5 py-2 shadow-lg lg:bottom-6">
+      {barOpen && (
+        <div role={saveFailed ? 'alert' : 'status'} className={cn('fixed inset-x-3 bottom-20 z-30 mx-auto flex max-w-xl flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-card px-3.5 py-2 shadow-lg lg:bottom-6', saveFailed && 'border-amber-500')}>
           <p className="min-w-0 flex-1 basis-40 text-[12.5px] font-semibold leading-relaxed">
-            {toast}{drifted && <span className="block font-normal text-muted-foreground">うしろのカットが、曲からずれています</span>}
+            {toast}
+            {saveFailed && (
+              <span className="block text-amber-700 dark:text-amber-400">{toast ? 'ただし、' : ''}保存はできていません。画面を閉じると消えます</span>
+            )}
+            {drifted && <span className="block font-normal text-muted-foreground">うしろのカットが、曲からずれています</span>}
           </p>
+          {saveFailed && <button type="button" className={buttonClass} onClick={goToExport}>ファイルに残す</button>}
           {drifted && <button type="button" className={buttonClass} onClick={fit}>曲に合わせる</button>}
           {undo.length > 0 && <button type="button" className={buttonClass} onClick={goBack}><Undo2 className="h-3.5 w-3.5" />元に戻す</button>}
-          <button type="button" aria-label="お知らせを閉じる" className="grid h-11 w-9 place-items-center text-muted-foreground" onClick={() => setToast(null)}><X className="h-4 w-4" /></button>
+          <button type="button" aria-label="お知らせを閉じる" className="grid h-11 w-9 place-items-center text-muted-foreground" onClick={() => { setToast(null); setFailSeen(true) }}><X className="h-4 w-4" /></button>
         </div>
       )}
 
