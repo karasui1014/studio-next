@@ -1,3 +1,5 @@
+import { writeJson } from './write'
+
 /**
  * 連続利用日数。
  *
@@ -22,12 +24,28 @@ function read(): string[] {
   }
 }
 
-function write(days: string[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(days.slice(-MAX_DAYS)))
-  } catch {
-    /* 保存できなくても表示は続ける */
+function write(days: string[]): boolean {
+  return writeJson(KEY, days.slice(-MAX_DAYS))
+}
+
+/** 開いた日の記録をそのまま返す（書き出し用） */
+export function readVisits(): string[] {
+  return read()
+}
+
+/**
+ * 読み込んだファイルの記録を足す。日付なので、合わせて並べ直せばよい。
+ * 戻り値は、新しく増えた日数。
+ */
+export function mergeVisits(raw: unknown): { added: number; ok: boolean } {
+  if (!Array.isArray(raw)) return { added: 0, ok: true }
+  const days = new Set(read())
+  const before = days.size
+  for (const d of raw) {
+    if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) days.add(d)
   }
+  if (days.size === before) return { added: 0, ok: true }
+  return { added: days.size - before, ok: write([...days].sort()) }
 }
 
 /** 今日きた記録を残し、連続日数と通算日数を返す */

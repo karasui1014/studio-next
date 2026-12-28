@@ -1,5 +1,7 @@
 import type { Song } from '@/core/storage/songs'
 
+import type { SpeakingStyle } from './types'
+
 /**
  * 次の曲のテーマ提案。V1から移植（語彙・組み立ては無改変）。
  *
@@ -65,18 +67,22 @@ export interface ThemeSuggestion {
 }
 
 /** 直前に出したものは `exclude` に入れて渡す（同じ提案を続けて出さないため） */
-export function suggestTheme(songs: Song[], exclude: string[] = []): ThemeSuggestion {
+export function suggestTheme(
+  songs: Song[], exclude: string[] = [], style: SpeakingStyle = 'polite',
+): ThemeSuggestion {
   const genre = topGenre(songs)
   let combo = ''
   let attempts = 0
+  let doubled = false
   do {
-    combo = `${pickRandom(MOODS)}${pickRandom(SCENES)}`
+    const mood = pickRandom(MOODS)
+    const scene = pickRandom(SCENES)
+    combo = `${mood}${scene}`
+    // 「静かで穏やかな静かな図書館」のように、同じ言葉が重なる組み合わせは出さない
+    doubled = ['静か', '雨', '夢'].some((w) => mood.includes(w) && scene.includes(w))
     attempts++
-  } while (exclude.includes(combo) && attempts < 12)
+  } while ((doubled || exclude.includes(combo)) && attempts < 12)
 
-  const text = genre
-    ? `${genre}で、${combo}をテーマにした曲はいかがでしょうか？`
-    : `${combo}をテーマにした曲はいかがでしょうか？`
-
-  return { key: combo, text }
+  const ending = style === 'friendly' ? '曲はどうかな？' : style === 'cool' ? '曲はどうだろう。' : '曲はいかがでしょうか？'
+  return { key: combo, text: `${genre ? `${genre}で、` : ''}${combo}をテーマにした${ending}` }
 }

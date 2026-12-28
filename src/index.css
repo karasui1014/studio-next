@@ -40,6 +40,13 @@
     --master: 330 75% 52%;
     --substack: 24 95% 53%;
 
+    /* プランの色で「文字」を書くときの色。面の色のままだと、白地では薄くて読みにくい */
+    --premium-text: 34 92% 28%;
+    --creator-text: 165 65% 24%;
+    --master-text: 330 75% 40%;
+    /* プランの色の「面」に載せる文字。白だと薄い */
+    --on-plan: 38 60% 8%;
+
     --radius: 0.75rem;
 
     color-scheme: light;
@@ -76,6 +83,11 @@
     --creator: 165 60% 55%;
     --master: 330 80% 66%;
     --substack: 24 95% 62%;
+
+    /* 暗い地では、面と同じ明るい色のほうが読みやすい */
+    --premium-text: 38 92% 58%;
+    --creator-text: 165 60% 55%;
+    --master-text: 330 80% 66%;
 
     color-scheme: dark;
   }
@@ -117,6 +129,10 @@
     --creator: 165 55% 52%;
     --master: 330 70% 62%;
     --substack: 24 90% 58%;
+
+    --premium-text: 38 80% 60%;
+    --creator-text: 165 55% 52%;
+    --master-text: 330 75% 70%;
   }
 
   * {
@@ -133,4 +149,17 @@
   button, a {
     -webkit-tap-highlight-color: transparent;
   }
+}
+
+/*
+  プランの色で塗ったボタンの文字。
+  画面の側は text-white と書いているが、金や翠の上の白は読みにくい（明るさの比が2前後）。
+  ボタンは鍵の画面・プラン画面・制作ツールに散らばっているので、色の決まりとしてここでまとめて直す。
+  紅だけは、ライトでは白のほうが読みやすいので、暗いテーマのときだけ変える。
+*/
+.bg-premium.text-white,
+.bg-creator.text-white,
+.bg-substack.text-white,
+.dark .bg-master.text-white {
+  color: hsl(var(--on-plan));
 }

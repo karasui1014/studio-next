@@ -1,21 +1,26 @@
 import { Link } from 'react-router-dom'
-import { Copy, Star, X } from 'lucide-react'
+import { ChevronDown, Star, X } from 'lucide-react'
 import { useCallback, useState } from 'react'
 
-import type { PromptPick, SubstackConfig, ToolPick, VideoPick } from '@/core/content/types'
+import type { PromptPick, SubstackConfig } from '@/core/content/types'
 import { recordActivity, useFavorite } from '@/core/storage/activity'
 import { cn } from '@/core/ui/cn'
+import { CopyButton } from '@/features/tools/ui'
 
 /** セクションの見出し。右端に「もっと見る」を置ける。 */
 export function SectionHead({
   title, note, moreTo, moreLabel,
 }: { title: string; note?: string; moreTo?: string; moreLabel?: string }) {
   return (
-    <div className="mb-2.5 flex items-baseline gap-2.5">
+    // スマホでは、題名が途中で折れないように、添え書きを次の行へ送る
+    <div className="mb-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 sm:flex-nowrap">
       <h2 className="text-[15px] font-bold">{title}</h2>
-      {note && <span className="text-[11.5px] text-muted-foreground">{note}</span>}
+      {note && (
+        <span className="order-last w-full text-[11.5px] text-muted-foreground sm:order-none sm:w-auto">{note}</span>
+      )}
       {moreTo && (
-        <Link to={moreTo} className="ml-auto shrink-0 text-xs font-semibold text-primary">
+        // 見た目の高さは変えずに、指で押せる範囲だけ上下左右に広げる
+        <Link to={moreTo} className="-my-3.5 -mr-2 ml-auto shrink-0 px-2 py-3.5 text-xs font-semibold text-primary">
           {moreLabel ?? 'すべて見る'} →
         </Link>
       )}
@@ -23,96 +28,116 @@ export function SectionHead({
   )
 }
 
-/* ---------------- 今日試すべきAIツール ---------------- */
-
-export function ToolCard({ tool }: { tool: ToolPick }) {
-  return (
-    <div className="flex flex-wrap items-start gap-3 rounded-[11px] border border-border bg-card px-3.5 py-3.5">
-      <div className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-muted text-base">
-        {tool.emoji}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-bold">{tool.name}</p>
-        <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">{tool.description}</p>
-      </div>
-      <a
-        href={tool.url}
-        target="_blank"
-        rel="noopener noreferrer external"
-        referrerPolicy="no-referrer"
-        onClick={() =>
-          recordActivity({ id: tool.id, kind: 'external', label: tool.name, to: null, url: tool.url })
-        }
-        className="ml-auto shrink-0 rounded-lg border border-border px-3 py-1.5 text-[12.5px] font-semibold"
-      >
-        開く
-      </a>
-    </div>
-  )
-}
-
 /* ---------------- おすすめプロンプト ---------------- */
 
-export function PromptCard({ prompt }: { prompt: PromptPick }) {
-  const [copied, setCopied] = useState(false)
+/** ホームで、そのプロンプトの全文を開く行き先 */
+export function promptLink(id: string): string {
+  return `/?prompt=${encodeURIComponent(id)}`
+}
 
-  /**
-   * 「Premium限定プロンプト」の仕組みは廃止した（2026-08-08）。
-   * プロンプト工房そのものが Premium 以上の機能になったため、
-   * プロンプト1件ずつをロックする必要がなくなった。
-   *
-   * 本文を持たないプロンプト（旧・限定扱いで公開JSONが空のもの）は、
-   * 中身のないカードを出しても意味がないので描画しない。
-   */
-  const text = prompt.text
-
+/**
+ * 今日のおすすめプロンプト1件。
+ *
+ * 見えているのは「どんな曲になるか」と、スタイル欄に貼る文だけ。
+ * 歌詞欄に足す指示と、外す音は、開けば出る（最初から全部見せると、どれを貼るのか迷うため）。
+ * full は、お気に入りなどから選んで開いたとき。最初から全部を見せる。
+ */
+export function PromptCard({ prompt, full = false }: { prompt: PromptPick; full?: boolean }) {
   const build = useCallback(
-    () => ({ id: prompt.id, kind: 'prompt' as const, label: prompt.title, to: '/prompts', url: null }),
+    () => ({ id: prompt.id, kind: 'prompt' as const, label: prompt.title, to: promptLink(prompt.id), url: null }),
     [prompt.id, prompt.title],
   )
   const fav = useFavorite('prompt', prompt.id, build)
-
-  const copy = () => {
-    navigator.clipboard?.writeText(text).then(
-      () => {
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1600)
-        // 使ったプロンプトは「続きから」に出す
-        recordActivity(build())
-      },
-      () => { /* コピーできなくても画面は壊さない */ },
-    )
-  }
-
-  // 本文の無いプロンプトは表示しない（旧・限定扱いの残骸）
-  if (!text) return null
+  const used = () => recordActivity(build()) // 使ったプロンプトは「続きから」に出す
 
   return (
     <div className="flex flex-col gap-2 rounded-[11px] border border-border bg-card px-3.5 py-3">
-      <div className="flex items-center gap-1.5">
-        <p className="min-w-0 flex-1 truncate text-[12.5px] font-bold">{prompt.title}</p>
+      <div className="flex items-start gap-1.5">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-bold">{prompt.title}</p>
+          {prompt.note && (
+            <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">{prompt.note}</p>
+          )}
+        </div>
         <button
           type="button"
           onClick={fav.toggle}
           aria-pressed={fav.on}
-          aria-label={fav.on ? 'お気に入りから外す' : 'お気に入りに入れる'}
-          className="-mr-1 grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent"
+          aria-label={`${prompt.title}を${fav.on ? 'お気に入りから外す' : 'お気に入りに入れる'}`}
+          className="-mr-2.5 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent"
         >
           <Star className={cn('h-4 w-4', fav.on && 'fill-premium text-premium')} />
         </button>
       </div>
 
-      <p className="line-clamp-3 break-all rounded-lg bg-muted px-2.5 py-2.5 font-mono text-[11.5px] leading-relaxed text-muted-foreground">
+      {full ? (
+        <div className="space-y-3 text-[12px]">
+          <Part title="スタイル欄に貼る文" text={prompt.text} copyLabel="スタイルをコピー" onCopied={used} />
+          <Extras prompt={prompt} onCopied={used} />
+        </div>
+      ) : (
+        <>
+          {/* 余白は外側に付ける。同じ要素に付けると、隠したはずの次の行が余白からのぞく */}
+          <div className="rounded-lg bg-muted px-2.5 py-2.5">
+            <p className="line-clamp-4 font-mono text-[11.5px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+              {prompt.text}
+            </p>
+          </div>
+          <CopyButton text={prompt.text} label="スタイルをコピー" onCopied={used} />
+
+          <details className="group text-[12px]">
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-1 font-semibold text-primary [&::-webkit-details-marker]:hidden">
+              <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+              全文と、歌詞欄に足す指示を見る
+            </summary>
+            <div className="space-y-3 pb-1">
+              <Part title="スタイル欄に貼る文" text={prompt.text} />
+              <Extras prompt={prompt} onCopied={used} />
+            </div>
+          </details>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** スタイル欄のほかに入れるもの */
+function Extras({ prompt, onCopied }: { prompt: PromptPick; onCopied: () => void }) {
+  return (
+    <>
+      {prompt.cue && (
+        <Part
+          title="歌詞欄に足す指示"
+          hint="角かっこごと、変化がほしい行の前に入れます。いらない行は消してかまいません。"
+          text={prompt.cue}
+          copyLabel="指示をコピー"
+          onCopied={onCopied}
+        />
+      )}
+      {prompt.exclude && (
+        <Part
+          title="Exclude（外す音）"
+          hint="Suno の Advanced Options にある Exclude に入れます。"
+          text={prompt.exclude}
+          copyLabel="外す音をコピー"
+          onCopied={onCopied}
+        />
+      )}
+    </>
+  )
+}
+
+function Part({
+  title, hint, text, copyLabel, onCopied,
+}: { title: string; hint?: string; text: string; copyLabel?: string; onCopied?: () => void }) {
+  return (
+    <div>
+      <p className="font-bold">{title}</p>
+      {hint && <p className="mt-0.5 leading-relaxed text-muted-foreground">{hint}</p>}
+      <p className="mb-1.5 mt-1 whitespace-pre-line rounded-lg bg-muted px-2.5 py-2 font-mono text-[11.5px] leading-relaxed [overflow-wrap:anywhere]">
         {text}
       </p>
-      <button
-        type="button"
-        onClick={copy}
-        className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-[12.5px] font-semibold"
-      >
-        <Copy className="h-3.5 w-3.5" />
-        {copied ? 'コピーしました' : 'コピー'}
-      </button>
+      {copyLabel && <CopyButton text={text} label={copyLabel} onCopied={onCopied} />}
     </div>
   )
 }
@@ -156,7 +181,7 @@ export function SubstackCard({ config }: { config: SubstackConfig }) {
         type="button"
         onClick={dismiss}
         aria-label="この案内を閉じる"
-        className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-accent"
+        className="absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-md text-muted-foreground hover:bg-accent"
       >
         <X className="h-4 w-4" />
       </button>
@@ -164,11 +189,11 @@ export function SubstackCard({ config }: { config: SubstackConfig }) {
       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-substack text-lg font-extrabold text-white">
         S
       </div>
-      <div className="min-w-[220px] flex-1 pr-6">
+      <div className="min-w-[220px] flex-1 pr-9">
         <p className="text-sm font-bold">{config.title}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{config.description}</p>
         {config.note && (
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground/80">{config.note}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{config.note}</p>
         )}
       </div>
       <a
@@ -176,35 +201,10 @@ export function SubstackCard({ config }: { config: SubstackConfig }) {
         target="_blank"
         rel="noopener noreferrer external"
         referrerPolicy="no-referrer"
-        className="w-full shrink-0 rounded-lg bg-substack px-4 py-2 text-center text-[13.5px] font-semibold text-white sm:w-auto"
+        className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-lg bg-substack px-4 text-center text-[13.5px] font-semibold text-white sm:mr-8 sm:w-auto"
       >
         {config.buttonLabel}
       </a>
     </div>
-  )
-}
-
-/* ---------------- YouTube ---------------- */
-
-export function VideoCard({ video }: { video: VideoPick }) {
-  return (
-    <a
-      href={video.url}
-      target="_blank"
-      rel="noopener noreferrer external"
-      referrerPolicy="no-referrer"
-      className="block overflow-hidden rounded-[11px] border border-border bg-card"
-    >
-      <div className={cn(
-        'grid aspect-video place-items-center text-2xl text-youtube',
-        'bg-gradient-to-br from-youtube/20 to-primary/15',
-      )}>
-        ▶
-      </div>
-      <div className="px-3 py-2.5">
-        <p className="line-clamp-2 text-[12.5px] font-semibold leading-snug">{video.title}</p>
-        {video.meta && <p className="mt-1 text-[10.5px] text-muted-foreground">{video.meta}</p>}
-      </div>
-    </a>
   )
 }

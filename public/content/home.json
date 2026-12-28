@@ -1,107 +1,358 @@
 {
-  "_comment": "トップページに出す手書きコンテンツ。ここを編集すればアプリのビルドなしで画面が変わります。ニュースは news.json（自動更新）から読むので、このファイルには含めません。",
-  "_daily_note": "Studioからの今日の一言。日付ごとに1つ選ばれます。date を書けばその日に必ず出ます。date のないものは「たね」として日替わりで巡回するので、毎日書かなくても毎日変わります。",
+  "_comment": "トップページと図鑑に出す手書きコンテンツ。ここを編集すればアプリのビルドなしで画面が変わります。ニュースは news.json（自動更新）から読むので、このファイルには含めません。直し方と確かめ方は docs/情報の見直し手順.md を見てください。",
+  "_daily_note": "「今日試す」。1日に1つ選ばれます。date（YYYY-MM-DD）を書けばその日に必ず出ます。date のないものは上から順に日替わりで巡回するので、曲づくり・歌詞・MV が続かないように並べています。message は300字まで。有料の機能は plan に書きます。版・料金・秒数などを書いたら、checkedAt（確かめた日）と sourceUrl（出典）も付けます。",
   "daily": [
     {
-      "id": "d-suno-persona",
-      "label": "今日試すAI音楽機能",
-      "message": "Suno の Persona を試してください。気に入った1曲から声と質感を固定できるので、シリーズものを作るときに毎回ガチャを引かなくて済みます。",
+      "id": "d-edit-lyrics",
+      "label": "今日試す・曲づくり",
+      "title": "できた曲の、歌詞だけを直す",
+      "message": "Suno の Edit Lyrics なら、メロディと声を保ったまま言葉を直せます。ライブラリの曲の「…」→ Edit → Edit Lyrics。新しい版として残るので、元の曲は消えません。まず1行だけ直してみてください（Web版の機能です）。",
+      "plan": "使えるプランは未確認",
       "actionLabel": "Sunoを開く",
-      "url": "https://suno.com/invite/@karasuiai"
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.suno.com/en/articles/15021953"
     },
     {
-      "id": "d-suno-extend",
-      "label": "今日試すAI音楽機能",
-      "message": "Suno の Extend で、途中で終わってしまった曲を伸ばしてみてください。作り直すより、いまある良いテイクを活かすほうが速いです。",
-      "actionLabel": "Sunoを開く",
-      "url": "https://suno.com/invite/@karasuiai"
+      "id": "d-seedance-time",
+      "label": "今日試す・MV",
+      "title": "1回の生成の中で、カットを割る",
+      "message": "Seedance 2.5 以降は「0–5s: 窓辺で歌う」「5–9s: 手元のアップ」のように、時刻で区切って書けます。1回に作れるのは4〜30秒。最初は2つに区切るところから試してください。",
+      "plan": "クレジットを使います",
+      "actionLabel": "MVアイデアを開く",
+      "to": "/tools/mv-idea",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://docs.byteplus.com/docs/en/modelark/seedance-2-6.md"
     },
     {
-      "id": "d-suno-cover",
-      "label": "今日試すAI音楽機能",
-      "message": "Suno の Cover で、自分の曲を別ジャンルに変えてみてください。ロー ファイ曲をシティポップにするだけで、まったく別の作品になります。",
+      "id": "d-variety",
+      "label": "今日試す・曲づくり",
+      "title": "書いた言葉どおりに作ってもらう",
+      "message": "Suno の Variety は、書いたスタイルをどれだけふくらませるかの目盛り（0〜4）です。狙った音から離れるときは0、案を広げたいときは上げる。同じ歌詞で0と2を聞き比べると、違いがつかめます。",
+      "plan": "無料でできます",
       "actionLabel": "Sunoを開く",
-      "url": "https://suno.com/invite/@karasuiai"
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.suno.com/en/articles/13924481"
     },
     {
-      "id": "d-suno-lyrics",
-      "label": "今日試すAI音楽機能",
-      "message": "Suno の Lyrics 改善機能に、詰まっている歌詞を通してみてください。そのまま使わなくても、言い換えの候補として見るだけで進みます。",
-      "actionLabel": "歌詞レビューも試す",
+      "id": "d-mora",
+      "label": "今日試す・歌詞",
+      "title": "1番と2番の拍数をそろえる",
+      "message": "同じメロディに乗る行は、文字数より拍数が大事です。小さい「ゃゅょ」は前の字と合わせて1拍、「っ」「ん」「ー」はそれぞれ1拍。「きょう」は2拍、「きょうは」は3拍です。サビの1行目だけ、1番と2番で数えてみてください。",
+      "actionLabel": "歌詞レビューを開く",
       "to": "/tools/lyrics-review"
     },
     {
-      "id": "d-suno-stems",
-      "label": "今日試すAI音楽機能",
-      "message": "Suno のステム分離で、ボーカルと伴奏を分けてみてください。サビだけ差し替える、伴奏だけ使う、といった編集ができるようになります。",
+      "id": "d-brackets",
+      "label": "今日試す・曲づくり",
+      "title": "起きてほしい場所に、角かっこで指示を書く",
+      "message": "歌詞の中の、変化がほしい行の前に [drums drop out, piano only] のように書きます。v6.1 は、この角かっこの指示に従いやすくなったと公式が説明しています。まず最後のサビの前に1つだけ。毎回そのとおりになるとは限りません。",
+      "plan": "v6.1 は有料",
       "actionLabel": "Sunoを開く",
-      "url": "https://suno.com/invite/@karasuiai"
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://suno.com/blog/v6-1-and-v6-1-wild-crisper-vocals-more-control-and-bigger-exploration"
     },
     {
-      "id": "d-seedance",
-      "label": "今日試すAI音楽機能",
-      "message": "Seedance で MV用のショットを1本だけ作ってみてください。4〜8秒の短いカットなら、破綻せずに使える確率がぐっと上がります。",
-      "actionLabel": "MVアイデアを出す",
+      "id": "d-talking-avatar",
+      "label": "今日試す・MV",
+      "title": "1枚の絵に、自分の曲を歌わせる",
+      "message": "DomoAI の Talking Avatar は、顔の画像1枚と音声1本から口パクの動画を作ります。長さは5・10・20・30・60秒から選べます。サビの10秒だけを切り出して、短いもので試してから伸ばすのが安心です。",
+      "plan": "クレジットを使います",
+      "actionLabel": "DomoAIを開く",
+      "url": "https://www.domoai.app/home?via=b576a3",
+      "checkedAt": "2026-12-28"
+    },
+    {
+      "id": "d-cover",
+      "label": "今日試す・曲づくり",
+      "title": "自分の曲を、別のジャンルに着替えさせる",
+      "message": "Suno の Cover で、ローファイの曲をシティポップに。同じ曲の別の顔が見つかります。自分の曲で試すのがおすすめです。ほかの人の曲の Cover は、どのプランでも商用に使えません。",
+      "plan": "無料でできます",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://suno.com/pricing"
+    },
+    {
+      "id": "d-one-move",
+      "label": "今日試す・MV",
+      "title": "1カットの動きを、1つにしぼる",
+      "message": "「歩きながら振り向いて手を振る」ではなく「振り向く」だけ。動きが多いほど、手や顔がくずれたときに原因が分かりません。くずれたカットは、動きを1つに減らして作り直してみてください。",
+      "actionLabel": "MVアイデアを開く",
       "to": "/tools/mv-idea"
     },
     {
-      "id": "d-domoai",
-      "label": "今日試すAI音楽機能",
-      "message": "DomoAI の新機能を1つ触ってみてください。実写を別スタイルに変換する系は、MVの世界観づくりが一気に速くなります。",
-      "actionLabel": "ツール図鑑を見る",
-      "to": "/tools-guide"
+      "id": "d-exclude",
+      "label": "今日試す・曲づくり",
+      "title": "入れたくない音を、先に外す",
+      "message": "Suno の Advanced Options にある Exclude に、いらない楽器や音を書きます。例：distorted guitar, EDM drop。何度作っても混ざってくる音があるときに、2つか3つだけ書いて試してください。",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.suno.com/en/articles/3161921"
     },
     {
-      "id": "d-persona-compare",
-      "label": "今日の5分",
-      "message": "同じ歌詞を Persona あり／なしで1回ずつ生成して聴き比べてください。自分の曲に何が効いているかが、言葉より早くわかります。",
-      "actionLabel": "プロンプトを見る",
-      "to": "/prompts"
-    }
-  ],
-  "_pickNotes_note": "カラスイ Picks の記事ごとに足す、Studio限定の制作メモ。キーは記事URLの /p/ 以降。ここがPremiumの価値になる部分です（Substackの本文はStudioに載せません）。",
-  "_legacy_picks_note": "Substack連携より前の手書きPick。picks.json が取得できないときの控えです。",
-  "picks": [
+      "id": "d-rhyme",
+      "label": "今日試す・歌詞",
+      "title": "行の終わりの母音をそろえる",
+      "message": "「朝」「傘」「花」は、どれも最後が「あ」の音です。サビの行末を2行だけでも同じ母音にすると、耳に残りやすくなります。いまの歌詞の行末だけを、声に出して読んでみてください。",
+      "actionLabel": "歌詞レビューを開く",
+      "to": "/tools/lyrics-review"
+    },
     {
-      "id": "pick-2026-08-01",
-      "date": "2026-08-01",
-      "tag": "今日のPick",
-      "topic": "Lyria 3.5 発表",
-      "title": "日本語ボーカルが「使える」水準に来ました。Sunoから乗り換えるべきか？",
-      "free": "今回の目玉は3分という尺よりも、日本語の発音処理です。これまで日本語詞は「っ」「ん」の処理が甘く、そこだけ英語詞に逃がす人が多かった。今回それが……",
-      "author": "カラスイ / AI音楽部"
-    }
-  ],
-  "todayTools": [
+      "id": "d-extend",
+      "label": "今日試す・曲づくり",
+      "title": "短く終わった曲の、続きを作る",
+      "message": "v6 は1回で最長8分まで作れますが、短く終わることもあります。そのときは Suno の Extend。気に入った所まではそのまま使い、続きだけを作れます。いい出だしを捨てずに済みます。",
+      "plan": "無料でできます",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://suno.com/pricing"
+    },
     {
-      "id": "moises",
-      "name": "Moises — ステム分離",
-      "emoji": "🎚",
-      "description": "AI楽曲からボーカルだけ抜いてリミックス素材にできます。無料枠で月5曲。Suno出力の再編集と相性が良いです。",
-      "url": "https://moises.ai/"
+      "id": "d-singing-model",
+      "label": "今日試す・MV",
+      "title": "歌うカットは、口が合うモデルで作る",
+      "message": "歌に口を合わせるなら、Muse Video 2 が第一候補です。HappyWan は少し遅れ、Kling 4.5 は曲を聞かないので歌には向きません。歌うカットと歌わないカットで、使うモデルを分けてみてください。",
+      "plan": "クレジットを使います",
+      "actionLabel": "MVアイデアを開く",
+      "to": "/tools/mv-idea",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://suno.com/visuals"
+    },
+    {
+      "id": "d-voices",
+      "label": "今日試す・曲づくり",
+      "title": "自分の声で歌ってもらう",
+      "message": "Suno の Voices に、静かな部屋で伴奏なしで歌った15秒〜4分の録音を渡します。読み上げで本人確認をすると、自分の声で歌う曲を作れます。18歳以上が対象で、使えない地域もあります。",
+      "plan": "有料（無料は一部だけ）",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.suno.com/en/articles/11362369"
+    },
+    {
+      "id": "d-visuals",
+      "label": "今日試す・MV",
+      "title": "曲から、そのまま短い動画を作る",
+      "message": "Suno の Visuals に曲を入れると、曲に合わせて動く動画や、歌詞の動画を作れます。長さは選ぶモデルで変わります（公式の紹介では15秒まで）。曲のクレジットとは別の Visual credits を使います。ショートの1本目に試してみてください。",
+      "plan": "有料",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://suno.com/blog/introducing-visuals"
+    },
+    {
+      "id": "d-spin",
+      "label": "今日試す・曲づくり",
+      "title": "言葉を書かずに、曲を探しに行く",
+      "message": "スマホの Suno アプリの Spin は、ジャンル・楽器・声を入れ替えながら次々に曲を聞ける作り方です。月に約30分まで無料で、曲のクレジットは減りません。何を作るか決まらない日に向いています。",
+      "plan": "無料でできます",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.suno.com/en/articles/15345601"
+    },
+    {
+      "id": "d-record",
+      "label": "今日試す・公開の準備",
+      "title": "作った日の記録を、1行だけ残す",
+      "message": "「12月28日／Suno v6.1／歌詞は自分で書いた」のように、日付・版・自分で書いた所を、曲のメモやノートに残します。配信や投稿のときに、AIを使った部分を聞かれることが増えています。あとから思い出すより確実です。",
+      "actionLabel": "曲のメモを開く",
+      "to": "/songs"
+    },
+    {
+      "id": "d-remaster",
+      "label": "今日試す・曲づくり",
+      "title": "前に作った曲を、いまの版で聞き直す",
+      "message": "Suno の Remaster で、曲の形はそのままに仕上がりを変えられます。変わり具合は Subtle・Normal・High の3段階。昔のお気に入りを1曲選んで、まず変化の小さい Subtle から試してください。",
+      "plan": "使えるプランは未確認",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.suno.com/en/articles/8105281"
+    },
+    {
+      "id": "d-reference",
+      "label": "今日試す・MV",
+      "title": "同じ人物の絵を、先に3枚用意する",
+      "message": "正面・横顔・全身の3枚を決めて、どのカットにも同じ絵を渡します。Seedance 2.6 は、画像を30枚まで参照に渡せます（実在の人の顔は使えません）。カットごとに顔が変わる悩みに、まず試してほしい方法です。",
+      "plan": "クレジットを使います",
+      "actionLabel": "MVアイデアを開く",
+      "to": "/tools/mv-idea",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://docs.byteplus.com/docs/en/modelark/seedance-2-6.md"
+    },
+    {
+      "id": "d-stems",
+      "label": "今日試す・曲づくり",
+      "title": "歌と伴奏を、別々に取り出す",
+      "message": "Suno のステム分離で、歌だけ・伴奏だけの音にできます。歌とそれ以外の2つに分けるなら1つ10クレジットから、楽器ごとに最大12に分けると50です。ショートの出だしを、歌声だけで始めてみてください。",
+      "plan": "有料（Pro以上）",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.suno.com/en/articles/12702337"
+    },
+    {
+      "id": "d-yomi",
+      "label": "今日試す・歌詞",
+      "title": "読み違えそうな漢字を、ひらがなにする",
+      "message": "「今日」は「きょう」とも「こんにち」とも読めます。「明日」「私」「一人」も同じです。Suno に渡す歌詞だけ、迷いそうな漢字をひらがなに開いてみてください。字幕に使う歌詞は、漢字のまま別に残しておきます。",
+      "actionLabel": "歌詞レビューを開く",
+      "to": "/tools/lyrics-review"
+    },
+    {
+      "id": "d-style-personas",
+      "label": "今日試す・曲づくり",
+      "title": "シリーズの曲の、雰囲気をそろえる",
+      "message": "Suno の Style Personas は、いまは Voices のメニューの中にあります。気に入った1曲をもとに、次の曲を近い雰囲気で作れます。同じ歌詞で、使ったときと使わないときを聞き比べると違いが分かります。",
+      "plan": "有料",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.suno.com/en/articles/11362433"
+    },
+    {
+      "id": "d-h3-camera",
+      "label": "今日試す・MV",
+      "title": "カメラを止めて、人物だけを動かす",
+      "message": "MiniMax H3（Hailuo 3.0）では、文の中に [static]（カメラ固定）や [pan]（横に振る）と書けます。まず [static] で1本。人物の動きだけを見ると、直す所が分かりやすくなります。",
+      "plan": "クレジットを使います",
+      "actionLabel": "MVアイデアを開く",
+      "to": "/tools/mv-idea",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://platform.minimax.io/docs/guides/video-generation.md"
+    },
+    {
+      "id": "d-max-mode",
+      "label": "今日試す・曲づくり",
+      "title": "決めた1曲だけ、Max Mode で作る",
+      "message": "Suno の Max Mode は、手間をかけて作るモードです。2分を超える曲、元に近いカバー、声をそろえたい曲に向くと公式が説明しています。クレジットを多く使うので、下書きが決まってからの1回に。",
+      "plan": "使えるプランに制限あり",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.suno.com/en/articles/13924481"
+    },
+    {
+      "id": "d-chorus-first",
+      "label": "今日試す・MV",
+      "title": "サビの1枚から決める",
+      "message": "MVの絵は、1カット目からではなくサビの1枚から決めると、色や服や場所がぶれにくくなります。サビでいちばん見せたい場面を一文で書いて、そこから前後のカットを考えてみてください。",
+      "actionLabel": "MVアイデアを開く",
+      "to": "/tools/mv-idea"
+    },
+    {
+      "id": "d-studio",
+      "label": "今日試す・曲づくり",
+      "title": "歌の音程を、あとから整える",
+      "message": "Suno Studio 2.1 に、歌の音程を直す Vocal Tune と、動画を読み込んで音を付ける機能が入りました。Studio からの書き出しは、月のダウンロードの数に入りません。気になる1フレーズだけ直してみてください。",
+      "plan": "有料（Premier以上）",
+      "actionLabel": "Sunoを開く",
+      "url": "https://suno.com/invite/@karasuiai",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://suno.com/blog/studio-2-1"
+    },
+    {
+      "id": "d-kling-draft",
+      "label": "今日試す・MV",
+      "title": "下書きは軽く、仕上げは1本だけ",
+      "message": "Kling 4.5 Preview は、480p で試してから 1080p で仕上げられます。1回で最長45秒。動きが決まるまでは低い画質で作り、気に入った1本だけを仕上げに回すと、クレジットが長持ちします。",
+      "plan": "クレジットを使います",
+      "actionLabel": "MVアイデアを開く",
+      "to": "/tools/mv-idea",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://www.plataformamedia.com/en/2026/12/14/media-outreach-508146/"
     }
   ],
+  "_prompts_note": "今日のおすすめプロンプト。日替わりで3件ずつ出ます。text＝スタイル欄に貼る英語、note＝日本語の説明、cue＝歌詞欄に足す角かっこの指示、exclude＝Exclude に入れる音。アーティスト名は入れません。限定の本文はここに書かないでください（だれでも読めます）。",
   "prompts": [
     {
       "id": "p-lofi-drive",
       "title": "夜の首都高 / Lo-fi",
-      "text": "lo-fi hip hop, late night city drive, warm rhodes, vinyl crackle, 78 bpm, japanese female vocal, mellow, rainy",
-      "premium": false
+      "note": "雨の夜の道を流す、静かな曲。ささやくような女性の声です。",
+      "text": "A mellow lo-fi hip hop song for driving through the city late at night in the rain. Dusty drums with a lazy swing, warm electric piano, a soft round bass and a little vinyl crackle. A close, breathy Japanese female vocal, almost whispering. Around 78 BPM. The verses stay sparse. The chorus opens up gently with layered harmonies, but never gets loud.",
+      "cue": "[Intro: rain and vinyl crackle, electric piano only]\n[Chorus: soft stacked harmonies, drums stay quiet]",
+      "exclude": "EDM drop, distorted guitar"
     },
     {
       "id": "p-citypop",
-      "title": "夏の終わり / City Pop",
-      "text": "city pop, 80s japanese, bright brass stabs, slap bass, chorus-heavy guitar, 108 bpm, nostalgic summer",
-      "premium": false
+      "title": "夏の終わり / シティポップ",
+      "note": "明るいのに少し切ない、海辺の帰り道。ベースとブラスが主役です。",
+      "text": "Bright, bittersweet 1980s-style Japanese city pop about the last drive home from the beach. Slap bass and a tight, dry drum kit lead the groove, with clean chorus guitar and short brass stabs answering the vocal. Smooth Japanese female lead with airy backing vocals. 108 BPM. The pre-chorus holds back on brass so the chorus feels like the window rolling down.",
+      "cue": "[Pre-Chorus: no brass, bass and hi-hat only]\n[Chorus: brass stabs answer each line]",
+      "exclude": "trap hi-hats, heavy metal guitar"
     },
     {
-      "id": "p-experimental",
-      "title": "実験的J-POP",
-      "text": "",
-      "premium": true
+      "id": "p-school-road",
+      "title": "朝の通学路 / J-POP",
+      "note": "歩く速さのまま始まって、サビで走り出す曲。",
+      "text": "An upbeat Japanese pop song that starts at walking pace and breaks into a run. Verse: acoustic guitar, handclaps and a light kick. Chorus: full band, bright piano and strings that rise with the melody. Clear, youthful Japanese female vocal, words easy to follow. 132 BPM, major key. End on the last word, without a long outro.",
+      "cue": "[Verse 1: acoustic guitar and handclaps only]\n[Final Chorus: key up, strings on top]\n[End: stop on the last word]",
+      "exclude": "autotune effect, dark synth bass"
+    },
+    {
+      "id": "p-first-snow",
+      "title": "初雪の駅 / ピアノバラード",
+      "note": "言えなかった一言を思い出す曲。最後のサビまで、大きな音を取っておきます。",
+      "text": "A slow Japanese piano ballad set on a station platform as the first snow falls. The first verse is only felt piano and voice, close and unhurried. Cello joins in the second verse. Drums wait until the last chorus. Gentle Japanese male vocal, honest rather than dramatic, with a light falsetto at the end of lines. 68 BPM. Leave silence between phrases.",
+      "cue": "[Verse 1: felt piano and voice only]\n[Bridge: everything stops, one line a cappella]\n[Final Chorus: drums and strings enter]",
+      "exclude": "electronic drums, synth lead"
+    },
+    {
+      "id": "p-rooftop",
+      "title": "放課後の屋上 / ギターロック",
+      "note": "ざらっとしたギターで、まっすぐ歌うバンドの曲。",
+      "text": "Raw, melodic Japanese guitar rock recorded like a four-piece band in one room. Two guitars: one keeps a chugging rhythm, one plays a simple hook between vocal lines. Driving bass, live drums with open hi-hat in the chorus. Slightly strained Japanese male vocal that sounds like it means every word. 174 BPM. Half-time bridge, then straight back into the chorus.",
+      "cue": "[Intro: guitar hook alone, then full band]\n[Bridge: half-time, bass and voice]",
+      "exclude": "synth pads, orchestral strings"
+    },
+    {
+      "id": "p-dawn-sortie",
+      "title": "夜明けの出発 / アニメ主題歌風",
+      "note": "90秒で物語が始まる感じ。サビが早く来ます。",
+      "text": "A high-energy Japanese anime opening-style song about leaving home before sunrise. It opens with the hook sung over strings, then the full band crashes in. Fast rock drums, galloping bass, bright synth arpeggios and sweeping strings. Powerful Japanese female vocal with a wide range. 168 BPM, minor verse turning major in the chorus. Keep the verses short so the chorus arrives early.",
+      "cue": "[Intro: chorus hook sung over strings only]\n[Chorus: full band, choir on the last line]",
+      "exclude": "lo-fi drums, slow tempo"
+    },
+    {
+      "id": "p-fireworks",
+      "title": "花火の夜 / ダンスポップ",
+      "note": "歌ものとして聞けて、体も動くダンス曲。",
+      "text": "A warm summer-festival dance pop song with real emotion in the verses. Four-on-the-floor kick, sidechained synth chords, a plucky melody like small fireworks and deep sub bass. Bright Japanese female vocal, with chopped vocal samples in the drop. 126 BPM. The build strips down to voice and claps, then the drop brings the melody back instead of noise.",
+      "cue": "[Build: voice and claps only, filter opening]\n[Drop: plucky melody, chopped vocals]",
+      "exclude": "dubstep wobble bass, screaming vocals"
+    },
+    {
+      "id": "p-lantern",
+      "title": "灯籠の川 / 和風",
+      "note": "琴と太鼓を、いまのビートに乗せた曲。",
+      "text": "A modern Japanese song built on koto and shakuhachi over a deep, slow beat. Koto plays a repeating phrase, shakuhachi answers at the ends of lines, and taiko marks the start of each section. Low, calm Japanese female vocal using a traditional pentatonic melody, with subtle ornaments. 84 BPM. Wide space, night air, water nearby. The chorus grows with taiko rather than volume.",
+      "cue": "[Intro: koto alone, water sounds]\n[Chorus: taiko enters, layered voices]",
+      "exclude": "electric guitar solo, bright brass"
+    },
+    {
+      "id": "p-kitchen",
+      "title": "台所の灯り / 弾き語り",
+      "note": "目の前で歌っているような、部屋の音がする曲。",
+      "text": "An intimate acoustic singer-songwriter song that sounds like one take in a small kitchen at night. Fingerpicked nylon-string guitar with audible finger noise, a quiet upright bass from the second verse, no drums. Soft Japanese male vocal, close to the microphone, close to talking. 92 BPM in a gentle 6/8. Small dynamics, plain words, no big ending.",
+      "cue": "[Verse 1: guitar and voice only]\n[Outro: humming, guitar slows down]",
+      "exclude": "drums, reverb-heavy synths"
+    },
+    {
+      "id": "p-rainy-cafe",
+      "title": "雨の喫茶店 / ジャズワルツ",
+      "note": "3拍子でゆれる、大人っぽい曲。歌なしのBGMにも直しやすい形です。",
+      "text": "A relaxed jazz waltz for a small coffee shop on a rainy afternoon. Brushed drums, upright bass, warm piano and a muted trumpet that plays between the vocal lines. Low, smoky Japanese female vocal, slightly behind the beat. 3/4 time, 112 BPM. One short piano solo after the second chorus, then the last verse is quieter than the first.",
+      "cue": "[Piano Solo: eight bars, brushed drums]\n[Last Verse: bass and voice only]",
+      "exclude": "electronic beats, distorted guitar"
     }
   ],
-  "_toolsGuide_note": "AIツール図鑑。実際に使ったものだけを載せます。category で絞り込めます。",
+  "_toolsGuide_note": "AIツール図鑑。実際に使ったものだけを載せます。version＝いまの版、free＝無料でできること、caution＝注意、checkedAt＝確かめた日、sourceUrl＝出典。確かめていないものには checkedAt を書きません（画面に「未確認」と出ます）。warn: true は、いまは勧めにくいものの印です（ホームには出ません）。",
   "toolsGuide": [
     {
       "id": "suno",
@@ -111,17 +362,12 @@
       "video": "https://cdn1.suno.ai/Suno+Timbaland+Cover+Edit+4+(1)+-+Smaller.mp4",
       "category": "楽曲生成",
       "url": "https://suno.com/invite/@karasuiai",
-      "description": "いちばん使われている音楽生成AI。無料枠は1日10曲。日本語詞も通ります。"
-    },
-    {
-      "id": "udio",
-      "name": "Udio",
-      "emoji": "🎶",
-      "logo": "https://www.google.com/s2/favicons?domain=udio.com&sz=128",
-      "video": "https://storage.googleapis.com/udio-artifacts-c33fe3ba-3ffe-471f-92c8-5dfef90b3ea3/video/instagram/mega_compressed_videos/fed_28_resized_compressed.mp4",
-      "category": "楽曲生成",
-      "url": "https://www.udio.com/",
-      "description": "Sunoと双璧。音の質感が細かく、洋楽系の再現に強い印象です。"
+      "description": "歌詞と曲の説明から、歌入りの曲を作れる音楽生成AI。日本語でも歌えます。v6.1 で、発音・音のこもり・細かい指示への従いやすさを改善したと公式が説明しています。曲に合わせた動画（Visuals）や、ブラウザで編曲できる Studio もあります。",
+      "version": "v6.1（有料）・v6-mini（無料）",
+      "free": "1日50クレジット（約10曲）。選べる版は v6-mini だけです。",
+      "caution": "無料で作った曲は商用に使えません。保存（ダウンロード）は、無料だとお試しで最大7回（登録時期で変わることがあります）。有料でも月の上限があり、Pro は20曲です。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://suno.com/pricing"
     },
     {
       "id": "elevenlabs",
@@ -131,36 +377,12 @@
       "video": "https://eleven-public-cdn.elevenlabs.io/payloadcms/video-derived/6a184b41ff464f65c08e32c1/h264_720.mp4",
       "category": "音声",
       "url": "https://elevenlabs.io/",
-      "description": "音声合成。ナレーションやセリフ入りの構成で使えます。"
-    },
-    {
-      "id": "capcut",
-      "name": "CapCut",
-      "emoji": "🎬",
-      "logo": "https://www.google.com/s2/favicons?domain=capcut.com&sz=128",
-      "category": "映像・画像",
-      "url": "https://www.capcut.com/",
-      "description": "無料の動画編集。Shorts向けの縦型編集がしやすいです。"
-    },
-    {
-      "id": "davinci-resolve",
-      "name": "DaVinci Resolve",
-      "emoji": "🎛",
-      "logo": "https://www.google.com/s2/favicons?domain=blackmagicdesign.com&sz=128",
-      "video": "https://downloads.blackmagicdesign.com/videos/products/davinciresolve/landing/hero/20260602-195341/hero.hd.720p.mp4",
-      "category": "映像・画像",
-      "url": "https://www.blackmagicdesign.com/products/davinciresolve",
-      "description": "プロも使う無料の動画編集・カラーグレーディングソフト。本格的に仕上げたいMVの最終調整に。"
-    },
-    {
-      "id": "runway",
-      "name": "Runway",
-      "emoji": "🌀",
-      "logo": "https://www.google.com/s2/favicons?domain=runwayml.com&sz=128",
-      "video": "https://runway-static-assets.s3.amazonaws.com/site/videos/404_003.mp4",
-      "category": "動画生成",
-      "url": "https://runwayml.com/",
-      "description": "映像生成AIの最先端（Gen-4.5）。MVの一部だけAI映像で作りたいときに。無料は125クレジットのみで、本格利用は有料です。"
+      "description": "自然な読み上げが得意な音声AI。ナレーションやセリフ入りの構成に使えます。歌入りの曲を作る Music v2.5 もあり、語りとBGMを同じ場所で用意できます。",
+      "version": "Music v2.5（音楽）",
+      "free": "月10,000クレジット。音楽は、1日5曲まで保存できます。",
+      "caution": "読み上げを仕事に使うなら有料プランが必要です。無料で作った音楽を商用に使うときは、ElevenMusic で作ったことの表記が要ります。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://elevenlabs.io/pricing"
     },
     {
       "id": "domoai",
@@ -170,7 +392,12 @@
       "video": "https://customer-v3pak2qtdtieudrb.cloudflarestream.com/3220b10471decad4e9f59f224082e7a8/downloads/default.mp4",
       "category": "動画生成",
       "url": "https://www.domoai.app/home?via=b576a3",
-      "description": "実写や既存映像を別スタイルへ変換できます。MVの世界観づくりが一気に速くなります。"
+      "description": "1枚の絵を動かす、参照画像から動画を作る、音声に口を合わせる（口パク）、を1か所でできます。絵を動かす標準は DomoAI 2.6（4〜15秒・音あり）。Omni Reference では Seedance 2.6 や Muse Video 2 も選べます。実写を別の画風に変えることもできます。",
+      "version": "DomoAI 2.6",
+      "free": "未確認です。公式サイトの料金ページを見てください。",
+      "caution": "選ぶモデルと長さで、減るクレジットが大きく変わります。クレジットを使わない Relax は、Standard 以上のプランで、対応するモデルだけです。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://www.domoai.app/pricing"
     },
     {
       "id": "seedance",
@@ -180,7 +407,56 @@
       "video": "https://cdn2.deevid.ai/user-video/v2_1776838934009-205212848.mp4",
       "category": "動画生成",
       "url": "https://deevid.ai/image-to-video?fpr=masahiro43",
-      "description": "画像から数秒のショットを生成できるAI動画。4〜8秒の短いカットなら破綻せずに使える確率が高いです（Deevid経由で利用）。"
+      "description": "文章や画像から、1回に4〜30秒の動画を音つきで作れるAI。「0–5s:」のように時刻で区切って書くと、1回の中でカットを割れます。人物や場所の画像を参照に渡せて、2.6 は最大4Kです。",
+      "version": "2.6・2.6 Flash",
+      "free": "使うサイトで変わります。このリンク先の Deevid は、登録時に20クレジット（動画およそ4本・透かし入り）です。",
+      "caution": "Deevid で最新の 2.6 が使えるかは未確認です。2.6 は Dreamina と DomoAI で使えます。実在の人の顔は、参照に使えません。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://docs.byteplus.com/docs/en/modelark/seedance-2-6.md"
+    },
+    {
+      "id": "kling",
+      "name": "Kling AI",
+      "emoji": "🎞",
+      "logo": "https://www.google.com/s2/favicons?domain=kling.ai&sz=128",
+      "category": "動画生成",
+      "url": "https://kling.ai/",
+      "description": "1回で最長45秒の、長いカットを作れる動画AI（4.5 Preview）。480p で軽く試してから、1080p で仕上げられます。正式版の 4.0 は最長30秒です。",
+      "version": "4.5 Preview・4.0（正式版）",
+      "free": "未確認です。公式サイトの料金ページを見てください。",
+      "caution": "4.5 は先行版（Preview）で、正式版の時期は発表されていません。渡した曲は聞かないので、歌うカットには向きません。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://www.plataformamedia.com/en/2026/12/14/media-outreach-508146/"
+    },
+    {
+      "id": "hailuo",
+      "name": "Hailuo（MiniMax H3）",
+      "emoji": "🐚",
+      "logo": "https://www.google.com/s2/favicons?domain=hailuoai.video&sz=128",
+      "video": "https://cdn.hailuoai.video/moss/prod/2026-07-31-10/feed/1785463954697944808-feed_539420209520201737.mp4",
+      "category": "動画生成",
+      "url": "https://hailuoai.video/",
+      "description": "せりふや音楽も一緒に作れる動画AI。「Hailuo 3.0」と「MiniMax H3」は、同じモデルの呼び名です。1回に4〜15秒、最大2K・音つき。文の中に [static]（カメラ固定）や [pan]（横に振る）と書いて、カメラを指示できます。",
+      "version": "MiniMax H3（Hailuo 3.0）",
+      "free": "未確認です。公式サイトの料金ページを見てください。",
+      "caution": "手持ちの曲に口が合うかは未確認です。歌うカットは、短いもので先に試してください。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://www.minimax.io/blog/minimax-h3"
+    },
+    {
+      "id": "runway",
+      "name": "Runway",
+      "emoji": "🌀",
+      "logo": "https://www.google.com/s2/favicons?domain=runwayml.com&sz=128",
+      "video": "https://runway-static-assets.s3.amazonaws.com/site/videos/404_003.mp4",
+      "category": "動画生成",
+      "url": "https://runway.com/",
+      "description": "自社の Gen-4.5 に加えて、Kling 4.5 Preview や HappyWan など、ほかの会社の動画AIも同じ画面で使えます。いくつかのモデルを見比べたいときに。",
+      "version": "Gen-4.5（自社のモデル）",
+      "free": "最初にもらえる125クレジットだけです。毎月は増えません。",
+      "caution": "続けて使うには有料プランが必要です（いちばん下の Standard は月払いで15ドル・625クレジット）。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://runway.com/pricing"
     },
     {
       "id": "higgsfield",
@@ -190,37 +466,36 @@
       "video": "https://cdn.higgsfield.ai/card/daa3168b-d41a-4508-95fc-ae36e40f2589.mp4",
       "category": "動画生成",
       "url": "https://higgsfield.ai/",
-      "description": "カメラワークまで細かく指定できる映像生成AI。CM風・シネマティックな絵作りに強いです。"
+      "description": "カメラの動きを細かく指定できる動画AI。CM風の絵作りに向いている、という以前に使ったときの印象で載せています。",
+      "caution": "いまの版・料金・作れる長さは、まだ確かめられていません。使う前に公式サイトで確かめてください。"
     },
     {
-      "id": "kling",
-      "name": "Kling AI",
-      "emoji": "🎞",
-      "logo": "https://www.google.com/s2/favicons?domain=kling.ai&sz=128",
-      "video": "https://v16-kling.klingai.com/kos/s101/nlav112918/kling-website/page1-v3-0-en.mp4",
-      "category": "動画生成",
-      "url": "https://kling.ai/",
-      "description": "4K・60fps対応の最新映像生成AI（Kling 3.0）。最大15秒、複数ショットのつなぎもできます。"
+      "id": "capcut",
+      "name": "CapCut",
+      "emoji": "🎬",
+      "logo": "https://www.google.com/s2/favicons?domain=capcut.com&sz=128",
+      "category": "映像・画像",
+      "url": "https://www.capcut.com/",
+      "description": "スマホでもパソコンでも使える動画編集アプリ。縦型のショートを作りやすく、動画や画像を作るAIも入っています（Seedance 2.5 など）。スマホ版には、歌詞の字幕を自動で付ける Auto Lyrics もあります。",
+      "free": "基本の編集とテンプレートは無料で使えます。",
+      "caution": "料金ページで AI クレジットが付いているのは、有料の Pro だけです。Seedance 2.6 は「近日公開」の告知があり、サイトの一覧にはまだありません（アプリは未確認）。Auto Lyrics は、使えない地域があります。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://www.capcut.com/pricing"
     },
     {
-      "id": "hailuo",
-      "name": "Hailuo",
-      "emoji": "🐚",
-      "logo": "https://www.google.com/s2/favicons?domain=hailuoai.video&sz=128",
-      "video": "https://cdn.hailuoai.video/moss/prod/2026-07-31-10/feed/1785463954697944808-feed_539420209520201737.mp4",
-      "category": "動画生成",
-      "url": "https://hailuoai.video/",
-      "description": "セリフやBGMを同時生成できる映像生成AI。音込みのショットが一発で作れます。アプリ版で手軽に使えます。"
-    },
-    {
-      "id": "minimax-h3",
-      "name": "MiniMax H3",
-      "emoji": "🎙",
-      "logo": "https://www.google.com/s2/favicons?domain=minimax.io&sz=128",
-      "video": "https://file.cdn.minimax.io/public/1f39e7ee-8884-41a9-bbb5-e20dac70a117.mp4",
-      "category": "動画生成",
-      "url": "https://www.minimax.io/",
-      "description": "MiniMaxの最新映像生成モデル本体。2K・24fps・32kHzステレオ音声に対応。開発者向けAPIやより高精度な生成が必要なときに。"
+      "id": "davinci-resolve",
+      "name": "DaVinci Resolve",
+      "emoji": "🎛",
+      "logo": "https://www.google.com/s2/favicons?domain=blackmagicdesign.com&sz=128",
+      "video": "https://downloads.blackmagicdesign.com/videos/products/davinciresolve/landing/hero/20260602-195341/hero.hd.720p.mp4",
+      "category": "映像・画像",
+      "url": "https://www.blackmagicdesign.com/products/davinciresolve",
+      "description": "色の調整から音の仕上げまでできる、本格的な動画編集ソフト。MVの最後の仕上げに。21.1 から、Claude や ChatGPT などのAIとつないで編集を手伝ってもらう機能も入りました。",
+      "version": "21.2.2",
+      "free": "無料版で、4K（Ultra HD）・60fps まで編集できます。",
+      "caution": "AIを使った機能の一部や10ビットの映像は、有料の Studio（295ドル）だけです。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://www.blackmagicdesign.com/products/davinciresolve"
     },
     {
       "id": "chatgpt",
@@ -229,7 +504,12 @@
       "logo": "https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128",
       "category": "文章・相談",
       "url": "https://chatgpt.com/",
-      "description": "文章生成AIの代表格。歌詞のアイデア出しや構成の壁打ちに使えます。無料版でも十分実用的です。"
+      "description": "歌詞の言いかえ探しや、MVの構成の相談に。Suno とつなぐと、会話をしながら曲作りまで進められます。画像作り（Images 2.6）は、キャラクター案やジャケットの下絵に使えます。",
+      "version": "画像は Images 2.6",
+      "free": "文章の相談は無料でできます。画像作りにも無料の枠があり、上限に届くと待ち時間があります。",
+      "caution": "Suno とつなげるかは、ChatGPT 側のプランで変わることがあります。つないで作った曲も、Suno のクレジットを使います。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.openai.com/en/articles/9275245"
     },
     {
       "id": "claude",
@@ -239,12 +519,27 @@
       "video": "https://assets.claude.ai/videos/login-hero-kt3-932d39be.mp4",
       "category": "文章・相談",
       "url": "https://claude.ai/",
-      "description": "文章・コード生成に強いAI。長文の読み込みや複雑な相談ごとに向いています。無料枠あり。"
+      "description": "長い歌詞や台本を読ませて、じっくり相談するのに向いたAI。Suno や DomoAI とつなぐと、会話から曲や動画を作れます。",
+      "free": "無料で使えます。5時間ごとと週ごとに、使える量の上限があります。",
+      "caution": "つないで作った曲や動画は、それぞれのサービスのクレジットを使います。",
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://claude.com/pricing"
+    },
+    {
+      "id": "udio",
+      "name": "Udio",
+      "emoji": "🎶",
+      "logo": "https://www.google.com/s2/favicons?domain=udio.com&sz=128",
+      "category": "楽曲生成",
+      "url": "https://www.udio.com/",
+      "description": "歌入りの曲を作れる音楽生成AI。ただし、いまは作った曲を保存して外で使うことができません。聞いて試す・作り方を研究する、という使い方に限られます。",
+      "free": "未確認です。公式サイトの料金ページを見てください。",
+      "caution": "音声・動画・ステムのダウンロードは止まったままです。再開の案内は見つかっていません。MVや配信に使う曲は、ほかの道具で作ってください。",
+      "warn": true,
+      "checkedAt": "2026-12-28",
+      "sourceUrl": "https://help.udio.com/en/articles/12683565-changes-associated-with-the-universal-music-group-umg-partnership"
     }
   ],
-  "_youtube_note": "チャンネルの新着動画。将来は YouTube の RSS から自動取得する予定。いまは手で書きます。",
-  "youtube": [],
-  "youtubeChannelUrl": "https://www.youtube.com/",
   "substack": {
     "enabled": true,
     "url": "https://substack.com/@karasui",
@@ -253,6 +548,7 @@
     "note": "無料で登録できます。必要なくなったらいつでも解除できます。",
     "buttonLabel": "記事を読む"
   },
+  "_pickNoteIds_note": "制作メモ（Premium限定）がある記事の id だけ。本文は content/premium.json（公開されない場所）に書きます。ここには絶対に書かないでください。",
   "pickNoteIds": [
     "aiip"
   ]

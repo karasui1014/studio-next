@@ -52,10 +52,10 @@ const SECONDARY = [
 
 function greeting(): string {
   const h = new Date().getHours()
-  if (h < 5) return 'こんばんは、カラスイさん'
-  if (h < 11) return 'おはようございます、カラスイさん'
-  if (h < 18) return 'おかえりなさい、カラスイさん'
-  return 'こんばんは、カラスイさん'
+  if (h < 5) return 'こんばんは'
+  if (h < 11) return 'おはようございます'
+  if (h < 18) return 'おかえりなさい'
+  return 'こんばんは'
 }
 
 export function CreateHero() {
@@ -75,7 +75,7 @@ export function CreateHero() {
           </h1>
         </div>
 
-        {streak > 0 && (
+        {streak >= 2 && (
           <p className="flex items-center gap-1.5 pb-1 text-[12px] font-semibold text-muted-foreground">
             <Flame className="h-4 w-4 text-premium" />
             {streak}日連続で開いています

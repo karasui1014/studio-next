@@ -27,6 +27,12 @@ export default {
         master: 'hsl(var(--master))',
         substack: 'hsl(var(--substack))',
       },
+      // text-premium などの「文字」だけは、読みやすい濃さの色を使う（面や枠は上の色のまま）
+      textColor: {
+        premium: 'hsl(var(--premium-text))',
+        creator: 'hsl(var(--creator-text))',
+        master: 'hsl(var(--master-text))',
+      },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 
+import { formatChecked } from '@/core/facts/freshness'
 import type {
-  HomeContent, NewsContent, NewsItem, NewsCategory, PicksContent, SubstackPick,
+  HomeContent, NewsContent, NewsItem, NewsCategory, PicksContent, SubstackPick, ToolPick,
 } from './types'
 
 /**
@@ -143,8 +144,17 @@ function toArray<T>(value: unknown, map: (raw: Record<string, unknown>) => T | n
     .filter((v): v is T => v !== null)
 }
 
-/** ツール1件。今日のツールと図鑑で同じ形を使う。 */
-function toTool(r: Record<string, unknown>) {
+/**
+ * 確認日。形が違うもの・存在しない日付は「無い」扱いにする。
+ * 書き間違えた日付のせいで、確かめていない情報が新しく見えるのを防ぐため。
+ */
+function checked(value: unknown): string | undefined {
+  const s = str(value, 10)
+  return formatChecked(s) ? s : undefined
+}
+
+/** 図鑑の1件 */
+function toTool(r: Record<string, unknown>): ToolPick | null {
   const url = safeUrl(r.url)
   const name = str(r.name, 80)
   if (!url || !name) return null
@@ -157,14 +167,23 @@ function toTool(r: Record<string, unknown>) {
     description: str(r.description, 400),
     url,
     category: str(r.category, 30),
+    version: str(r.version, 60) || undefined,
+    free: str(r.free, 200) || undefined,
+    caution: str(r.caution, 300) || undefined,
+    warn: r.warn === true,
+    checkedAt: checked(r.checkedAt),
+    sourceUrl: safeUrl(r.sourceUrl) || undefined,
   }
 }
 
 export async function loadHome(): Promise<HomeContent> {
   const res = await fetch(`${import.meta.env.BASE_URL}content/home.json`, { cache: 'no-cache' })
   if (!res.ok) throw new Error(`トップページの内容を読み込めませんでした (HTTP ${res.status})`)
-  const d = (await res.json()) as Record<string, unknown>
+  return parseHome((await res.json()) as Record<string, unknown>)
+}
 
+/** home.json の中身を、画面で使える形にする（テストからも使う） */
+export function parseHome(d: Record<string, unknown>): HomeContent {
   const sub = (d.substack ?? null) as Record<string, unknown> | null
   const subUrl = sub ? safeUrl(sub.url) : null
 
@@ -175,45 +194,33 @@ export async function loadHome(): Promise<HomeContent> {
       return {
         id: str(r.id, 64) || message.slice(0, 24),
         date: str(r.date, 20),
-        label: str(r.label, 30) || '今日のおすすめ',
+        label: str(r.label, 30) || '今日試すこと',
+        title: str(r.title, 60),
         message,
+        plan: str(r.plan, 30),
         actionLabel: str(r.actionLabel, 30),
-        to: strOrNull(r.to, 120),
+        // 画面の中の行き先は「/」1つで始まるものだけ（//example.com のような外への道を弾く）
+        to: /^\/(?!\/)/.test(str(r.to, 120)) ? str(r.to, 120) : null,
         url: safeUrl(r.url),
+        checkedAt: checked(r.checkedAt),
+        sourceUrl: safeUrl(r.sourceUrl) || undefined,
       }
     }),
-    picks: toArray(d.picks, (r) => {
-      const title = str(r.title, 200)
-      if (!title) return null
-      return {
-        id: str(r.id, 64) || title,
-        date: str(r.date, 20),
-        tag: str(r.tag, 20) || 'Pick',
-        topic: str(r.topic, 60),
-        title,
-        free: str(r.free, 2000),
-        // 全文（premium）は公開JSONに存在しない。必要になったらAPIから取る
-        author: str(r.author, 60),
-      }
-    }),
-    todayTools: toArray(d.todayTools, toTool),
     toolsGuide: toArray(d.toolsGuide, toTool),
     prompts: toArray(d.prompts, (r) => {
       const title = str(r.title, 80)
       const text = str(r.text, 1000)
-      const premium = r.premium === true
-      // Premium プロンプトは公開JSONでは本文が空。それが正常なので捨てない
-      // （本文はAPIから届く）。無料プロンプトで本文が無いのは不備なので捨てる。
-      if (!title || (!text && !premium)) return null
-      return { id: str(r.id, 64) || title, title, text, premium }
+      // 本文の無いものは、出しても使えないので捨てる
+      if (!title || !text) return null
+      return {
+        id: str(r.id, 64) || title,
+        title,
+        note: str(r.note, 200),
+        text,
+        cue: str(r.cue, 400),
+        exclude: str(r.exclude, 200),
+      }
     }),
-    youtube: toArray(d.youtube, (r) => {
-      const url = safeUrl(r.url)
-      const title = str(r.title, 200)
-      if (!url || !title) return null
-      return { id: str(r.id, 64) || url, title, url, meta: str(r.meta, 60) }
-    }),
-    youtubeChannelUrl: safeUrl(d.youtubeChannelUrl),
     substack:
       sub && subUrl && sub.enabled !== false
         ? {
@@ -274,7 +281,7 @@ export async function loadPicks(): Promise<PicksContent> {
   return { generatedAt: strOrNull(d.generatedAt, 40), items }
 }
 
-/** home.json の生データ（pickNotes を読むためだけに使う） */
+/** home.json の生データ（pickNoteIds を読むためだけに使う） */
 async function loadHomeRaw(): Promise<Record<string, unknown>> {
   try {
     const res = await fetch(`${import.meta.env.BASE_URL}content/home.json`, { cache: 'no-cache' })

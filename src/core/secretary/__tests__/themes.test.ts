@@ -46,3 +46,10 @@ describe('suggestTheme', () => {
     expect(suggestTheme([song(''), song('')]).text.startsWith('で、')).toBe(false)
   })
 })
+
+it('同じ言葉が重なるテーマ（静かで穏やかな静かな図書館）を出さない', () => {
+  for (let i = 0; i < 400; i++) {
+    const { text } = suggestTheme([])
+    for (const w of ['静か', '雨', '夢']) expect(text.split(w).length, text).toBeLessThanOrEqual(2)
+  }
+})

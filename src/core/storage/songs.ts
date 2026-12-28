@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
+import { removeActivity } from './activity'
+import { readJson, writeJson } from './write'
+
 /**
  * 曲データ。
  *
@@ -32,7 +35,7 @@ export interface Song {
   updatedAt: string
 }
 
-const KEY = 'studio-next:songs:v1'
+export const SONGS_KEY = 'studio-next:songs:v1'
 const CHANGED = 'studio:songs-changed'
 
 export function createSong(title: string): Song {
@@ -47,46 +50,168 @@ export function createSong(title: string): Song {
   }
 }
 
-function isSong(v: unknown): v is Song {
-  const s = v as Song
-  return Boolean(s) && typeof s.id === 'string' && typeof s.title === 'string'
+/** 画面に出す曲名。書きかえの途中などで空になっていても、名前のないカードにしない */
+export function songTitle(song: Pick<Song, 'title'>): string {
+  return song.title.trim() || '無題の曲'
 }
+
+// ---------------- 形をそろえる ----------------
+
+const TEXT_FIELDS = ['title', 'genre', 'mood', 'lyrics', 'sunoPrompt', 'mvPrompt', 'memo'] as const
+
+function validDate(v: unknown): string | null {
+  return typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null
+}
+
+/**
+ * 文字の欄を読む。読めないものは null（空の欄や、欄そのものが無いときは空の文字）。
+ * 手で直したファイルや、別の道具で作ったファイルでは、歌詞が「行の一覧」になっていることがある。
+ * 黙って空にすると歌詞が消えたことに気づけないので、つなげられるものは改行でつなぐ。
+ */
+function toText(v: unknown): string | null {
+  if (v === undefined || v === null) return ''
+  if (typeof v === 'string') return v
+  if (typeof v === 'number') return String(v)
+  if (Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number')) return v.join('\n')
+  return null
+}
+
+/** 歌詞やメモなどに、文字として読めない欄があるか（読み込みのとき、利用者に知らせるため） */
+export function hasUnreadableText(raw: Record<string, unknown>): boolean {
+  return TEXT_FIELDS.some((f) => toText(raw[f]) === null)
+}
+
+/** 中身から決まる短い印。同じ中身なら、何度読んでも同じ値になる */
+export function fingerprint(text: string): string {
+  let h = 5381
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0
+  return h.toString(36)
+}
+
+/**
+ * どこから来たデータでも、画面が落ちない「曲」の形にそろえる。
+ *
+ * ■ なぜ必要か
+ * 旧Studioの形や、手で直したファイルには、歌詞やプロンプトの欄が無いことがある。
+ * そのまま使うと `undefined.trim()` で画面全体が真っ白になり、開き直しても戻らなかった。
+ * 保存ずみのデータを読むときにも通すので、すでにそうなった端末もこれで開ける。
+ *
+ * ■ 知らない項目は捨てない
+ * 旧Studioの `sunoPrompts` などは、いまの画面では使わないが、利用者の作品の一部。
+ * 移し方が決まっていない（仕様書 §12-12）ので、消さずにそのまま持っておく。
+ *
+ * 曲として救えないもの（中身が何もない・形が違う）だけ null を返す。
+ */
+export function normalizeSong(raw: unknown, now = new Date()): Song | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Record<string, unknown>
+
+  const text = {} as Record<(typeof TEXT_FIELDS)[number], string>
+  for (const f of TEXT_FIELDS) text[f] = toText(r[f]) ?? ''
+
+  const hasContent = TEXT_FIELDS.some((f) => text[f].trim())
+  let id = typeof r.id === 'number' ? String(r.id) : typeof r.id === 'string' ? r.id : ''
+  if (!id) {
+    if (!hasContent) return null
+    // 読むたびに違うIDになると、開いた画面が見つからなくなる。中身から決める
+    id = `song-recovered-${fingerprint(TEXT_FIELDS.map((f) => text[f]).join('\n'))}`
+  }
+
+  const fallback = now.toISOString()
+  const createdAt = validDate(r.createdAt) ?? validDate(r.updatedAt) ?? fallback
+  const updatedAt = validDate(r.updatedAt) ?? createdAt
+
+  return {
+    ...r,
+    ...text,
+    id,
+    status: SONG_STATUS.some((s) => s.id === r.status) ? (r.status as SongStatus) : 'idea',
+    createdAt,
+    updatedAt,
+  }
+}
+
+export function normalizeSongs(raw: unknown): Song[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((v) => normalizeSong(v)).filter((v): v is Song => v !== null)
+}
+
+// ---------------- 読み書き ----------------
 
 export function readSongs(): Song[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '[]')
-    return Array.isArray(raw) ? raw.filter(isSong) : []
-  } catch {
-    return []
-  }
+  return normalizeSongs(readJson(SONGS_KEY))
 }
 
-export function writeSongs(songs: Song[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(songs))
-  } catch {
-    /* 保存できなくても画面は動かす */
-  }
+/** 保存できたら true。端末の空きが足りないときなどは false（知らせは write.ts が出す） */
+export function writeSongs(songs: Song[]): boolean {
+  const ok = writeJson(SONGS_KEY, songs)
   window.dispatchEvent(new Event(CHANGED))
+  return ok
 }
 
+/** 曲を保存する。保存できたかどうかも要るときは trySaveSong を使う */
 export function saveSong(song: Song): Song {
+  return trySaveSong(song).song
+}
+
+export function trySaveSong(song: Song): { song: Song; ok: boolean } {
   const next = readSongs()
   const updated = { ...song, updatedAt: new Date().toISOString() }
   const i = next.findIndex((s) => s.id === song.id)
   if (i >= 0) next[i] = updated
   else next.unshift(updated)
-  writeSongs(next)
-  return updated
+  return { song: updated, ok: writeSongs(next) }
+}
+
+export type UpdateResult = 'saved' | 'same' | 'missing' | 'failed'
+
+/**
+ * 曲の、変えた項目だけを書きかえる。
+ *
+ * 曲を丸ごと上書きすると、別のタブやツールから保存した内容を古い値で消してしまう。
+ * また、削除した曲を保存しなおして復活させないよう、曲が無ければ何もしない。
+ * 中身が同じなら更新日時も変えない（開いただけで一覧の順番が変わるのを防ぐ）。
+ */
+export function updateSong(id: string, patch: Partial<Song>): UpdateResult {
+  const songs = readSongs()
+  const i = songs.findIndex((s) => s.id === id)
+  if (i < 0) return 'missing'
+  const keys = Object.keys(patch) as (keyof Song)[]
+  if (keys.every((k) => songs[i][k] === patch[k])) return 'same'
+  songs[i] = { ...songs[i], ...patch, id, updatedAt: new Date().toISOString() }
+  return writeSongs(songs) ? 'saved' : 'failed'
 }
 
 export function deleteSong(id: string) {
   writeSongs(readSongs().filter((s) => s.id !== id))
+  // 「最近ひらいたもの」に残すと、押した先が「見つかりませんでした」になる
+  removeActivity('song', id)
+}
+
+/**
+ * 日付の無い曲が保存されていたら、日付を入れて書き直す（起動時に一度だけ）。
+ * 入れておかないと、読むたびに「いま更新した曲」になり、ずっと先頭に居座る。
+ */
+export function repairSongs(): void {
+  const raw = readJson(SONGS_KEY)
+  if (!Array.isArray(raw)) return
+  const broken = raw.some((v) => normalizeSong(v) !== null && !validDate((v as Song).updatedAt))
+  if (broken) writeSongs(normalizeSongs(raw))
 }
 
 /** 更新が新しい順 */
 export function byRecent(songs: Song[]): Song[] {
   return [...songs].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+}
+
+/** 曲が変わったら知らせてもらう。戻り値を呼ぶとやめる */
+export function subscribeSongs(onChange: () => void): () => void {
+  window.addEventListener(CHANGED, onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener(CHANGED, onChange)
+    window.removeEventListener('storage', onChange)
+  }
 }
 
 /** 曲一覧を購読する */
@@ -96,22 +221,43 @@ export function useSongs() {
 
   useEffect(() => {
     refresh()
-    window.addEventListener(CHANGED, refresh)
-    window.addEventListener('storage', refresh)
-    return () => {
-      window.removeEventListener(CHANGED, refresh)
-      window.removeEventListener('storage', refresh)
-    }
+    return subscribeSongs(refresh)
   }, [refresh])
 
   return { songs, refresh }
 }
 
+// ---------------- 次の一歩 ----------------
+
+export type SongStep = 'lyrics' | 'prompt' | 'mv' | 'publish' | 'done'
+
+/**
+ * この曲で次にやること。ホームの「続きから」・曲一覧・秘書で同じ判断を使う。
+ *
+ * - 公開済みの曲には、空の欄があっても催促しない（Studioに書かずに作った曲もある）
+ * - プロンプトがあって歌詞だけ無い曲は、歌なし（インスト）かもしれないので、
+ *   先に MV をすすめ、歌詞は最後に確かめる
+ */
+export function nextStep(song: Song): SongStep {
+  if (song.status === 'published') return 'done'
+  const lyrics = Boolean(song.lyrics.trim())
+  const prompt = Boolean(song.sunoPrompt.trim())
+  const mv = Boolean(song.mvPrompt.trim())
+  if (!lyrics && !prompt) return 'lyrics'
+  if (!prompt) return 'prompt'
+  if (!mv && song.status !== 'mv') return 'mv'
+  if (!lyrics && song.status !== 'mv') return 'lyrics'
+  return 'publish'
+}
+
 /** 次にやることをひとことで。ホームの「続きから」で使う。 */
 export function nextStepFor(song: Song): string {
-  if (!song.lyrics) return '歌詞がまだありません'
-  if (!song.sunoPrompt) return 'プロンプトがまだ未作成です'
-  if (!song.mvPrompt) return 'MVの計画がまだです'
-  if (song.status !== 'published') return '仕上げて公開しましょう'
-  return '公開済みです'
+  switch (nextStep(song)) {
+    case 'lyrics':
+      return song.sunoPrompt.trim() ? '歌詞の欄が空です（歌なしの曲ならこのままで大丈夫です）' : '歌詞がまだありません'
+    case 'prompt': return 'プロンプトがまだ未作成です'
+    case 'mv': return 'MVの計画がまだです'
+    case 'publish': return '仕上げて公開しましょう'
+    default: return '公開済みです'
+  }
 }
