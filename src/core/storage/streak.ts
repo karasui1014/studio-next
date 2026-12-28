@@ -25,7 +25,7 @@ function read(): string[] {
 }
 
 function write(days: string[]): boolean {
-  return writeJson(KEY, days.slice(-MAX_DAYS))
+  return writeJson(KEY, days.slice(-MAX_DAYS), 'record')
 }
 
 /** 開いた日の記録をそのまま返す（書き出し用） */

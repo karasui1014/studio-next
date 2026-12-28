@@ -77,7 +77,7 @@ export function readRecent(): Activity[] {
 export function recordActivity(entry: Omit<Activity, 'at'>) {
   const list = readRecent().filter((a) => key(a.kind, a.id) !== key(entry.kind, entry.id))
   list.unshift({ ...entry, at: Date.now() })
-  writeJson(RECENT_KEY, list.slice(0, MAX_RECENT))
+  writeJson(RECENT_KEY, list.slice(0, MAX_RECENT), 'record')
   notify()
 }
 
@@ -113,8 +113,8 @@ export function removeActivity(kind: ActivityKind, id: string) {
   const keep = (list: Activity[]) => list.filter((a) => key(a.kind, a.id) !== k)
   const recent = readRecent()
   const favorites = readFavorites()
-  if (keep(recent).length !== recent.length) writeJson(RECENT_KEY, keep(recent))
-  if (keep(favorites).length !== favorites.length) writeJson(FAV_KEY, keep(favorites))
+  if (keep(recent).length !== recent.length) writeJson(RECENT_KEY, keep(recent), 'record')
+  if (keep(favorites).length !== favorites.length) writeJson(FAV_KEY, keep(favorites), 'record')
   notify()
 }
 
@@ -122,8 +122,8 @@ export function removeActivity(kind: ActivityKind, id: string) {
 export function renameActivity(kind: ActivityKind, id: string, label: string) {
   const k = key(kind, id)
   const rename = (list: Activity[]) => list.map((a) => (key(a.kind, a.id) === k ? { ...a, label } : a))
-  writeJson(RECENT_KEY, rename(readRecent()))
-  writeJson(FAV_KEY, rename(readFavorites()))
+  writeJson(RECENT_KEY, rename(readRecent()), 'record')
+  writeJson(FAV_KEY, rename(readFavorites()), 'record')
   notify()
 }
 

@@ -5,6 +5,7 @@ import { ArrowLeft, RefreshCw, Shuffle, Undo2, X } from 'lucide-react'
 import { recordActivity } from '@/core/storage/activity'
 import type { Song } from '@/core/storage/songs'
 import { useDraft } from '@/core/storage/draft'
+import { retrySaves, useSaveState } from '@/core/storage/saveState'
 import { cn } from '@/core/ui/cn'
 import { ToolHeader, useReveal } from '../ui'
 import { buildConsult } from './lib/consult'
@@ -64,6 +65,8 @@ export function MvIdeaPage() {
   const [runs, setRuns] = useState<MvRunSummary[]>(() => listRuns())
   const [errors, setErrors] = useState<string[]>([])
   const [saveFailed, setSaveFailed] = useState(false)
+  /** 画面の下に「保存できませんでした」の帯が開いているか */
+  const noticeBelow = useSaveState().notice !== null
   const [notice, setNoticeText] = useState('')
   /** 説明が変わって外した「話の直し」。その知らせが出ている間だけ、押せば戻せる */
   const [dropped, setDropped] = useState<StoryFix | null>(null)
@@ -93,6 +96,13 @@ export function MvIdeaPage() {
     document.getElementById(`shot-${follow}`)?.scrollIntoView({ block: 'nearest' })
     setFollow(null)
   }, [follow, detail])
+
+  // 空きができて書きかけが残せるようになったら、残せていなかった企画も入れる
+  const wasFailing = useRef(false)
+  useEffect(() => {
+    if (wasFailing.current && !draftFailed && saveFailed && run) commit(run)
+    wasFailing.current = draftFailed
+  })
 
   const set = <K extends keyof MvDraft>(key: K, value: MvDraft[K]) => {
     if (key === 'videoModelId') { changeModel(String(value)); return }
@@ -348,6 +358,7 @@ export function MvIdeaPage() {
   const removeRun = (r: MvRunSummary) => {
     if (!window.confirm(`「${r.conceptTitle}」を消します。元に戻せません。よろしいですか？`)) return
     deleteRun(r.id)
+    retrySaves()
     // 空きができたので、保存できていなかった企画をもう一度残す
     if (saveFailed && run && run.id !== r.id) commit(run)
     else setSaveFailed(false)
@@ -404,7 +415,7 @@ export function MvIdeaPage() {
 
       <div className="mt-4 grid items-start gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <InputPanel
-          draft={draft} set={set} errors={errors} restored={restored} stale={stale} saveFailed={draftFailed && !saveFailed} noticeBelow={draftFailed || saveFailed} descriptionRef={descriptionRef}
+          draft={draft} set={set} errors={errors} restored={restored} stale={stale} noticeBelow={noticeBelow} descriptionRef={descriptionRef}
           onSong={loadSong} onRun={start} onClear={startOver}
         />
 
@@ -502,8 +513,8 @@ export function MvIdeaPage() {
 
       {barOpen && (
         <div role={saveFailed ? 'alert' : 'status'} className={cn('fixed inset-x-3 z-30 mx-auto flex max-w-xl flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-card px-3.5 py-2 shadow-lg',
-          // 保存できない間は、画面全体の知らせが下に出る。重なって「元に戻す」が押せなくならないよう、上へよける
-          saveFailed || draftFailed ? 'top-[72px] border-amber-500' : 'bottom-20 lg:bottom-6')}>
+          // 画面全体の知らせが下に出ている間は、重なって「元に戻す」が押せなくならないよう、上へよける
+          noticeBelow ? 'top-[72px]' : 'bottom-20 lg:bottom-6', saveFailed && 'border-amber-500')}>
           <p className="min-w-0 flex-1 basis-40 text-[12.5px] font-semibold leading-relaxed">
             {toast}
             {saveFailed && (

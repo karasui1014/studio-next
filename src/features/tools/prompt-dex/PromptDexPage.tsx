@@ -5,7 +5,7 @@ import { ArrowLeft, Plus, SquareArrowOutUpRight, X } from 'lucide-react'
 import { SUNO_CHECKED_AT, SUNO_MODELS, SUNO_SOURCES } from '@/core/facts/suno'
 import { recordActivity } from '@/core/storage/activity'
 import { useDraft } from '@/core/storage/draft'
-import { reportSaveFailed, SAVE_FAILED } from '@/core/storage/write'
+import { reportSave, useSaveState } from '@/core/storage/saveState'
 import { useSongs, type Song } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
 import { CheckedAt, CopyButton, ToolHeader, useReveal } from '../ui'
@@ -32,8 +32,6 @@ const STYLE_PROMPT_URL = 'https://karasui1014.github.io/lofi-detective-website/s
 
 /** 一度に並べる数。全部出すとスマホで長くなりすぎる */
 const PAGE = 12
-
-const STAR_FAILED = '★を保存できませんでした。端末の空きが足りないか、保存できない開き方（プライベートブラウズなど）かもしれません。'
 
 /** 書きかけ。別の画面へ移っても残す */
 interface Draft {
@@ -85,8 +83,8 @@ export function PromptDexPage() {
   const [editorOpen, setEditorOpen] = useState(false)
   const [asking, setAsking] = useState<Target | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
-  /** 画面全体の「保存できませんでした」の帯が、下に出たことがある。重ならないよう、この画面の知らせは上に出す */
-  const [bandShown, setBandShown] = useState(false)
+  /** 画面全体の「保存できませんでした」の帯が、下に出ている。重ならないよう、この画面の知らせは上に出す */
+  const bandShown = useSaveState().notice !== null
   const [limit, setLimit] = useState(PAGE)
   /** 探した結果とは別に、先頭へ出す1枚（リンクで来たとき・保存した直後・近いプロンプトへ移ったとき） */
   const [pinnedId, setPinnedId] = useState(() => resolveId(state.openId))
@@ -121,12 +119,6 @@ export function PromptDexPage() {
     setGoTo(null)
   }, [goTo, view])
 
-  useEffect(() => {
-    const onFailed = () => setBandShown(true)
-    window.addEventListener(SAVE_FAILED, onFailed)
-    return () => window.removeEventListener(SAVE_FAILED, onFailed)
-  }, [])
-
   // うまくいった知らせは、しばらくしたら消す。失敗の知らせは、閉じるまで残す
   useEffect(() => {
     if (!notice || notice.failed) return
@@ -159,12 +151,8 @@ export function PromptDexPage() {
   }
 
   const store = (entry: PromptEntry, message: string): boolean => {
-    if (!repository.putUserEntry(entry)) {
-      // 書きかけも残せていないので、同じことを2回言わず、画面全体の帯だけで知らせる
-      setNotice(null)
-      reportSaveFailed()
-      return false
-    }
+    // できなかったときは、画面全体の帯が知らせる
+    if (!reportSave('prompt-dex:user', repository.putUserEntry(entry))) return false
     setEntries(load())
     setNotice({ text: message })
     return true
@@ -227,8 +215,7 @@ export function PromptDexPage() {
       // 別のタブで付けた★を消さないよう、保存の直前に読み直す
       const now = repository.getFavorites()
       const next = now.includes(entry.id) ? now.filter((id) => id !== entry.id) : [entry.id, ...now]
-      if (repository.saveFavorites(next)) setFavorites(next)
-      else setNotice({ text: STAR_FAILED, failed: true })
+      if (reportSave('prompt-dex:favorites', repository.saveFavorites(next))) setFavorites(next)
     },
     onEdit: (entry) => startEditor({ form: formFromEntry(entry), editingId: entry.id, baseId: null }),
     onCopyToEdit: (entry) => startEditor({ form: formFromSample(entry), editingId: null, baseId: entry.id }),
