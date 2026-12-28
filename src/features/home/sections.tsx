@@ -12,9 +12,12 @@ export function SectionHead({
   title, note, moreTo, moreLabel,
 }: { title: string; note?: string; moreTo?: string; moreLabel?: string }) {
   return (
-    <div className="mb-2.5 flex items-baseline gap-2.5">
+    // スマホでは、題名が途中で折れないように、添え書きを次の行へ送る
+    <div className="mb-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 sm:flex-nowrap">
       <h2 className="text-[15px] font-bold">{title}</h2>
-      {note && <span className="text-[11.5px] text-muted-foreground">{note}</span>}
+      {note && (
+        <span className="order-last w-full text-[11.5px] text-muted-foreground sm:order-none sm:w-auto">{note}</span>
+      )}
       {moreTo && (
         // 見た目の高さは変えずに、指で押せる範囲だけ上下左右に広げる
         <Link to={moreTo} className="-my-3.5 -mr-2 ml-auto shrink-0 px-2 py-3.5 text-xs font-semibold text-primary">
@@ -61,9 +64,12 @@ export function PromptCard({ prompt }: { prompt: PromptPick }) {
         </button>
       </div>
 
-      <p className="line-clamp-4 rounded-lg bg-muted px-2.5 py-2.5 font-mono text-[11.5px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-        {prompt.text}
-      </p>
+      {/* 余白は外側に付ける。同じ要素に付けると、隠したはずの次の行が余白からのぞく */}
+      <div className="rounded-lg bg-muted px-2.5 py-2.5">
+        <p className="line-clamp-4 font-mono text-[11.5px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+          {prompt.text}
+        </p>
+      </div>
       <CopyButton text={prompt.text} label="スタイルをコピー" onCopied={used} />
 
       <details className="group text-[12px]">
@@ -171,7 +177,7 @@ export function SubstackCard({ config }: { config: SubstackConfig }) {
         target="_blank"
         rel="noopener noreferrer external"
         referrerPolicy="no-referrer"
-        className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-lg bg-substack px-4 text-center text-[13.5px] font-semibold text-white sm:w-auto"
+        className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-lg bg-substack px-4 text-center text-[13.5px] font-semibold text-white sm:mr-8 sm:w-auto"
       >
         {config.buttonLabel}
       </a>

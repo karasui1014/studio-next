@@ -40,8 +40,8 @@ export function HomePage() {
   const topNews = (news.data?.items ?? []).slice(0, 3)
   const todayPick = picks.data?.items[0]
   const prompts = pickOfDay(home.data?.prompts ?? [], 3)
-  // いまは勧めにくいもの（ダウンロードできない、など）は、ホームでは勧めない
-  const guide = pickOfDay((home.data?.toolsGuide ?? []).filter((t) => !t.warn), 4)
+  // いまは勧めにくいもの（ダウンロードできない、など）と、確かめていないものは、ホームでは勧めない
+  const guide = pickOfDay((home.data?.toolsGuide ?? []).filter((t) => !t.warn && t.checkedAt), 4)
   const substack = home.data?.substack
   const tips = home.data?.daily ?? []
 
@@ -190,7 +190,7 @@ export function HomePage() {
                     {t.name}
                     <ExternalLink className="h-3 w-3 text-muted-foreground" />
                   </span>
-                  <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-relaxed text-muted-foreground">
+                  <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-muted-foreground">
                     {t.description}
                   </span>
                 </span>

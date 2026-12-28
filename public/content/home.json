@@ -160,7 +160,7 @@
       "id": "d-record",
       "label": "今日試す・公開の準備",
       "title": "作った日の記録を、1行だけ残す",
-      "message": "「12月28日／Suno v6.1／歌詞は自分で書いた」のように、日付・版・自分で書いた所を曲のメモに残します。配信や投稿のときに、AIを使った部分を聞かれることが増えています。あとから思い出すより確実です。",
+      "message": "「12月28日／Suno v6.1／歌詞は自分で書いた」のように、日付・版・自分で書いた所を、曲のメモやノートに残します。配信や投稿のときに、AIを使った部分を聞かれることが増えています。あとから思い出すより確実です。",
       "actionLabel": "曲のメモを開く",
       "to": "/songs"
     },
@@ -392,7 +392,7 @@
       "video": "https://customer-v3pak2qtdtieudrb.cloudflarestream.com/3220b10471decad4e9f59f224082e7a8/downloads/default.mp4",
       "category": "動画生成",
       "url": "https://www.domoai.app/home?via=b576a3",
-      "description": "1枚の絵を動かす、参照画像から動画を作る、音声に口を合わせる、を1か所でできます。絵を動かす標準は DomoAI 2.6（4〜15秒・音あり）。Omni Reference では Seedance 2.6 や Muse Video 2 も選べます。実写を別の画風に変えることもできます。",
+      "description": "1枚の絵を動かす、参照画像から動画を作る、音声に口を合わせる（口パク）、を1か所でできます。絵を動かす標準は DomoAI 2.6（4〜15秒・音あり）。Omni Reference では Seedance 2.6 や Muse Video 2 も選べます。実写を別の画風に変えることもできます。",
       "version": "DomoAI 2.6",
       "free": "未確認です。公式サイトの料金ページを見てください。",
       "caution": "選ぶモデルと長さで、減るクレジットが大きく変わります。クレジットを使わない Relax は、Standard 以上のプランで、対応するモデルだけです。",

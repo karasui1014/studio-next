@@ -58,7 +58,7 @@ export function ToolsGuidePage() {
       {loading && <p className="py-10 text-center text-sm text-muted-foreground">読み込んでいます…</p>}
       {error && <p className="py-10 text-center text-sm text-destructive">{error}</p>}
 
-      <div className="mt-4 grid items-start gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {visible.map((t) => (
           <ToolCard key={t.id} tool={t} />
         ))}
@@ -105,7 +105,6 @@ function ToolCard({ tool: t }: { tool: ToolPick }) {
             <img
               src={t.logo}
               alt=""
-              loading="lazy"
               className="absolute inset-0 h-full w-full bg-white object-contain p-2"
               onError={(e) => e.currentTarget.remove()}
             />
@@ -135,7 +134,7 @@ function ToolCard({ tool: t }: { tool: ToolPick }) {
         </span>
       </a>
 
-      <div className="px-4 pb-4">
+      <div className="flex flex-1 flex-col px-4 pb-4">
         <p className="text-[12.5px] leading-relaxed">{t.description}</p>
         <dl className="mt-2.5 space-y-1.5 text-[12px] leading-relaxed">
           {t.free && <Row label="無料" text={t.free} />}
@@ -150,7 +149,8 @@ function ToolCard({ tool: t }: { tool: ToolPick }) {
             </span>
           )}
         </p>
-        {t.video && <ToolVideo name={t.name} src={t.video} />}
+        {/* 動画は、となりのカードと下端をそろえる */}
+        {t.video && <div className="mt-auto"><ToolVideo name={t.name} src={t.video} /></div>}
       </div>
     </div>
   )
