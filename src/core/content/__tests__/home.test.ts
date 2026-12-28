@@ -127,6 +127,14 @@ describe('図鑑', () => {
     expect(tool('kling').description).toContain(`${videoModel('kling-4.5-preview')!.maxSec}秒`)
   })
 
+  it('確かめていないことを、言い切っていない', () => {
+    // CapCut で確かめたのはサイトだけ。アプリで選べるかは分かっていない
+    const capcut = home.toolsGuide.find((t) => t.id === 'capcut')!.caution!
+    if (capcut.includes('Seedance 2.6')) expect(capcut).toContain('アプリは未確認')
+    // Visuals の長さは選ぶモデルで変わる
+    expect(home.daily.find((t) => t.id === 'd-visuals')?.message).toContain('モデルで変わります')
+  })
+
   it('事実の表を見直したら、図鑑の確認日も新しくする', () => {
     const at = (id: string) => home.toolsGuide.find((t) => t.id === id)!.checkedAt!
     expect(at('suno') >= SUNO_CHECKED_AT, 'docs/情報の見直し手順.md の 3-5 を見てください').toBe(true)
