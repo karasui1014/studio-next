@@ -6,6 +6,7 @@ import { formatJst, isoJst, resultToJson, resultToMarkdown } from '../export'
 import { editPlan, expandConcept, generateResult, readSong, rerollShot } from '../generate'
 import { makeChatBrief, makeImagePromptsText, makeSongNote, makeSunoSequenceBrief, splitForSequence } from '../handoff'
 import { searchMotifs } from '../motifPick'
+import { removeNames } from '../names'
 import { createRun, deleteRun, latestRunOf, listRuns, loadRun, MAX_RUNS, RUNS_KEY, storeRun, type MvRun } from '../runs'
 import { createEmptyInput, shotSeconds, validateInput, type MvIdeaInput, type MvPlanDetail } from '../types'
 import { createDraft, isStaleInput, toDraft, toInput, withSong } from '../../parts/draft'
@@ -249,5 +250,15 @@ describe('説明の読み取りで見つかった取り違え', () => {
     const { missing } = read('', { lyrics: '夜のバスに揺られて\n君の街を出ていく\nさよなら さよなら また春に' })
     expect(missing).not.toContain('楽しさ')
     expect(missing).toContain('切なさ')
+  })
+})
+
+describe('プロンプトの言葉', () => {
+  it('出したくないものの欄に、日本語が混ざらない。手で書いた文は、名前だけを外す', () => {
+    const { detail } = open(base({ avoid: '涙' }))
+    for (const s of detail.shots) expect(s.negativePrompt).not.toMatch(/[ぁ-んァ-ヶ一-龯]/)
+    const done = removeNames('店員が、新海誠風の空を見上げる')
+    expect(done.text).toBe('店員が、空を見上げる')
+    expect(done.names).toEqual(['新海誠'])
   })
 })

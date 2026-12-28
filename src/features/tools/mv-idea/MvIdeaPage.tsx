@@ -9,7 +9,8 @@ import { cn } from '@/core/ui/cn'
 import { ToolHeader, useReveal } from '../ui'
 import { copyShot, dropShot, fitToSong, sectionDrift, setShotSeconds, setShotText, swapShot } from './lib/edit'
 import { editPlan, expandConcept, generateResult, rerollShot } from './lib/generate'
-import { neutralizeStyleText } from './lib/names'
+import { removeNames } from './lib/names'
+import { motifLabel } from './lib/motifPick'
 import { createRun, deleteRun, latestRunOf, listRuns, loadRun, storeRun, type MvRun, type MvRunSummary } from './lib/runs'
 import { validateInput, type MvConcept, type MvEvidence, type MvIdeaInput, type MvPlanDetail, type MvShot } from './lib/types'
 import { ConceptCards } from './parts/ConceptCards'
@@ -114,7 +115,12 @@ export function MvIdeaPage() {
     // 何も変わっていなければ答えも同じ。作りかけのショット表を閉じずに、結果まで動かすだけにする
     const same = run !== null && !stale && run.input.seed === 0
       && sameList(run.input.motifOff, input.motifOff) && sameList(run.input.motifOn, input.motifOn)
-    if (!same) show(input, draft.songId)
+    if (!same) {
+      show(input, draft.songId)
+      // 前に足した札は、入力を書きかえても効いたままになる。気づかないと、関係のない場所の案に見える
+      const kept = (input.motifOn ?? []).map(motifLabel)
+      if (kept.length > 0) setNotice(`前に足した「${kept.join('」「')}」も使っています。いらなければ、札の×で外してください。`)
+    }
     recordActivity({ id: 'mv-idea', kind: 'tool', label: 'MVアイデア', to: '/tools/mv-idea', url: null })
     revealConcepts()
   }
@@ -207,9 +213,15 @@ export function MvIdeaPage() {
     text: (id, text) => {
       const s = detail?.shots.find((x) => x.id === id)
       if (!detail || !s) return
-      // 手で書いた文にも、作家名などの置きかえをかける（歌詞は利用者の作品なので変えない）
-      const safe = Object.fromEntries(Object.entries(text).map(([k, v]) => [k, typeof v === 'string' && k !== 'lyricText' ? neutralizeStyleText(v).text : v]))
-      edit({ shots: setShotText(detail.shots, id, safe) }, `${label(s)}の文を直しました`)
+      // 手で書いた文からも、作家名や作品名を外す（歌詞は利用者の作品なので変えない）
+      const names = new Set<string>()
+      const safe = Object.fromEntries(Object.entries(text).map(([k, v]) => {
+        if (typeof v !== 'string' || k === 'lyricText') return [k, v]
+        const done = removeNames(v)
+        done.names.forEach((n) => names.add(n))
+        return [k, done.text]
+      }))
+      edit({ shots: setShotText(detail.shots, id, safe) }, `${label(s)}の文を直しました${names.size > 0 ? `（「${[...names].join('」「')}」は、人や作品の名前なので外しました）` : ''}`)
     },
   }
 

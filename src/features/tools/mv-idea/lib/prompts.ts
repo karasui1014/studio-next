@@ -61,7 +61,8 @@ function negativeFor(shot: PromptShot, c: MvConsistency): string {
     'blurry, low quality, watermark, subtitles, logo',
     isHuman(shot, c) ? 'extra fingers, fused hands, distorted face' : '',
     shot.lyricText ? 'any rendered text, letters, typography' : '',
-    meaningful(c.forbidden),
+    // 英語の欄に日本語が混ざらないよう、決まった言葉は英語にする（辞書に無い言葉は引用のまま）
+    ...meaningful(c.forbidden).split(/[、,]/).map((w) => toEnglish(w, c.en)),
   ].filter(Boolean).join(', ')
 }
 

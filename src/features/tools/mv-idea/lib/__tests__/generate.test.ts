@@ -133,7 +133,7 @@ describe('第2段階: 詳細企画書への展開', () => {
       expect(shot.imagePromptJa).toContain(c.colors)
       expect(shot.imagePrompt).toContain(c.en?.[c.colors] ?? c.colors)
       expect(shot.videoPrompt).toMatch(/^Motion: .+Camera: .+Ending: /)
-      expect(shot.negativePrompt).toContain('実在の人物')
+      expect(shot.negativePrompt).toContain('real people')
     }
   })
 })

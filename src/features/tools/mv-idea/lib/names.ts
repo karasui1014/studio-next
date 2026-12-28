@@ -99,6 +99,12 @@ function liftNames(text: string): { text: string; found: { name: string; element
   return { text: out, found }
 }
 
+/** 手で書いた1文から、作家名などだけを外す。画の要素に置きかえると、文の途中では壊れた日本語になるため */
+export function removeNames(text: string): { text: string; names: string[] } {
+  const done = liftNames(text)
+  return { text: done.text, names: done.found.map((f) => f.name) }
+}
+
 /**
  * 入力の全部の欄から固有名詞を外す。
  * 「ジブリっぽい女の子」をその場で置き換えると「手描き質感、…牧歌的な時代感女の子」という
