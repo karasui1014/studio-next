@@ -144,12 +144,12 @@ describe('AIプロデューサー連携(criteriaToFilters / buildProducerSearchQ
 
   it('URLクエリを組み立てられる(未指定は載らない)', () => {
     const url = buildProducerSearchQuery({ genre: 'ロック', bpm: '150' })
-    expect(url.startsWith('/tools/prompt-dex?')).toBe(true)
+    expect(url.startsWith('/prompts?')).toBe(true)
     expect(url).toContain('genre=')
     expect(url).toContain('bpm=fast')
     expect(url).not.toContain('emotion=')
 
     const empty = buildProducerSearchQuery({})
-    expect(empty).toBe('/tools/prompt-dex')
+    expect(empty).toBe('/prompts')
   })
 })

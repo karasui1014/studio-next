@@ -5,6 +5,7 @@ import {
   PROMPT_DEX_SCHEMA_VERSION,
   type PromptEntry,
 } from './types'
+import { dropEntry, putEntry } from './userEntries'
 
 /**
  * データ取得層の抽象。
@@ -15,9 +16,11 @@ import {
 export interface PromptDexRepository {
   getBuiltins(): PromptEntry[]
   getUserEntries(): PromptEntry[]
-  saveUserEntries(entries: PromptEntry[]): void
+  /** 足す・書き換える。保存できたら true。できなかったら false（画面で必ず知らせる） */
+  putUserEntry(entry: PromptEntry): boolean
+  removeUserEntry(id: string): boolean
   getFavorites(): string[]
-  saveFavorites(ids: string[]): void
+  saveFavorites(ids: string[]): boolean
 }
 
 /**
@@ -27,6 +30,17 @@ export interface PromptDexRepository {
  */
 export function migrateFavoriteIds(ids: string[]): string[] {
   return [...new Set(ids.map((id) => (Object.hasOwn(LEGACY_ID_MAP, id) ? LEGACY_ID_MAP[id] : id)))]
+}
+
+/** 壊れていて読めなかった保存データの控え */
+const BROKEN_KEY = `${STORAGE_KEYS.promptDexUser}:unreadable`
+
+function parseOrNull(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
 }
 
 class LocalPromptDexRepository implements PromptDexRepository {
@@ -49,11 +63,33 @@ class LocalPromptDexRepository implements PromptDexRepository {
     }
   }
 
-  saveUserEntries(entries: PromptEntry[]): void {
+  putUserEntry(entry: PromptEntry): boolean {
+    return this.updateUserEntries((raw) => putEntry(raw, entry))
+  }
+
+  removeUserEntry(id: string): boolean {
+    return this.updateUserEntries((raw) => dropEntry(raw, id))
+  }
+
+  /**
+   * 保存の直前に、もう一度読んでから書き換える。
+   * 別のタブで足したばかりのものを、古い一覧で上書きして消さないため。
+   */
+  private updateUserEntries(change: (raw: unknown[]) => unknown[]): boolean {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.promptDexUser, JSON.stringify(entries))
+      const storage = window.localStorage
+      const text = storage.getItem(STORAGE_KEYS.promptDexUser)
+      let raw: unknown[] = []
+      if (text) {
+        const parsed = parseOrNull(text)
+        if (Array.isArray(parsed)) raw = parsed
+        // 読めない中身は、捨てずに別の場所へ写してから新しく始める
+        else storage.setItem(BROKEN_KEY, text)
+      }
+      storage.setItem(STORAGE_KEYS.promptDexUser, JSON.stringify(change(raw)))
+      return true
     } catch {
-      // 容量超過などは握りつぶす(画面表示は継続)
+      return false
     }
   }
 
@@ -71,11 +107,12 @@ class LocalPromptDexRepository implements PromptDexRepository {
     }
   }
 
-  saveFavorites(ids: string[]): void {
+  saveFavorites(ids: string[]): boolean {
     try {
       window.localStorage.setItem(STORAGE_KEYS.promptDexFavorites, JSON.stringify(ids))
+      return true
     } catch {
-      // 同上
+      return false
     }
   }
 }

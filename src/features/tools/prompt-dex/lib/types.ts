@@ -210,12 +210,14 @@ export function createEmptyEntryInput(): PromptEntryInput {
   }
 }
 
+/** ジャンルを決めずに貯めたものの置き場。入力の手間で、貯めるのをやめてしまわないように必須にしない */
+export const UNSORTED_GENRE = '未分類'
+
 /** 自分用プロンプト保存前の必須チェック。満たさない理由を返す */
 export function validateEntryInput(input: PromptEntryInput): string[] {
   const errors: string[] = []
-  if (!input.title.trim()) errors.push('タイトルを入力してください')
-  if (!input.prompt.trim()) errors.push('プロンプト本文を入力してください')
-  if (!input.genre.trim()) errors.push('ジャンルを入力してください')
+  if (!input.title.trim()) errors.push('題名を入れてください')
+  if (!input.prompt.trim()) errors.push('スタイル（Suno に貼る文）を入れてください')
   return errors
 }
 

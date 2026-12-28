@@ -66,9 +66,9 @@ describe('BPM数値→帯(bpmToBand)', () => {
 })
 
 describe('入力チェック(validateEntryInput)', () => {
-  it('タイトル・本文・ジャンルが必須', () => {
-    expect(validateEntryInput(createEmptyEntryInput())).toHaveLength(3)
-    const ok = { ...createEmptyEntryInput(), title: 'a', prompt: 'b', genre: 'c' }
+  it('題名と本文だけが必須（ジャンルは空でもよい）', () => {
+    expect(validateEntryInput(createEmptyEntryInput())).toHaveLength(2)
+    const ok = { ...createEmptyEntryInput(), title: 'a', prompt: 'b' }
     expect(validateEntryInput(ok)).toHaveLength(0)
   })
 })
