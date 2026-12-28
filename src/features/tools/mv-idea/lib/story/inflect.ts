@@ -241,6 +241,8 @@ export function guessVerb(text: string, at: number, startsNoun: (i: number) => b
       if (!hit) continue
       // 「曲調は明るい」「空が青い」。形容詞を、「明るう」という動詞にしない
       if (c === 'う' && hit.reading.form === 'stem') continue
+      // 「三日もう一度」の「三日も」を、「三日む」という動詞にしない
+      if (n === 0 && /[一二三四五六七八九十百何半数]?[日年月週回人度]$/.test(stem)) continue
       const doubt = text.startsWith('っ', at + stem.length) ? (c === 'つ' ? (TSU.test(stem) ? 0 : 3) : c === 'う' ? (U.test(stem) ? 0 : 2) : 1)
         : text.startsWith('ん', at + stem.length) ? (c === 'ぶ' ? (BU.test(stem) ? 0 : 2) : c === 'む' ? (MU.test(stem) ? 0 : 1) : 3) : 0
       // 「辞めた」は「辞む」の「できる」の形ではなく「辞める」

@@ -14,18 +14,19 @@ const store = (first: Record<string, string> = {}) => {
   const m = new Map(Object.entries(first))
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) } }
 }
-const input = { ...createEmptyInput(), description: 'せつなくて夜っぽい曲', durationText: '3:00', mode: 'ai-video' as const, storyFix: { hero: '駅で働く男', core: 'ふにゃふにゃとけていく' } }
+const input = { ...createEmptyInput(), description: 'せつなくて夜っぽい曲', durationText: '3:00', mode: 'ai-video' as const, storyFix: { hero: 'からくり師', core: 'ふにゃふにゃとけていく' } }
 const result = generateResult(input, CONTEXT)
 const plan = expandConcept(input, CONTEXT, result.concepts[0])
-const WORDS = { 駅で働く男: 'station attendant', ふにゃふにゃとけていく: 'melts away softly' }
+const WORDS = { からくり師: 'clockwork craftsman', ふにゃふにゃとけていく: 'melts away softly' }
 
 describe('文の中への入れ方', () => {
   it.each([
-    ['the man (“駅で働く男”) walks', { 駅で働く男: 'station attendant' }, 'the station attendant walks'],
-    ['the man (“駅で働く男”) walks', { 駅で働く男: 'Ken' }, 'Ken walks'],
+    ['the man (“からくり師”) walks', { からくり師: 'clockwork craftsman' }, 'the clockwork craftsman walks'],
+    ['the man (“からくり師”) walks', { からくり師: 'Ken' }, 'Ken walks'],
     ['waves at “先生の犬” and runs', { 先生の犬: "teacher's dog" }, "waves at the teacher's dog and runs"],
     ['waves at the “犬”', { 犬: 'the dog' }, 'waves at the dog'],
     ['“犬” runs. “犬” sleeps', { 犬: 'the dog' }, 'The dog runs. The dog sleeps'],
+    ['Motion: “からくり師” slowly turns', { からくり師: 'clockwork craftsman' }, 'Motion: the clockwork craftsman slowly turns'],
     ['Setting: “花屋”, night', { 花屋: 'flower shop' }, 'Setting: flower shop, night'],
     ['she does exactly this: “とける”', { とける: 'melts away' }, 'she melts away'],
     ['she does exactly this: “とける”', { とける: 'slow melting' }, 'she does exactly this: slow melting'],
@@ -40,10 +41,10 @@ describe('1回入れたら、全部のカットに入る', () => {
   it('残っていた日本語が無くなり、カット・参照画像・まとめ・Suno用の全部に入る', () => {
     expect(untranslatedIn(plan).map((x) => x.word)).toEqual(expect.arrayContaining(Object.keys(WORDS)))
     expect(untranslatedIn(done)).toEqual([])
-    expect(done.shots.map((s) => s.videoPrompt).join()).toContain('Motion: the station attendant melts away softly')
-    expect(done.references?.[0].prompt).toContain('station attendant')
-    expect(done.generations?.map((g) => g.prompt).join()).toContain('station attendant melts away softly')
-    expect(makeSunoSequenceBrief(input, done)).not.toMatch(/“[^”]*(駅で働く男|とけていく)/)
+    expect(done.shots.map((s) => s.videoPrompt).join()).toContain('Motion: the clockwork craftsman melts away softly')
+    expect(done.references?.[0].prompt).toContain('clockwork craftsman')
+    expect(done.generations?.map((g) => g.prompt).join()).toContain('clockwork craftsman melts away softly')
+    expect(makeSunoSequenceBrief(input, done)).not.toMatch(/“[^”]*(からくり師|とけていく)/)
   })
   it('カットを直しても、動画AIを変えても残り、消せば元の文に戻る', () => {
     expect(untranslatedIn(refreshDetail(done, { modelId: 'minimax-h3' }))).toEqual([])
@@ -62,7 +63,7 @@ describe('1回入れたら、全部のカットに入る', () => {
     const run = createRun(input, { ...result, selectedConceptId: result.concepts[0].id, detail: done }, null)
     storeRun(run, s)
     expect(untranslatedIn(loadRun(run.id, s)!.result.detail!)).toEqual([])
-    expect(resultToMarkdown(input, run.result, { songTitle: '', createdAt: '', providerName: '' })).toContain('- 駅で働く男 → station attendant')
+    expect(resultToMarkdown(input, run.result, { songTitle: '', createdAt: '', providerName: '' })).toContain('- からくり師 → clockwork craftsman')
   })
 })
 

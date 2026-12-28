@@ -126,3 +126,35 @@ describe('同じ種類の、ほかの言い方', () => {
     expect(steps('だれかに追いかけられる夢を、毎晩見る')).toEqual(['主人公が、だれかに追いかけられる夢を毎晩見る'])
   })
 })
+
+describe('自分で書いて試して見つけた読み違い', () => {
+  it('「三日もう一度」を「三日む」と読まない。組の1人だけが動くときは、その1人にする', () => {
+    const d = 'うさぎとかめが、もう一度競走する。最後はかめがうさぎを待つ'
+    expect(gist(d)).toBe('うさぎとかめがもう一度競走し、最後はかめがうさぎを待つ')
+    expect(gist('うさぎとかめが、三日もう一度競走する')).not.toContain('三日み')
+  })
+  it('「花屋を開く」の花屋は、店のこと。人としての花屋はそのまま', () => {
+    expect(english('魔王が、花屋を開く')).toContain('opens the flower shop')
+    expect(plans('魔王が、花屋を開く')[0].references?.some((r) => r.id === 'other')).toBe(false)
+    expect(english('花屋が、少女に花を渡す')).toContain('the florist gives the flowers to the girl')
+  })
+  it('していないことは、動きのうしろに添える', () => {
+    expect(english('少女が、傘をささずに歩く')).toContain('walks, without holding up an umbrella')
+    expect(english('少女が、だれにも言わずに町を出る')).toContain('leaves the town without telling anyone')
+  })
+  it('立ち上がる・外へ出る・うめる・演奏を続ける', () => {
+    expect(english('ボクサーが、もう一度立ち上がる')).toContain('stands up once more')
+    expect(english('男が、外へ出る')).toContain('goes outside')
+    expect(english('宇宙飛行士が、手紙を砂にうめる')).toContain('buries the letter in the sand')
+    expect(english('バンドが、停電の中で演奏を続ける')).toContain('keeps playing')
+  })
+  it('かなで始まる仕事の名前を、「師」だけに切らない', () => {
+    expect(gist('からくり師が、海で時計を直す')).toBe('からくり師が海で時計を直す')
+    expect(gist('町のあめ細工職人が、子どもに龍をわたす')).toContain('あめ細工職人')
+  })
+  it('電話ボックスは場所。スマホを出さない', () => {
+    const p = plans('少女が、電話ボックスで受話器を置く')
+    expect(JSON.stringify(p)).not.toContain('スマホ')
+    expect(p[0].references?.map((r) => r.name)).toContain('電話ボックス')
+  })
+})

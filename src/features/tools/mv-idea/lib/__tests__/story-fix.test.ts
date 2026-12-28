@@ -65,6 +65,16 @@ describe('直した内容で、3案・カット・英語・参照画像まで作
     expect(r.steps.some((s) => s.text.includes('屋根から飛び降りる'))).toBe(true)
     expect(r.plans[0].shots.some((s) => s.scene.startsWith('見せ場') && s.scene.includes('追いかける'))).toBe(true)
   })
+  it('書きかえた場面にだけ出てきた物は、カットにも札にも残らない', () => {
+    const r = make(THIEF, { core: '怪盗に古い切符を渡す' })
+    expect(r.all).not.toContain('宝石')
+    expect(r.result.found?.map((f) => f.label)).toEqual(expect.arrayContaining(['古い切符']))
+    expect(r.result.found?.map((f) => f.label)).not.toContain('配る')
+  })
+  it('「駅で働く男」のような説明つきの人も、英語にする', () => {
+    expect(make(THIEF, { hero: '駅で働く男' }).all).toMatch(/the man who works (hard )?at the station/)
+    expect(make(THIEF, { other: '眠る娘' }).all).toContain('the daughter who sleeps')
+  })
   it('空にすれば「なし」になる', () => {
     expect(make(THIEF, { end: '' }).steps.some((s) => s.role === 'end')).toBe(false)
     const alone = make('来なかった恋人を、駅前のツリーの下で待ち続ける', { other: '', core: '雪を見上げる' })

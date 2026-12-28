@@ -67,11 +67,18 @@ function personFrom(src: StorySource, text: string): CastMember {
     const p = personFrom(src, late[2])
     return { ...p, ja: name, short: name, en: p.en.replace(/^the /, 'the late '), gone: true, ...(look ? { look } : {}) }
   }
-  const read = readText(plainSource(src), `主人公が、${name}と歩く`)?.cast.find((c) => c.word !== '主人公' && (c.ja === name || c.word === name))
+  const read = readText(plainSource(src), `主人公が、${name}と歩く`)?.cast.find((c) => c.word !== '主人公' && (c.ja === name || c.word === name) && !(c.en.includes('“') && c.word !== name))
   if (read) return { ...read, source: 'fix', gone: false, ...(look ? { look } : {}) }
   // 「駅で働く男」。説明まで英語にできないときは、分かる所だけ英語にして、残りは引用で添える
-  const part = readText(plainSource(src), `${name}が、歩く`)?.cast.find((c) => c.word !== '主人公' && name.endsWith(c.word))
-  if (part) return { ...part, source: 'fix', gone: false, ja: name, en: part.ja === name ? part.en : `${part.en} (“${name}”)`, ...(look ? { look } : {}) }
+  const part = readText(plainSource(src), `${name}が、歩く`)?.cast.find((c) => c.word !== '主人公' && name.endsWith(c.word) && !c.en.includes('“'))
+  if (part) {
+    // 「駅で働く男」→「男が、駅で働く」。前に付いた説明が読めれば、the man who works at the station と言える
+    const tells = part.ja !== name && /[うくぐすつぬぶむる]$/.test(name.slice(0, -part.word.length))
+      ? readText(plainSource(src), `${part.word}が、${name.slice(0, -part.word.length)}`)?.core : undefined
+    const whose = tells?.cast.length === 1 && tells.place === null && !/“|exactly this/.test(tells.en) ? `${part.en} who ${tells.en}`
+      : tells?.cast.length === 1 && tells.place && !/“|exactly this/.test(tells.en + tells.place.en) ? `${part.en} who ${tells.en} ${/^(in|on|at|under|by|between|inside) /.test(tells.place.en) ? '' : 'at '}${tells.place.en}` : null
+    return { ...part, source: 'fix', gone: false, ja: name, en: part.ja === name ? part.en : whose ?? `${part.en} (“${name}”)`, ...(look ? { look } : {}) }
+  }
   const at = name.lastIndexOf('の')
   const head = at > 0 && at < name.length - 1 ? name.slice(at + 1) : name
   const made = personOf({ text: name, head, mods: head === name ? [] : [name.slice(0, at + 1)], kind: 'who', start: 0, end: 0, particle: '', comma: false, mates: [] })

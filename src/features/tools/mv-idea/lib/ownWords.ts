@@ -72,13 +72,15 @@ export function applyWords(prompt: string, words: OwnWords | undefined): string 
     out = out.replace(new RegExp(`\\b(the|a|an) (?:[\\w'-]+ ){1,4}\\(${quoted}\\)`, 'gi'),
       (_, a: string) => (BARE.test(en) && !ARTICLE.test(en) ? en : `${a} ${en.replace(ARTICLE, '')}`))
     // 歌う言葉は、曲と同じでないといけないので変えない
-    out = out.replace(new RegExp(`(does exactly this: )?(?<!along with it: )${quoted}`, 'g'), (_, does: string | undefined, at: number) => {
+    out = out.replace(new RegExp(`(does exactly this: )?(?<!along with it: )${quoted}`, 'g'), (all: string, does: string | undefined, at: number) => {
       const before = out.slice(0, at)
+      // うしろに動きが続くときは主語なので、文の頭や見出しのあとでも the が要る
+      const named = !BARE.test(en) && /^ (\w+ly )?[a-z]+s\b/.test(out.slice(at + all.length)) ? `the ${en}` : en
       if (does) return /^(?!this\b|his\b|its\b)[a-z]+s\b/.test(en) ? en : `${does}${en}`
-      if (/(^|[.!?]\s+|\n)$/.test(before)) return en.charAt(0).toUpperCase() + en.slice(1)
+      if (/(^|[.!?]\s+|\n)$/.test(before)) return named.charAt(0).toUpperCase() + named.slice(1)
       if (/\b(the|a|an|his|her|their|its|my|another|one|this|that|\d+)\s$/i.test(before)) return en.replace(ARTICLE, '')
       // 文の途中の名前には the を補う。「Setting: 」のような見出しのあとや、並べて書く所には要らない
-      return /[a-z]\s$/.test(before) && !BARE.test(en) ? `the ${en}` : en
+      return /[a-z]\s$/.test(before) && !BARE.test(en) ? `the ${en}` : named
     })
     // 引用の外に残っているもの
     out = out.split(/(“[^”]*”)/).map((part, i) => (i % 2 ? part : part.replace(new RegExp(`(?<![ぁ-んァ-ヶー一-龯々])${escaped(ja)}(?![ぁ-んァ-ヶー一-龯々])`, 'g'), en))).join('')

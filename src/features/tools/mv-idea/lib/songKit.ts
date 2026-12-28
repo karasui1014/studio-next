@@ -2,7 +2,7 @@ import { extractSong, hashText, maskMeta, TIMES, type CastMember, type Extractio
 import { motifById, type CutLine, type Line, type Material, type Motif, type TimeOfDay } from './motifs'
 import { heroActs, suitsHero, worldIds } from './heroFit'
 import type { Mood } from './moods'
-import { applyFix, hasFix, tidyFix } from './story/fix'
+import { applyFix, hasFix, tidyFix, toldOf } from './story/fix'
 import { readStory, type Story } from './story/story'
 import type { MvIdeaInput } from './types'
 
@@ -229,6 +229,15 @@ function assemble(input: MvIdeaInput, before?: SongKit): SongKit {
   if (fixed && before) {
     storyFailed = !fixed.story && before.storyFailed === true
     ex.hero = fixed.hero
+    // 書きかえた場面にだけ出てきた物や場所は、もうこの話のものではない（見せ場を変えたのに、前の宝石だけが映るのを防ぐ）
+    const events = before.story?.events ?? []
+    const dropped = events.filter((e) => (e === before.story?.core && fix?.core !== undefined) || (e === before.story?.end && fix?.end !== undefined) || fix?.off?.includes(toldOf(e))).map(toldOf).join('。')
+    const kept = [...events.filter((e) => !dropped.includes(toldOf(e))).map(toldOf), fix?.core, fix?.end, fix?.place, ...(fixed.story?.cast ?? [fixed.hero]).map((c) => c.ja), input.title, input.lyrics].join('。').normalize('NFKC')
+    const stays = (f: { word: string }) => !f.word || !dropped.includes(f.word) || kept.includes(f.word)
+    ex.props = ex.props.filter(stays)
+    ex.places = ex.places.filter(stays)
+    // 直した文の動きは、見せ場の文でそのまま見えている。似た意味の札（「渡す」に「配る」など）は出さない
+    ex.evidence = ex.evidence.filter((e) => stays(e) && !(e.kind === 'act' && !input.description.normalize('NFKC').includes(e.word)))
     // 直した文にだけ出てくる言葉は、「曲の説明」にあったとは言わない
     ex.evidence = ex.evidence.map((e) => (e.source === 'description' && !input.description.normalize('NFKC').includes(e.word) ? { ...e, source: 'fix' } : e))
     if (fixed.place !== undefined) {
