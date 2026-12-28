@@ -27,6 +27,15 @@ function grab(name: string): string {
   throw new Error(`閉じ括弧が見つからない: ${name}`)
 }
 
+/** 「きょう」を決めた日に固定した Date。new Function の引数 'Date' に渡して使う */
+const dateAt = (y: number, m: number, d: number) =>
+  class extends Date {
+    constructor(...a: unknown[]) {
+      if (a.length) super(...(a as [number]))
+      else super(y, m - 1, d)
+    }
+  }
+
 const src = ['num', 'man', 'payoff', 'yearsText', 'pad2', 'ymPlus'].map(grab).join('\n')
 const api = new Function(`${src}; return { num, man, payoff, yearsText, ymPlus };`)() as {
   num: (v: unknown) => number
@@ -446,11 +455,30 @@ describe('月の並べ替えと取り出し', () => {
 })
 
 describe('ymText / ymPlusMonths', () => {
-  it('今年なら月だけ、ほかの年なら年もつける', () => {
-    const thisYear = new Date().getFullYear()
-    expect(mon.ymText(`${thisYear}-10`)).toBe('10月')
-    expect(mon.ymText(`${thisYear - 1}-10`)).toBe(`${thisYear - 1}年10月`)
-    expect(mon.ymText(`${thisYear}-10`, true)).toBe(`${thisYear}年10月`)
+  const textOn = (y: number, m: number, d: number) =>
+    new Function('Date', ['pad2', 'ymNow', 'ymPlusMonths', 'ymText'].map(grab).join('\n') + '; return ymText;')(
+      dateAt(y, m, d),
+    ) as (ym: string, withYear?: boolean) => string
+
+  it('今年なら月だけ、前の年なら年もつける', () => {
+    const t = textOn(2026, 12, 28)
+    expect(t('2026-12')).toBe('12月')
+    expect(t('2026-01')).toBe('1月')
+    expect(t('2025-10')).toBe('2025年10月')
+    expect(t('2026-10', true)).toBe('2026年10月')
+  })
+
+  it('年が明けても、半年以内の月には年をつけない（1月に見る「12月」は先月のこと）', () => {
+    const t = textOn(2027, 1, 7)
+    expect(t('2026-12')).toBe('12月')
+    expect(t('2026-07')).toBe('7月')
+    expect(t('2026-06')).toBe('2026年6月')
+  })
+
+  it('まだ来ていない月には、今年の月でも年をつける（年の選びまちがいに気づけるように）', () => {
+    expect(textOn(2026, 12, 28)('2027-12')).toBe('2027年12月')
+    expect(textOn(2027, 1, 7)('2027-12')).toBe('2027年12月')
+    expect(textOn(2027, 1, 7)('2027-02')).toBe('2027年2月')
   })
 
   it('形が違えば空（壊れた値を画面に出さない）', () => {
@@ -799,14 +827,7 @@ describe('savingsGainOverPrev・thanText（くらべた相手の月）', () => {
       'Date',
       ['num', 'pad2', 'ymNow', 'ymPlusMonths', 'ymText', 'savingsGainOverPrev', 'thanText'].map(grab).join('\n') +
         '; return { savingsGainOverPrev, thanText };',
-    )(
-      class extends Date {
-        constructor(...a: unknown[]) {
-          if (a.length) super(...(a as [number]))
-          else super(y, m - 1, d)
-        }
-      },
-    ) as {
+    )(dateAt(y, m, d)) as {
       savingsGainOverPrev: (s: object, v: number) => { ym: string; gain: number } | null
       thanText: (ym: string) => string
     }
@@ -829,6 +850,252 @@ describe('savingsGainOverPrev・thanText（くらべた相手の月）', () => {
     expect(dec.thanText('2026-11')).toBe('先月より')
     expect(dec.thanText('2026-09')).toBe('9月より')
     expect(at(2027, 1, 5).thanText('2026-12')).toBe('先月より')
+  })
+})
+
+/* ---------- 月の選びまちがいを防ぐ・直す ---------- */
+interface MonthRow { id: string; ym: string; income: number; sides: Record<string, number>; expense: number }
+interface Book { months: MonthRow[]; sideKinds: object[]; paydays: object[]; skips: Record<string, number> }
+const monthTools = (y: number, m: number, d: number) =>
+  new Function(
+    'Date',
+    'var WHO = { Y:"ゆきこ", M:"まさひろ" }, MAXROWS = 40, MAXHIST = 240, MAXMONTHS = 120, MAXLOG = 1000;' +
+      ['num', 'pad2', 'uid', 'str', 'safeKey', 'ymNow', 'ymPlusMonths', 'ymOf', 'mSide', 'monthHasData', 'monthRow',
+       'sortMonths', 'latestMonth', 'skipKey', 'linkName', 'payLink', 'readLink', 'payProgress', 'monthDone', 'diffLog',
+       'aheadMonths', 'inAhead', 'guessMonth', 'monthFields', 'monthClash', 'moveMonth', 'monthChoices', 'freeMonth',
+       'defaultKinds', 'defaultPaydays', 'kindFor', 'emptyState', 'normalize']
+        .map(grab)
+        .join('\n') +
+      `; return { latestMonth, monthDone, diffLog, aheadMonths, inAhead, guessMonth, monthClash, moveMonth,
+           monthChoices, freeMonth, normalize };`,
+  )(dateAt(y, m, d)) as {
+    latestMonth: (s: object) => MonthRow
+    monthDone: (s: object, m: object) => boolean
+    diffLog: (a: object, b: object, at: string, by: string) =>
+      { what: string; ym: string; from: number; to: number; src?: string }[]
+    aheadMonths: (s: object) => MonthRow[]
+    inAhead: (s: object, link: string) => boolean
+    guessMonth: (ym: string) => string
+    monthClash: (s: object, m: object, to: string) => { key: string; name: string; from: number; to: number }[]
+    moveMonth: (s: object, m: object, to: string, picks?: Record<string, string>) => void
+    monthChoices: (cur: string) => string[]
+    freeMonth: (s: object) => string
+    normalize: (o: object) => Book & { log: { src?: string }[] }
+  }
+const ledger = (...months: object[]) => book(months) as unknown as Book
+
+describe('月の選びまちがい（「2027年12月」に入ってしまった数字）', () => {
+  const dec = monthTools(2026, 12, 28)
+  const jan = monthTools(2027, 1, 7)
+
+  it('年と月を別々に選ぶ欄（type=month）を使わない', () => {
+    // iPhone では年と月が別の輪で回り、月だけ直すと年がずれたまま残る
+    expect(html).not.toMatch(/type:\s*"month"|type="month"/)
+  })
+
+  it('選べる月に、まだ来ていない月は無い。年をまたいでさかのぼれる', () => {
+    const list = dec.monthChoices('2026-12')
+    expect(list.slice(0, 2)).toEqual(['2026-12', '2026-11'])
+    expect(list).toHaveLength(37)
+    expect(new Set(list).size).toBe(list.length)
+    expect(jan.monthChoices('2027-01').slice(0, 3)).toEqual(['2027-01', '2026-12', '2026-11'])
+  })
+  it('古い月を選んでいるときは、そこからさらに1年前まで出す', () => {
+    const list = dec.monthChoices('2023-01')
+    expect(list[list.length - 1]).toBe('2022-01')
+  })
+  it('もう先の月に入っている行を直すときだけ、その月をいちばん上に出す', () => {
+    expect(dec.monthChoices('2027-12').slice(0, 2)).toEqual(['2027-12', '2026-12'])
+  })
+
+  it('「＋ 月を足す」は、今月か、さかのぼって空いている月。先の月は出さない', () => {
+    expect(dec.freeMonth(ledger())).toBe('2026-12')
+    expect(dec.freeMonth(ledger(row('2026-12', 1, {}, 0), row('2026-11', 1, {}, 0)))).toBe('2026-10')
+    expect(jan.freeMonth(ledger(row('2026-12', 1, {}, 0)))).toBe('2027-01')
+  })
+
+  it('上のカードに出す月は、先の月をとばす', () => {
+    const s = ledger(row('2026-11', 45, {}, 39), row('2026-12', 46, {}, 38), row('2027-12', 0, { kyt: 2.3 }, 0))
+    expect(dec.latestMonth(s).ym).toBe('2026-12')
+    expect(dec.latestMonth(ledger(row('2027-12', 0, { kyt: 2.3 }, 0))).ym).toBe('')
+  })
+
+  it('先の月のうち、数字の入っているものだけを見つける', () => {
+    const s = ledger(row('2026-12', 46, {}, 38), row('2027-01', 0, {}, 0), row('2027-12', 0, { kyt: 2.3 }, 0))
+    expect(dec.aheadMonths(s).map((x) => x.ym)).toEqual(['2027-12'])
+    expect(dec.inAhead(s, 'kyt')).toBe(true)
+    expect(dec.inAhead(s, 'income')).toBe(false)
+  })
+
+  it('ほんとうの月の見当。年だけのずれは同じ月へ、来月は今月へ', () => {
+    expect(dec.guessMonth('2027-12')).toBe('2026-12')
+    expect(dec.guessMonth('2027-10')).toBe('2026-10')
+    expect(dec.guessMonth('2028-12')).toBe('2026-12')
+    expect(dec.guessMonth('2027-01')).toBe('2026-12') // 入金日を過ぎると来月が出ていたころの名残り
+    expect(jan.guessMonth('2027-12')).toBe('2026-12') // 年が明けてからでも合う
+    expect(dec.guessMonth('2026-11')).toBe('2026-11')
+  })
+
+  it('移す先がまだ無ければ、行ごと付けかえる', () => {
+    const s = ledger(row('2026-11', 45, {}, 39), row('2027-12', 46, { kyt: 2.3 }, 38))
+    dec.moveMonth(s, s.months[1], '2026-12')
+    expect(s.months.map((x) => [x.ym, x.income, x.sides.kyt, x.expense])).toEqual([
+      ['2026-11', 45, undefined, 39],
+      ['2026-12', 46, 2.3, 38],
+    ])
+  })
+  it('移す先があれば、空いている欄だけを埋める。同じ金額は二重に足さない', () => {
+    const s = ledger(row('2026-12', 46, { khm: 1 }, 38), row('2027-12', 46, { kyt: 2.3 }, 0))
+    expect(dec.monthClash(s, s.months[1], '2026-12')).toEqual([])
+    dec.moveMonth(s, s.months[1], '2026-12')
+    expect(s.months).toHaveLength(1)
+    expect(s.months[0]).toMatchObject({ ym: '2026-12', income: 46, sides: { kyt: 2.3, khm: 1 }, expense: 38 })
+  })
+  it('ちがう金額がぶつかったら知らせ、選んだほうを残す。選んでいなければ、もとからあるほう', () => {
+    const make = () => ledger(row('2026-12', 45, { kyt: 2 }, 38), row('2027-12', 46, { kyt: 2.3 }, 0))
+    const s = make()
+    expect(dec.monthClash(s, s.months[1], '2026-12')).toEqual([
+      { key: 'income', name: '本業の収入', from: 46, to: 45 },
+      { key: 'kyt', name: 'YouTube', from: 2.3, to: 2 },
+    ])
+    dec.moveMonth(s, s.months[1], '2026-12', { income: 'to', kyt: 'from' })
+    expect(s.months[0]).toMatchObject({ income: 45, sides: { kyt: 2.3 }, expense: 38 })
+    const t = make()
+    dec.moveMonth(t, t.months[1], '2026-12')
+    expect(t.months[0]).toMatchObject({ income: 45, sides: { kyt: 2 } })
+  })
+
+  it('先の月には、数字がそろっていても「済」を押さない', () => {
+    const m = row('2027-12', 46, {}, 38)
+    expect(dec.monthDone(ledger(m), m)).toBe(false)
+  })
+
+  const at = '2026-12-28T04:00:00.000Z'
+  it('記録は、移したことが分かる1行になる（「消えた」「入った」の2行にしない）', () => {
+    const a = ledger(row('2026-12', 45, {}, 38), row('2027-12', 0, { kyt: 2.3 }, 0))
+    const b = ledger(row('2026-12', 45, { kyt: 2.3 }, 38))
+    expect(dec.diffLog(a, b, at, '').map((e) => [e.ym, e.what, e.from, e.to, e.src])).toEqual([
+      ['2026-12', 'YouTube', 0, 2.3, '2027-12'],
+    ])
+  })
+  it('もとからあるほうを残したときは、先の月から消えたことを残す', () => {
+    const a = ledger(row('2026-12', 45, {}, 38), row('2027-12', 46, {}, 0))
+    const b = ledger(row('2026-12', 45, {}, 38))
+    expect(dec.diffLog(a, b, at, '').map((e) => [e.ym, e.from, e.to, e.src])).toEqual([['2027-12', 46, 0, undefined]])
+  })
+  it('ふつうに月を消したときは、別の月に同じ金額が入っても「移した」にしない', () => {
+    const a = ledger(row('2026-10', 45, {}, 0))
+    const b = ledger(row('2026-12', 45, {}, 0))
+    expect(dec.diffLog(a, b, at, '').map((e) => [e.ym, e.from, e.to, e.src])).toEqual([
+      ['2026-10', 45, 0, undefined],
+      ['2026-12', 0, 45, undefined],
+    ])
+  })
+
+  it('読みこむとき、先の月の空の行だけを捨てる。数字のある行と、記録のもとの月は残す', () => {
+    const s = dec.normalize({
+      ...book([row('2026-12', 0, {}, 0), row('2027-01', 0, {}, 0), row('2027-12', 0, { kyt: 2.3 }, 0)]),
+      log: [
+        { at, by: 'M', kind: 'side', what: 'YouTube', ym: '2026-12', from: 0, to: 2.3, src: '2027-12' },
+        { at, by: '', kind: 'side', what: 'YouTube', ym: '2026-12', from: 0, to: 1, src: '<b>' },
+      ],
+    })
+    expect(s.months.map((x) => x.ym)).toEqual(['2026-12', '2027-12'])
+    expect(s.log.map((e) => e.src)).toEqual(['2027-12', undefined])
+  })
+})
+
+/* ---------- ほかのアプリから戻ってきたときの読み直し ---------- */
+describe('reloadFromServer / catchUp（打った数字を、あとから届いた中身で消さない）', () => {
+  /* 通信と暗号化は偽物に差しかえ、読み直しの本物だけを動かす。
+     小さな画面は、開いたときの state をつかむ（本物の openPayInput などと同じ） */
+  const make = () =>
+    new Function(`
+      var state = { v:0 }, published = clone(state), localOnly = false, cryptoKey = {}, authToken = "t";
+      var dirty = false, locked = false, edits = 0, serverRev = 1, publishedRev = 1, route = "home";
+      var openSheetEl = null, catchLater = false, waiting = [], toasts = [], renders = 0, held = null;
+      var window = { confirm: function(){ return true; } };
+      function normalize(d){ return clone(d); } function clearDraft(){} function writeDraft(){}
+      function paintSaveBar(){} function writeLocalVault(){} function unlockScroll(){}
+      function render(){ renders++; } function toast(m){ toasts.push(m); }
+      function unseal(doc){ return Promise.resolve(doc.body); }
+      function apiGet(){ return new Promise(function(ok){ waiting.push(ok); }); }
+      ${['clone', 'markDirty', 'reloadFromServer', 'catchUp', 'closeSheet'].map(grab).join('\n')}
+      function tick(){ return new Promise(function(r){ setTimeout(r, 5); }); }
+      return {
+        back: catchUp, byHand: function(){ reloadFromServer(false); },
+        open: function(){ held = state; openSheetEl = { remove: function(){} }; },
+        close: function(){ closeSheet(); return tick(); },
+        decide: function(n){ held.v = n; markDirty(); closeSheet(); return tick(); },
+        type: function(n){ state.v = n; markDirty(); },
+        saved: function(rev){ published = clone(state); dirty = false; serverRev = publishedRev = rev; },
+        lock: function(){ cryptoKey = null; locked = true; state = { v:-1 }; },
+        go: function(r){ route = r; },
+        reply: function(rev, v){ waiting.shift()({ rev: rev, body: { v: v } }); return tick(); },
+        look: function(){ return { v: state.v, rev: serverRev, dirty: dirty, asking: waiting.length, renders: renders, toasts: toasts }; }
+      };`)() as {
+      back: () => void; byHand: () => void; open: () => void; close: () => Promise<void>
+      decide: (n: number) => Promise<void>; type: (n: number) => void; saved: (rev: number) => void
+      lock: () => void; go: (r: string) => void; reply: (rev: number, v: number) => Promise<void>
+      look: () => { v: number; rev: number; dirty: boolean; asking: number; renders: number; toasts: string[] }
+    }
+
+  it('相手が保存していれば、戻ったときに新しい中身になる', async () => {
+    const a = make()
+    a.back(); await a.reply(2, 7)
+    expect(a.look()).toMatchObject({ v: 7, rev: 2, dirty: false })
+  })
+
+  it('小さな画面を開いたまま戻ったら待つ。打って決めた数字は残り、読み直しで消えない', async () => {
+    const a = make()
+    a.open(); a.back()
+    expect(a.look().asking).toBe(0)
+    await a.decide(5)
+    expect(a.look()).toMatchObject({ v: 5, dirty: true, asking: 0 }) // 書きかけがあるので読み直さない
+  })
+  it('決めずに閉じたら、待たせていた読み直しをする', async () => {
+    const a = make()
+    a.open(); a.back(); await a.close()
+    expect(a.look().asking).toBe(1)
+    await a.reply(2, 7)
+    expect(a.look()).toMatchObject({ v: 7, rev: 2 })
+  })
+
+  it('返事を待つあいだに画面を開いても、つかんでいる中身を入れかえない', async () => {
+    const a = make()
+    a.back(); a.open(); await a.reply(2, 7)
+    expect(a.look()).toMatchObject({ v: 0, rev: 1 })
+    await a.decide(5)
+    expect(a.look()).toMatchObject({ v: 5, rev: 1, dirty: true }) // 古い版番号のまま送るので、サーバーがぶつかりを教えてくれる
+  })
+  it('返事を待つあいだに打った数字を消さない。手で読み込んだときは、そう知らせる', async () => {
+    const a = make()
+    a.back(); a.type(5); await a.reply(2, 7)
+    expect(a.look()).toMatchObject({ v: 5, rev: 1, dirty: true, toasts: [] })
+    const b = make()
+    b.byHand(); b.type(5); await b.reply(2, 7)
+    expect(b.look()).toMatchObject({ v: 5, toasts: ['書きかえている途中なので、読み込まなかった'] })
+  })
+  it('返事を待つあいだに保存まで済んだら、ひと足おそい古い中身にもどさない', async () => {
+    const a = make()
+    a.back(); a.type(5); a.saved(2); await a.reply(1, 0)
+    expect(a.look()).toMatchObject({ v: 5, rev: 2, dirty: false })
+  })
+  it('返事を待つあいだに鍵がかかったら、中身を入れない', async () => {
+    const a = make()
+    a.back(); a.lock(); await a.reply(2, 7)
+    expect(a.look().v).toBe(-1)
+  })
+
+  it('ホームは戻るたびに描き直す（ひとことと日付のため）。入力画面は、相手の保存があったときだけ', async () => {
+    const a = make()
+    a.back(); await a.reply(1, 0)
+    expect(a.look().renders).toBe(1)
+    const b = make()
+    b.go('edit'); b.back(); await b.reply(1, 0)
+    expect(b.look().renders).toBe(0) // 押してある欄から外れないように
+    b.back(); await b.reply(2, 7)
+    expect(b.look()).toMatchObject({ v: 7, renders: 1 })
   })
 })
 
