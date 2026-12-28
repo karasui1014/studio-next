@@ -84,20 +84,21 @@ export type ShotText = Pick<MvShot, 'scene' | 'composition' | 'cameraMove' | 'ac
 
 /** そのカットに出る人。hero と other は参照画像がある人、someone は通りすがりの人など */
 export type Cast = 'none' | 'hero' | 'other' | 'both' | 'someone'
-export interface CastPerson { id: 'hero' | 'other'; name: string }
+/** ref は参照画像の id。3人目からは other2, other3 … */
+export interface CastPerson { id: 'hero' | 'other'; name: string; ref?: string }
 
 /** この企画に出てくる人。名前は「人物・色・画風の設定」と参照画像から取る */
 export function castOf(detail: Pick<MvPlanDetail, 'consistency' | 'references'>): CastPerson[] {
   const hero = detail.consistency.characters.trim()
   if (!hero || hero === '人物なし') return []
-  const other = detail.references?.find((r) => r.id === 'other')
-  return [{ id: 'hero', name: hero }, ...(other ? [{ id: 'other' as const, name: other.name }] : [])]
+  const others = (detail.references ?? []).filter((r) => /^other\d*$/.test(r.id))
+  return [{ id: 'hero', name: hero }, ...others.map((r) => ({ id: 'other' as const, name: r.name, ref: r.id }))]
 }
 
 export function castOfShot(shot: Pick<MvShot, 'subject' | 'refIds'>): Cast {
   if (shot.subject !== 'human' && shot.subject !== 'animal') return 'none'
   const hero = shot.refIds?.includes('hero') ?? true
-  const other = shot.refIds?.includes('other') ?? false
+  const other = shot.refIds?.some((r) => r.startsWith('other')) ?? false
   return hero && other ? 'both' : hero ? 'hero' : other ? 'other' : 'someone'
 }
 
@@ -107,6 +108,13 @@ function namesOf(p: CastPerson): string[] {
   const full = p.name.split(/[、,。（(\n]/)[0].trim()
   const tail = full.match(/[一-龯々]+$|[ァ-ヴー]+$|[^の]+$/)?.[0] ?? ''
   return [...new Set([full, full.split('の').pop() ?? '', tail])].filter(Boolean)
+}
+
+/** 主役のほかの人のうち、その文に名前が出てくる人の参照画像。1人しかいなければ、その人 */
+function otherRefs(scene: string, people: CastPerson[]): string[] {
+  const others = people.filter((p) => p.id === 'other')
+  const named = others.filter((p) => namesOf(p).some((n) => scene.includes(n)))
+  return (named.length > 0 ? named : others.slice(0, 1)).map((p) => p.ref ?? 'other')
 }
 
 /** 書いた文から、だれが出るかを読む。分からないときは null（いまのままにする） */
@@ -126,13 +134,15 @@ export function readCast(scene: string, people: CastPerson[]): Cast | null {
 const isAuto = (s: MvShot, v: string | undefined) => !v || (s.en !== undefined && Object.hasOwn(s.en, v))
 
 /** 出る人・場面・構図が変わったあと、参照・演技・終わりの状態を合わせ直す */
-function refit(before: MvShot, next: MvShot, cast: Cast, creature: boolean, keep: { acting: boolean; endState: boolean }): MvShot {
+function refit(before: MvShot, next: MvShot, cast: Cast, creature: boolean, keep: { acting: boolean; endState: boolean }, cast2: CastPerson[] = []): MvShot {
   if (before.subject === 'abstract') return next
   const human = cast !== 'none'
   const out: MvShot = { ...next }
-  if (cast !== castOfShot(before)) {
-    const people = cast === 'both' ? ['hero', 'other'] : cast === 'hero' || cast === 'other' ? [cast] : []
-    out.refIds = [...people, ...(before.refIds ?? []).filter((x) => x !== 'hero' && x !== 'other')]
+  const isPerson = (x: string) => x === 'hero' || /^other\d*$/.test(x)
+  const others = cast === 'both' || cast === 'other' ? otherRefs(next.scene, cast2) : []
+  const people = [...(cast === 'both' || cast === 'hero' ? ['hero'] : []), ...(cast === 'both' || cast === 'other' ? (others.length > 0 ? others : ['other']) : [])]
+  if (cast !== castOfShot(before) || (cast2.length > 2 && next.scene !== before.scene && others.length > 0)) {
+    out.refIds = [...people, ...(before.refIds ?? []).filter((x) => !isPerson(x))]
     out.subject = !human ? 'place' : creature && cast === 'hero' ? 'animal' : 'human'
     if (!human) out.singing = undefined
   }
@@ -175,7 +185,7 @@ export function setShotText(shots: MvShot[], id: string, text: Partial<ShotText>
     const who = cast ?? (changed ? readCast(next.scene, people) ?? now : now)
     if (!changed && who === now && next.composition === s.composition) return next
     const wrote = (key: 'acting' | 'endState') => key in text && (text[key] || undefined) !== (s[key] || undefined)
-    return refit(s, next, who, creature, { acting: wrote('acting'), endState: wrote('endState') })
+    return refit(s, next, who, creature, { acting: wrote('acting'), endState: wrote('endState') }, people)
   })
 }
 

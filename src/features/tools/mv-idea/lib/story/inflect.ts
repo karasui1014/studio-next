@@ -20,6 +20,8 @@ export interface Reading {
   passive: boolean
   /** 「〜ている」 */
   going: boolean
+  /** 「飛ぼうとする」。まだできていない */
+  trying?: boolean
 }
 
 /** あ・い・う・え・お段 */
@@ -72,6 +74,8 @@ function formsOf(plain: string, cls: VerbClass = classOf(plain)): Forms {
 /** 「追いかけ、」のように、文を次へつなぐ形 */
 export const continuative = (plain: string): string => formsOf(plain).i
 export const teForm = (plain: string): string => formsOf(plain).te
+/** 「飛ぶ」→「飛ぼうとする」 */
+export const attempt = (plain: string): string => `${formsOf(plain).o}うとする`
 export const negative = (plain: string): string => (plain === 'ある' ? 'ない' : `${formsOf(plain).a}ない`)
 
 /** 「て」のうしろに付いて、意味を少しだけ変える言葉 */
@@ -148,6 +152,9 @@ export function readConjugation(text: string, at: number, plain: string, cls: Ve
     if (h) out.push(h)
   }
   if (has(`${f.e}ば`)) out.push({ ...NONE, end: at + f.e.length + 1, form: 'cond', link: 'ば' })
+  // 「飛ぼうとして」。やってみている途中
+  const trying = has(`${f.o}う`) ? text.slice(at + f.o.length + 1).match(/^と(しても|して|する|した|し(?=[、。]))/)?.[0] : undefined
+  if (trying) out.push({ ...NONE, end: at + f.o.length + 1 + trying.length, form: /して|し$/.test(trying) ? 'te' : 'plain', link: '', trying: true })
   if (has(`${f.o}う`)) out.push({ ...NONE, end: at + f.o.length + 1, form: 'will', link: '' })
   if (depth === 0) {
     // 受け身（追われる）と、「〜できる」（会える）。どちらも、うしろは一段で活用する
@@ -191,6 +198,8 @@ export function guessVerb(text: string, at: number, startsNoun: (i: number) => b
   const found: { plain: string; reading: Reading; rank: number }[] = []
   for (let n = 0; n <= Math.min(2, tail.length); n++) {
     const stem = run + tail.slice(0, n)
+    // 「友達ができる」「雨がやむ」の「が」は助詞。「上がる」「曲がる」のような1字の動詞だけが、続きを読める
+    if (n > 0 && /^[がはをもと]/.test(tail) && !/^[上下曲転広繋拡挙塞仕]が/.test(stem)) break
     const last = stem.slice(-1)
     // 「母に、」「夜で、」の助詞を、動詞の送りがなと読まない
     if (n > 0 && !/^[にでへ]$/.test(tail.slice(0, n)) && (I_ROW.test(last) || E_ROW.test(last))) {
@@ -208,7 +217,9 @@ export function guessVerb(text: string, at: number, startsNoun: (i: number) => b
       if (!hit) continue
       const doubt = /^っ/.test(text.slice(at + stem.length)) ? (c === 'つ' ? (TSU.test(stem) ? 0 : 3) : c === 'う' ? (U.test(stem) ? 0 : 2) : 1)
         : /^ん/.test(text.slice(at + stem.length)) ? (c === 'ぶ' ? (BU.test(stem) ? 0 : 2) : c === 'む' ? (MU.test(stem) ? 0 : 1) : 3) : 0
-      found.push({ ...hit, rank: n + doubt * 0.1 })
+      // 「辞めた」は「辞む」の「できる」の形ではなく「辞める」
+      const can = E_ROW.test(text[at + stem.length] ?? '') && !text.startsWith('ば', at + stem.length + 1) ? 1 : 0
+      found.push({ ...hit, rank: n + doubt * 0.1 + can })
     }
   }
   // 「化粧をして」は「化粧をす」ではなく「化粧をする」

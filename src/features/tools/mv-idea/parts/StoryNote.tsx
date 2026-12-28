@@ -1,0 +1,57 @@
+import { cn } from '@/core/ui/cn'
+import type { MvStory } from '../lib/types'
+import { accentText, buttonClass } from './common'
+
+const ROLE: Record<MvStory['steps'][number]['role'], string> = {
+  past: '昔のこと', before: '見せ場の前', peak: '見せ場', then: '見せ場のあと', end: 'おわり',
+}
+
+/**
+ * 説明から読み取った話。3案とも、この話を見せるので、案より先に確かめてもらう。
+ * 読めなかった文は黙って捨てず、そのまま見せて、書き直し方を出す。
+ */
+export function StoryNote({ story, unused, onWriteMore }: { story?: MvStory; unused?: string[]; onWriteMore: () => void }) {
+  // 前の形で保存した企画には、話の記録が無い。「読めなかった」とは言わない
+  if (!story && !unused) return null
+  const left = unused ?? []
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <h3 className="text-[13.5px] font-bold">{story?.from === 'lyrics' ? '歌詞から読み取った話' : '読み取った話'}</h3>
+      {story ? (
+        <>
+          <p className="mt-1.5 text-[14px] font-semibold leading-relaxed">{story.gist}</p>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">3案とも、この話を見せます。違うのは、見せ方です。</p>
+          <ol className="mt-2.5 space-y-1.5">
+            {story.steps.map((s, i) => (
+              <li key={`${i}-${s.text}`} className="flex flex-col text-[12.5px] leading-relaxed sm:flex-row sm:gap-2.5">
+                <span className={cn('shrink-0 text-[11px] font-semibold leading-relaxed sm:w-[5.5rem] sm:pt-px', s.role === 'peak' ? accentText : 'text-muted-foreground')}>{ROLE[s.role]}</span>
+                <span className={cn('min-w-0', s.role === 'peak' && 'font-semibold')}>{s.text}</span>
+              </li>
+            ))}
+          </ol>
+          {story.sounds.length > 0 && (
+            <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
+              「{story.sounds.join('」「')}」は音のこととして読んだので、画面には出していません。
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
+          「だれが、何をする」が見つからなかったので、曲の雰囲気から組んでいます。
+          「少年が、駅で手紙を読む」のように1文足すと、その場面が見せ場になります。
+        </p>
+      )}
+      {left.length > 0 && (
+        <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-[12.5px] leading-relaxed">
+          <p className="font-bold">この部分は、使えていません</p>
+          <ul className="mt-1 space-y-0.5">{left.map((u) => <li key={u}>・{u}</li>)}</ul>
+          <p className="mt-1.5">
+            「だれが、どこで、何をする」の形に書き直すと、使えるようになります。
+            たとえば「返事は来ない」なら「女性が、空の郵便受けをのぞく」のように、目に見える動きで書いてください。
+          </p>
+          <button type="button" className={cn(buttonClass, 'mt-2 bg-card')} onClick={onWriteMore}>曲の説明を書き直す</button>
+        </div>
+      )}
+    </div>
+  )
+}

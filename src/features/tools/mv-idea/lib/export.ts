@@ -63,6 +63,7 @@ function consistencyBlock(detail: MvPlanDetail): string {
   // 決めていない項目は書かない。「髪型: 」だけの行が並ぶと、渡された人が迷う
   const rows: [string, string][] = [
     ['登場人物', c.characters],
+    ['2人目の見た目', c.other ?? ''],
     ['年齢層', c.ageRange],
     ['髪型', c.hair],
     ['衣装', c.outfit],

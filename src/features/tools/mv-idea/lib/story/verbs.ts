@@ -115,6 +115,8 @@ export const VERBS: VerbDef[] = [
     after: ['A:最後の形のまま、ぴたりと止まる|freezes in the final pose', 'AB:最後の形のまま、ぴたりと止まる|freeze together in the final pose'] }),
   verb('talk', '話す 話しかける 語り合う 語る 語りかける しゃべる おしゃべりする 話し合う 会話する 語り明かす', 'talks{w: with }{t: to }{o: about }', { rel: true,
     alts: ['AB:向かい合って、うなずき合う|face each other and nod', 'B:だまって、話を聞いている|listens without a word'], after: ['AB:同時に、ふっと笑う|smile at the same moment'] }),
+  verb('come', '来る やって来る やってくる', 'comes{t: to }{w: with }', { big: false,
+    before: ['-:遠くから、足音が近づいてくる|footsteps draw closer from far away'], alts: ['A:少し先で足を止めて、こちらを見る|stops a few steps away and looks this way'], after: ['A:小さく、頭を下げる|gives a small bow of the head'] }),
   verb('call', '呼ぶ 呼びかける 声をかける 声を掛ける 名前を呼ぶ 電話する 電話をかける', 'calls out to {o|}{t|someone}', { rel: true,
     alts: ['A:口もとに手をそえて、もう一度呼ぶ|cups a hand to the mouth and calls again', 'B:呼ばれて、ふり返る|turns around at the call'], after: ['A:返事を待って、じっと耳をすます|listens closely for an answer'] }),
   verb('laughwith', '笑い合う 笑いあう 笑う わらう 微笑む ほほえむ ほほ笑む ふざけ合う', 'laughs{w: with }', { rel: false,
@@ -141,6 +143,10 @@ export const VERBS: VerbDef[] = [
     alts: ['A:はずむように、走りまわる|runs around with a bounce', 'AB:追いかけ合って、笑う|chase each other, laughing'], after: ['A:息を切らして、笑う|laughs, out of breath'] }),
   verb('give', '渡す 手渡す 贈る プレゼントする あげる 届ける 差し出す さし出す 送る 配る 配達する 分け合う 分ける わたす とどける くばる 返す 託す 残す', 'gives {o|it}{t: to }{w: with }', { rel: true,
     before: ['A:{o}を、両手で大事に持っている|holds {o} carefully in both hands'], alts: ['B:{o}を受け取って、顔を上げる|receives {o} and looks up', '-:手から手へ、{o}がわたる|{o} passes from hand to hand'], after: ['A:からになった手を、そっとにぎる|gently closes an empty hand'] }),
+  verb('water', '水をやる 水をあげる 水やりをする 水やりする', 'waters {t|the flowers}', {
+    before: ['A:じょうろに、水をためる|fills a watering can'], alts: ['-:葉っぱの上を、しずくがすべる|a drop of water slides down a leaf', 'A:しゃがんで、土の色を確かめる|crouches down and looks closely at the soil'], after: ['A:じょうろを置いて、芽をながめる|sets the watering can down and gazes at the little plant'] }),
+  verb('feed', 'えさをやる えさをあげる 餌をやる 餌をあげる エサをやる エサをあげる ごはんをあげる ごはんをやる', 'feeds {t|the little one}', {
+    before: ['A:器を持って、そっと近づく|comes closer with a bowl in both hands'], alts: ['A:食べるようすを、しゃがんで見守る|crouches down and watches the eating'], after: ['A:からになった器を、手に取る|picks up the empty bowl'] }),
   verb('receive', '受け取る もらう 受けとる 受け止める 受けとめる キャッチする 受け継ぐ 譲り受ける', 'receives {o|it}{f: from }{t: from }', { rel: true,
     alts: ['A:受け取った{o}を、じっと見る|looks closely at {o}', '-:手から手へ、{o}がわたる|{o} passes from hand to hand'], after: ['A:{o}を、胸に当てる|presses {o} to the chest'] }),
   verb('deceive', 'だます 騙す 裏切る 傷つける うらぎる 見捨てる 置いていく 置き去りにする', 'betrays {o|someone}', { rel: true,
@@ -161,6 +167,8 @@ export const VERBS: VerbDef[] = [
     alts: ['B:気づかずに、横を向いている|looks the other way, unaware', 'A:胸に手を当てて、うつむく|puts a hand to the chest and looks down'], after: ['A:思いきって、一歩前へ出る|gathers courage and takes a step forward'] }),
   verb('teach', '教える 教わる 習う 導く 連れていく 連れて行く 案内する 励ます 応援する 誘う つれていく 連れ出す 連れだす', 'leads {o|}{t|} on', { rel: true,
     show: '{p}{v}|guides {o|}{t|}{w|} by example', alts: ['A:ふり返って、手まねきする|turns back and beckons', 'B:うなずいて、あとに続く|nods and follows'], after: ['AB:並んで、前を見る|look ahead, side by side'] }),
+  verb('age', '年をとる 年を取る 年老いる 老いる', 'grows old', { state: false, show: '{p}{v}|moves more slowly than before, grown old',
+    before: ['A:前より、ゆっくり歩く|walks more slowly than before'], alts: ['A:日なたで、静かに目を細める|narrows the eyes quietly in the sun'], after: ['A:そばに寄って、体をあずける|comes close and leans in'] }),
   verb('raise', '育てる 世話をする 世話する 面倒を見る', 'takes care of {o|it}', { state: true,
     alts: ['A:{o}に、顔を近づける|brings the face close to {o}', '-:{o}に、やわらかい光が当たる|soft light falls on {o}'], after: ['A:{o}を見て、うれしそうに笑う|looks at {o} and smiles with joy'] }),
   verb('carryback', 'おんぶする 背負う おぶう 肩車する 乗せる 抱える 抱っこする だっこする かつぐ', 'carries {o|it}{t: on }', { state: true,
@@ -189,7 +197,7 @@ export const VERBS: VerbDef[] = [
   verb('ride', '乗る 乗りこむ 乗り込む 飛び乗る 運転する こぐ 漕ぐ 走らせる 飛ばす ドライブする 車を走らせる またがる のる', 'rides {t|}{o|}{w: with }', { path: true, state: true,
     alts: ['A:流れる景色のほうへ、顔を向ける|turns toward the passing scenery', '-:外の光が、手もとを流れていく|outside light flows over the hands'], after: ['A:少しだけ前のめりになって、先を見る|leans forward a little and looks ahead'] }),
   verb('fly', '飛ぶ 飛び立つ 飛びたつ 舞い上がる 羽ばたく はばたく 飛んでいく とぶ 飛び回る 空を飛ぶ', 'flies{o: across }{t: toward }{w: with }', { big: true, path: true,
-    before: ['A:両腕を広げて、風を受ける|spreads both arms and catches the wind'], alts: ['A:足が、地面からふわりとはなれる|the feet lift lightly off the ground', '-:小さくなった地上を、影がすべっていく|a shadow glides over the shrinking ground below'], after: ['A:風の中で、目を細める|narrows the eyes in the wind'] }),
+    before: ['A:両腕を広げて、風を受ける|spreads both arms and catches the wind'], alts: ['A:地面から、ふわりとはなれる|lifts lightly off the ground', '-:小さくなった地上を、影がすべっていく|a shadow glides over the shrinking ground below'], after: ['A:風の中で、目を細める|narrows the eyes in the wind'] }),
   verb('jump', '跳ぶ 飛び越える 飛びこむ 飛び込む ジャンプする 飛び跳ねる はねる 飛び降りる ダイブする 乗り越える 越える こえる 超える', 'leaps{o: over }{t: into }', { big: true,
     before: ['A:助走をつけて、ふみ切る|takes a run-up and pushes off'], alts: ['A:空中で、体をのばす|stretches out in midair'], after: ['A:着地して、顔を上げる|lands and lifts the face'] }),
   verb('swim', '泳ぐ もぐる 潜る およぐ 漂う ただよう 沈んでいく', 'swims{o: through }{t: down into }{w: with }', { path: true,
@@ -240,13 +248,13 @@ export const VERBS: VerbDef[] = [
   verb('burn', '燃やす 焼き払う', 'burns {o|it}', { big: true, alts: ['-:{o}が、端から火に包まれる|{o} catches fire from the edge'], after: ['A:火を見つめたまま、動かない|does not move, watching the fire'] }),
   verb('break', '壊す こわす 破る 砕く 割る ぶち壊す 引き裂く 叩き割る 破り捨てる 打ち破る 突き破る 断ち切る', 'breaks {o|it}', { big: true, before: ['A:{o}を、強い目で見る|looks hard at {o}'], alts: ['-:{o}に、ひびが走る|a crack runs through {o}'], after: ['A:肩で息をして、立っている|stands there, breathing hard'] }),
   verb('fix', '直す なおす 修理する 磨く 洗う 拭く 掃除する 片づける 片付ける 塗る 手入れする', 'mends {o|it}', { state: true, show: '{p}{v}|works carefully on {o|it}', alts: ['-:{o}が、少しずつきれいになる|{o} slowly comes clean'], after: ['A:手を止めて、出来をたしかめる|stops and checks the work'] }),
-  verb('throw', '投げる 投げこむ 投げ込む 投げ捨てる 捨てる なげる 流す 放つ 飛ばしてやる シュートする 蹴る 打つ シュートを打つ 埋める', 'throws {o|it}{t: to }', { big: true, show: '{p}{v}|throws {o|it}{t: to |}', before: ['A:{o}を、じっと見る|looks hard at {o}'], alts: ['-:{o}が、弧をえがいて遠ざかる|{o} arcs away into the distance'], after: ['A:投げたほうを、見つづける|keeps looking where it went'] }),
+  verb('throw', '投げる 投げこむ 投げ込む 投げ捨てる 捨てる なげる 流す 放つ 飛ばしてやる 蹴る 打つ 埋める', 'throws {o|it}{t: to }', { big: true, show: '{p}{v}|throws {o|it}{t: to |}', before: ['A:{o}を、じっと見る|looks hard at {o}'], alts: ['-:{o}が、弧をえがいて遠ざかる|{o} arcs away into the distance'], after: ['A:投げたほうを、見つづける|keeps looking where it went'] }),
   verb('buy', '買う 選ぶ えらぶ 売る', 'chooses {o|something}', { alts: ['A:{o}を手にとって、うれしそうに見る|picks up {o} and looks at it with joy'], after: ['A:{o}を大事に持って、歩きだす|walks off, holding {o} with care'] }),
   verb('putaway', 'おさめる 収める 納める 戻す', 'puts {o|it} away{t: into }', { alts: ['-:{o}に、最後の光が当たる|a last light falls on {o}'] }),
   verb('take', '撮る 写真を撮る とる 録る 写す カメラを向ける 撮り続ける', 'takes a photo of {o|the scene}', { alts: ['A:片目を閉じて、ねらいを定める|closes one eye and frames the shot'], after: ['A:カメラを下ろして、同じほうを見る|lowers the camera and looks the same way'] }),
   verb('wear', '着る 着替える かぶる はく 履く まとう 羽織る つける 脱ぐ 身にまとう 着飾る 結ぶ しめなおす', 'puts on {o|it}', { show: '{p}{v}|has {o|it} on', state: true, alts: ['-:{o}が、光の中でゆれる|{o} sways in the light', 'A:{o}に、そっと手をふれる|touches {o} lightly'], after: ['A:前を向いて、背すじをのばす|faces forward and straightens the back'] }),
   verb('umbrella', '傘をさす 差す さす 傘を差す 傘をひらく', 'holds up {o|an umbrella}', { state: true, alts: ['-:傘のふちから、しずくが落ちる|drops fall from the edge of the umbrella'], after: ['A:傘を少しかたむけて、上を見る|tilts the umbrella and looks up'] }),
-  verb('carry', '運ぶ はこぶ 引く 引きずる 押す 並べる ならべる 飾る 集める あつめる 積む 置く 供える 植える 埋めて植える 包む', 'carries {o|it}{t: to }', { state: true, show: '{p}{v}|handles {o|it} with care{t: at }', alts: ['-:{o}が、少しずつふえていく|{o} slowly adds up', 'A:{o}を、ていねいに置く|sets {o} down with care'], after: ['A:一歩さがって、ながめる|steps back and looks'] }),
+  verb('carry', '運ぶ はこぶ 引く 引きずる 押す 並べる ならべる 飾る 集める あつめる 積む 植える 埋めて植える 包む', 'carries {o|it}{t: to }', { state: true, show: '{p}{v}|handles {o|it} with care{t: at }', alts: ['-:{o}が、少しずつふえていく|{o} slowly adds up', 'A:{o}を、ていねいに置く|sets {o} down with care'], after: ['A:一歩さがって、ながめる|steps back and looks'] }),
   verb('stretch', '手をのばす 手を伸ばす 手を差し伸べる 手をさしのべる のばす 伸ばす つかもうとする', 'reaches out{t: toward }{o: }', { show: '{p}{v}|reaches a hand out{t: toward }', alts: ['-:のびた手の先に、光がある|there is light beyond an outstretched hand'], after: ['A:のばした手を、にぎりしめる|closes the outstretched hand'] }),
   // ------------------------------------------------------------ 表情・声・心
   verb('shout', '叫ぶ 叫び続ける 叫びつづける シャウトする 吠える ほえる 絶叫する 声を張り上げる さけぶ', 'shouts{t: at }{o: }', { big: true, show: '{p}{v}|shouts with everything they have{t: toward }', before: ['A:下を向いて、大きく息をすう|looks down and draws a deep breath'], alts: ['A:体を折るようにして、声を出しきる|bends forward, letting the voice out completely'], after: ['A:声を出しきって、息をはく|breathes out, the voice spent'] }),
@@ -262,6 +270,7 @@ export const VERBS: VerbDef[] = [
   verb('getlost', 'はぐれる 離れてしまう 見えなくなる', 'gets separated{w: from }', { rel: true,
     before: ['A:人のあいだで、足を止める|stops among the passing people'], alts: ['A:左右を見て、だれかを探す|looks left and right, searching for someone'], after: ['A:ひとりで、立ちつくす|stands there alone'] }),
   verb('sleep', '眠る 寝る ねむる 眠りにつく うたた寝する 昼寝する 眠りに落ちる 眠り続ける 居眠りする', 'sleeps{w: beside }{t: in }', { state: true, alts: ['-:寝息に合わせて、影がゆっくり動く|a shadow moves slowly with each sleeping breath', 'A:寝返りをうって、顔をこちらに向ける|turns over toward us'], after: ['A:ゆっくり、目を開ける|slowly opens the eyes'] }),
+  verb('answercall', '電話がかかる 電話が鳴る 電話に出る 着信がある', 'answers a call{f: from }', { show: '{B}からの電話に出る|answers a call from {B}', before: ['A:光ったスマホに、手をのばす|reaches for a glowing phone', '-:伏せたスマホのふちが、光る|the edge of a face-down phone lights up'], alts: ['A:スマホを耳に当てて、うなずく|nods with the phone to one ear'], after: ['A:電話を切って、少しだけ笑う|ends the call with a small smile'] }),
   verb('wake', '目を覚ます 目覚める 目をさます 起きる 目がさめる 目が覚める めざめる 夢から覚める', 'wakes up{t: in }{f: from }', { before: ['A:目を閉じたまま、小さく動く|stirs with eyes still closed'], alts: ['A:体を起こして、まわりを見る|sits up and looks around'], after: ['A:まぶしそうに、目を細める|narrows the eyes at the light'] }),
   verb('dream', '夢を見る 夢見る ゆめみる 夢を追う 夢を追いかける 夢を描く', 'dreams{w: of }{t: of }', { inner: true, show: '目を閉じて、夢を見ている|closes the eyes and dreams', alts: ['-:まぶたの向こうのような、やわらかい光が広がる|a soft light spreads, as if behind closed eyelids'], after: ['A:ゆっくり、目を開ける|slowly opens the eyes'] }),
   verb('pray', '祈る 願う 願いをかける 祈り続ける いのる ねがう 手を合わせる 信じる 信じ続ける 願い続ける', 'prays{t: to }{o: for }', { inner: true, show: '両手を合わせて、目を閉じる|joins both hands and closes the eyes', alts: ['A:目を閉じたまま、静かに息をはく|breathes out quietly with closed eyes'], after: ['A:目を開けて、上を見る|opens the eyes and looks up'] }),
@@ -271,6 +280,16 @@ export const VERBS: VerbDef[] = [
   verb('whisper', 'つぶやく ささやく 囁く 呟く', 'whispers{t: to }{o: }', { show: '小さく口を動かして、つぶやく|moves the lips and whispers', alts: ['A:くちびるを結んで、目をふせる|closes the lips and lowers the eyes'] }),
   verb('hearit', '聞く 聴く 耳をすます 耳を澄ます 耳をかたむける きく', 'listens{o: to }{t: to }', { state: true, alts: ['A:目を閉じて、耳をすます|closes the eyes and listens closely'], after: ['A:目を開けて、音のするほうを見る|opens the eyes toward the sound'] }),
   // ------------------------------------------------------------ がんばる・変わる
+  verb('glare', 'にらむ 睨む にらみ合う 睨み合う にらみつける', 'glares{t: at }{o: at }', { rel: true, big: true, show: '{p}目をそらさず、にらみ合う|lock eyes and hold the stare', before: ['A:ゆっくり、足を止める|slowly comes to a stop'], alts: ['A:目だけを、ぐっと細める|narrows the eyes', '-:2つの影が、向かい合って動かない|two shadows face each other without moving'], after: ['A:ふっと、肩の力を抜く|lets the shoulders drop'] }),
+  verb('stopping', 'やむ 止む 降りやむ 鳴りやむ', 'stops', { sight: true }),
+  verb('trap', '閉じこめる 閉じ込める とらえる 捕らえる とじこめる 閉ざす', 'traps {o|someone}{t: in }'),
+  verb('put', '置く 供える 手向ける', 'sets down {o|it}{t: on }', { show: '{p}{v}|sets down {o|it}{t: on }', before: ['A:{o}を持って、そっと近づく|comes closer without a sound, holding {o}'], alts: ['-:置かれた{o}に、光がゆっくり当たる|light slowly falls on {o} where it was set down', 'A:音を立てないように、手をはなす|lets go without making a sound'], after: ['A:一歩さがって、ながめる|steps back and looks'] }),
+  verb('silent', '黙る だまる 黙りこむ 黙り込む 押し黙る', 'says nothing', { state: true, alts: ['A:口を開きかけて、また閉じる|starts to speak, then closes the mouth'], after: ['A:小さく、息をはく|lets out a small breath'] }),
+  verb('quit', '辞める やめる 退職する 解散する バンドを解散する', 'leaves {o|it} behind', { show: '荷物を持って、背を向ける|picks up a bag and turns away', before: ['A:机の上を、片づける|clears off the desk'], alts: ['A:一度だけ、ふり返る|looks back just once'], after: ['A:大きく、息をはく|lets out a deep breath'] }),
+  verb('shoot', 'シュートを決める ゴールを決める 点を決める シュートする シュートを打つ シュートを放つ 得点する', 'takes the shot and scores', { big: true, before: ['A:相手をかわして、前を向く|slips past an opponent and faces the goal'], alts: ['-:ボールが、まっすぐ飛んでいく|the ball flies straight ahead', 'A:思いきり、足をふりぬく|swings the leg through with full force'], after: ['A:こぶしを、高く上げる|raises a fist high'] }),
+  verb('say', '言う 告げる 伝える 言い残す', 'says {o|a few words}{t: to }', { rel: true, show: '{p}{v}|says {o|a few words}{t: to }', before: ['A:口を開きかけて、また閉じる|starts to speak, then closes the mouth'], alts: ['A:相手の目を見て、ゆっくり話す|speaks slowly, eyes on the other'], after: ['A:言い終えて、小さくうなずく|finishes speaking and gives a small nod'] }),
+  verb('band', 'バンドをやる バンドを組む バンドをする バンドを始める ライブをする ライブをやる', 'plays music{w: with }', { big: true,
+    before: ['A:楽器をかまえて、目で合図をする|lifts the instrument and gives a cue with the eyes'], alts: ['A:指先を、すばやく動かす|moves quick fingers over the instrument', 'A:体をゆらして、音を重ねる|sways and plays on top of the others'], after: ['A:最後の音を聞きながら、笑い合う|laughs together as the last note fades'] }),
   verb('practice', '練習する 特訓する 鍛える 頑張る がんばる 努力する 働く はたらく 働き続ける 勉強する 残業する 練習を続ける', 'practices {o|}{w: with }', { state: true, show: '{p}{v}|keeps at {o|the work}{w: with }', alts: ['A:汗をぬぐって、もう一度構える|wipes the sweat and gets ready again', '-:くり返す動きの影が、床に落ちる|the shadow of a repeated movement falls on the floor'], after: ['A:手をひざについて、顔を上げる|leans on the knees and lifts the face'] }),
   verb('compete', '試合をする 試合する 競う 競い合う 出場する 走りきる レースをする 投げ合う', 'competes{w: with }{t: with }', { big: true, before: ['A:目を閉じて、息をととのえる|closes the eyes and steadies the breath'], alts: ['A:歯をくいしばって、前へ出る|grits the teeth and pushes ahead', 'B:負けずに、前へ出る|pushes ahead, not giving in'], after: ['A:その場にひざをついて、息をはく|drops to the knees and breathes out'] }),
   verb('win', '勝つ 優勝する ゴールする 勝ち取る つかみ取る 夢をかなえる 夢を叶える ゴールテープを切る 成功する', 'wins', { big: true, show: '{p}{v}|crosses the last line and wins{t: at }', alts: ['A:両腕を、高くつき上げる|throws both arms high'], after: ['A:空を見上げて、大きく息をはく|looks up and breathes out deeply'] }),
@@ -279,7 +298,7 @@ export const VERBS: VerbDef[] = [
   // ------------------------------------------------------------ 曲の山なりを、画面の動きに直すもの
   verb('swell', '爆発する 盛り上がる もりあがる はじける 弾ける 解き放つ 解放される 開放される 高まる', 'throws both arms wide as light bursts all around', { big: true, show: '顔を上げ、両腕を大きく広げる|lifts the face and throws both arms wide', before: ['A:目を閉じて、息をためる|closes the eyes and holds the breath'], alts: ['-:光が、いっせいにはじける|lights burst all at once'], after: ['A:腕を下ろして、大きく息をはく|lowers the arms and breathes out deeply'] }),
   verb('calm', '静かになる', 'stands still in the quiet', { show: '静かに立って、目を閉じている|stands quietly with eyes closed', alts: ['A:目を閉じたまま、ゆっくり息をする|breathes slowly with eyes closed'] }),
-  verb('brighten', '笑顔になる', 'slowly breaks into a smile', { show: '顔がほころんで、笑顔になる|slowly breaks into a smile', before: ['A:うつむいたまま、動かない|keeps looking down, not moving'], after: ['A:笑ったまま、前を見る|looks ahead, still smiling'] }),
+  verb('brighten', '笑顔になる', 'slowly breaks into a smile', { show: '顔をほころばせて、笑顔になる|slowly breaks into a smile', before: ['A:うつむいたまま、動かない|keeps looking down, not moving'], after: ['A:笑ったまま、前を見る|looks ahead, still smiling'] }),
   // ------------------------------------------------------------ 景色・物が主語
   verb('appear', '見える 見えてくる 現れる あらわれる 浮かぶ 浮かび上がる 浮かびあがる 映る 映し出される みえる うかぶ 広がる ひろがる 映し出す よみがえる 蘇る 姿を現す 出てくる 顔を出す', 'comes into view', { sight: true }),
   verb('shine', '光る 輝く きらめく ひかる かがやく 灯る ともる 照らされる 光りだす 光り出す きらきら光る またたく 瞬く 点滅する', 'shines{t: on }', { sight: true }),
@@ -305,6 +324,8 @@ export const VERBS: VerbDef[] = [
  */
 const OWN_EN: Record<string, string> = {
   描く: 'draws {o|a picture}', 描き続ける: 'keeps drawing {o|a picture}', 絵を描く: 'draws a picture', 飲む: 'drinks {o|from a glass}{w: with }', 飲み干す: 'drinks up {o|the glass}', のむ: 'drinks {o|}', 食べる: 'eats {o|a bite}{w: with }',
+  読む: 'reads {o|}{t: to }', 電話する: 'calls {t|someone} on the phone', 電話をかける: 'calls {t|someone} on the phone', 演奏する: 'plays {o|music}{w: with }',
+  髪を切る: 'cuts the hair short', 切る: 'cuts {o|it}', 集まる: 'gathers{t: in }{w: with }', 囲む: 'sits around {o|the fire}', 倒す: 'defeats {o|the enemy}', 下ろす: 'lowers {o|it}', おろす: 'lowers {o|it}', 転校する: 'moves away to another school',
   焼く: 'bakes {o|}{t: for }', 編む: 'knits {o|}{t: for }', 縫う: 'sews {o|}{t: for }', 組み立てる: 'puts {o|it} together', 淹れる: 'brews {o|a cup}{t: for }', 料理する: 'cooks {o|a meal}{w: with }',
   捨てる: 'throws away {o|it}', 蹴る: 'kicks {o|the ball}', 打つ: 'hits {o|the ball}', 埋める: 'buries {o|it}{t: in }', 流す: 'sets {o|it} adrift{t: on }', 放つ: 'releases {o|it}{t: into }', シュートする: 'takes the shot', シュートを打つ: 'takes the shot',
   脱ぐ: 'takes off {o|it}', 結ぶ: 'ties {o|it}{t: to }', つける: 'puts on {o|it}', 押す: 'pushes {o|it}', 引く: 'pulls {o|it}', 並べる: 'lines up {o|them}{t: on }', ならべる: 'lines up {o|them}', 飾る: 'puts up {o|decorations}{t: on }', 集める: 'gathers {o|them}', あつめる: 'gathers {o|them}',
@@ -328,11 +349,11 @@ for (const v of VERBS) for (const p of v.plains) if (!INDEX.has(p)) INDEX.set(p,
 
 export const verbOf = (plain: string): VerbDef | undefined => INDEX.get(plain)
 /** 長い書き方から先に当てる（「走り抜ける」を「走る」と読まない） */
-export const KNOWN_VERBS: string[] = [...INDEX.keys()].sort((a, b) => b.length - a.length)
+export const KNOWN_VERBS: string[] = [...INDEX.keys(), 'できる', 'やる'].sort((a, b) => b.length - a.length)
 
 /** 「再会」「逃避行」のように、名詞で書かれたできごと */
 export const EVENT_NOUNS: Record<string, string> = {
-  再会: '再会する', 別れ: '別れる', お別れ: '別れる', さよなら: '別れる', 出会い: '出会う', 旅: '旅をする', 旅立ち: '旅立つ', 門出: '旅立つ', 逃避行: '逃げる', 追いかけっこ: '追いかける',
+  爆発: '爆発する', 再会: '再会する', 別れ: '別れる', お別れ: '別れる', さよなら: '別れる', 出会い: '出会う', 旅: '旅をする', 旅立ち: '旅立つ', 門出: '旅立つ', 逃避行: '逃げる', 追いかけっこ: '追いかける',
   キャッチボール: 'キャッチボールをする', けんか: 'けんかする', ケンカ: 'けんかする', 喧嘩: 'けんかする', 仲直り: '仲直りする', デート: '歩く', 散歩: '散歩する', 約束: '約束する', 告白: '告白する',
   待ち合わせ: '待ち合わせる', 対決: '戦う', 決闘: '戦う', 戦い: '戦う', 一騎打ち: '戦う', 冒険: '冒険する', 練習: '練習する', 挑戦: '挑戦する', 帰省: '帰る', 里帰り: '帰る', 帰郷: '帰る', 見送り: '見送る',
   ドライブ: '車を走らせる', 試合: '試合をする', 変身: '変身する', 引っ越し: '引っ越す', 卒業: '卒業する', ダンス: '踊る', 片思い: '片思いする', 片想い: '片思いする', 失恋: '別れる', 結婚式: '結婚する', かくれんぼ: 'かくれんぼする', おつかい: '歩く',

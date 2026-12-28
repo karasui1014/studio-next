@@ -77,7 +77,7 @@ const MARKERS: [RegExp, Marker][] = [
   [/^(やがて|ついに|とうとう|いつしか)、?/, null],
 ]
 
-const ADVERBS = /^([0-9０-９一二三四五六七八九十百千何数]+(年|日|か月|ヶ月|時間|週間)(ぶりに|ぶりの|後に|後の)|久しぶりに|ひさしぶりに|ゆっくり(と)?|そっと|ずっと|きっと|もっと|やっと|ふと|じっと|そして|それから|けれど|けど|でも|だけど|しかし|まるで|いつも|いつまでも|どこまでも|何度も|なんども|もう一度|もういちど|一度だけ|一度|また|もう|まだ|すぐ(に)?|突然|急に|静かに|激しく|強く|優しく|やさしく|高く|遠く(へ|に|まで)?|近く(で|に)?|大きく|小さく|楽しく|元気に|少しずつ|だんだん(と)?|どんどん|少しだけ|少し|ひとりで|一人で|ひとりきりで|一人きりで|ふたりで|二人で|２人で|2人で|ふたりきりで|二人きりで|みんなで|全員で|いっしょに|一緒に|互いに|お互いに|向かい合って|毎晩|毎日|毎朝|毎年|今日(も|は)?|今夜(も|は|だけは)?|明日(は|も)?|昨日|いつか|今も|いまも|今は|いまは|昔(は|から)?|むかし(は)?|とても|すごく|ただ|ひたすら|全力で|必死に|夢中で|こっそり(と)?|はじめて|初めて|片手に|両手に|まっすぐ(に)?|ぎゅっと|ぽつんと|ひとつずつ|一つずつ|一人ずつ(に)?|一歩ずつ|力いっぱい|思いきり|思い切り|最後まで|朝まで|夜明けまで|夜通し|一晩中|一日中|どこかで|どこかへ|どこか|誰かに|なぜか|本当は|ほんとうは|自分で|自ら|その(?=とき|後|あと)|それでも|だから)/
+const ADVERBS = /^([0-9０-９一二三四五六七八九十百千何数]+(年|日|か月|ヶ月|時間|週間)(ぶりに|ぶりの|後に|後の)|久しぶりに|ひさしぶりに|ゆっくり(と)?|そっと|ずっと|きっと|もっと|やっと|ふと|じっと|そして|それから|自分らしく|らしく|大声で|大きな声で|小声で|雨の中|雪の中|けれど|けど|でも|だけど|しかし|まるで|いつも|いつまでも|どこまでも|何度も|なんども|もう一度|もういちど|一度だけ|一度|また|もう|まだ|すぐ(に)?|突然|急に|静かに|激しく|強く|優しく|やさしく|高く|遠く(へ|に|まで)?|近く(で|に)?|大きく|小さく|楽しく|元気に|少しずつ|だんだん(と)?|どんどん|少しだけ|少し|ひとりで|一人で|ひとりきりで|一人きりで|ふたりで|二人で|２人で|2人で|ふたりきりで|二人きりで|みんなで|全員で|いっしょに|一緒に|互いに|お互いに|向かい合って|毎晩|毎日|毎朝|毎年|今日(も|は)?|今夜(も|は|だけは)?|明日(は|も)?|昨日|いつか|今も|いまも|今は|いまは|昔(は|から)?|むかし(は)?|とても|すごく|ただ|ひたすら|全力で|必死に|夢中で|こっそり(と)?|はじめて|初めて|片手に|両手に|まっすぐ(に)?|ぎゅっと|ぽつんと|ひとつずつ|一つずつ|一人ずつ(に)?|一歩ずつ|力いっぱい|思いきり|思い切り|最後まで|朝まで|夜明けまで|夜通し|一晩中|一日中|どこかで|どこかへ|どこか|誰かに|なぜか|本当は|ほんとうは|自分で|自ら|その(?=とき|後|あと)|それでも|だから)/
 
 const GREETING = /^[「『]?(行ってきます|いってきます|行ってらっしゃい|いってらっしゃい|ただいま|おかえり(なさい)?|さよなら|さようなら|またね|ありがとう|ごめんね?|おめでとう|おはよう|おやすみ|大好き|好き)[」』]?(と|って)(?=[、一-龯ァ-ヴぁ-ん])/
 
@@ -112,6 +112,8 @@ export const PRONOUN = /^(彼|彼女|相手|その人|あの人|君|きみ|あ�
 export const PAIR = /^(二人|ふたり|2人|２人|両者|お互い)$/
 
 function nounKind(head: string, motif: Motif | undefined, particle: string): NounKind {
+  // 「母の日に」。母ではなく、日にちのこと
+  if (/(^|の)(日|前の日|次の日)$|記念日$|誕生日$/.test(head)) return 'time'
   if (/.(曲|歌|ソング|バラード|ポップス?|ロック|ナンバー|ワルツ|チューン)$/.test(head) || (SONG_NOUN.test(head) && !motif)) return 'song'
   if (Object.hasOwn(PEOPLE_EN, head) || SELF.test(head) || PRONOUN.test(head) || PAIR.test(head)) return 'who'
   if (motif && motif.kind !== 'act') return motif.kind
@@ -150,6 +152,8 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
     let best: { plain: string; def?: VerbDef; reading: Reading; stem: number } | null = null
     for (const plain of KNOWN_VERBS) {
       if (plain[0] !== first) continue
+      // 「水をやる」のやる。「やってくる」「やがて」と取りちがえないよう、「を」のうしろだけ
+      if (plain === 'やる' && src[at - 1] !== 'を') continue
       const stem = plain.length - (classOf(plain) === 'suru' ? 2 : 1)
       if (best && stem < best.stem) continue
       const cls = classOf(plain)
@@ -352,6 +356,9 @@ function readSentence(text: string, from: number, to: number, sentence: number, 
   let topic: Noun | undefined
 
   const push = (t: { plain: string; def?: VerbDef; reading: Reading; at: number }, head?: Noun, own: Noun[] = args, keep: Noun[] = []) => {
+    // 「おばあちゃんの作る味噌汁」の「の」は、「が」と同じ
+    const by = own[own.length - 1]
+    if (by?.kind === 'who' && by.particle === 'の' && by.end === t.at) own = [...own.slice(0, -1), { ...by, particle: 'が' }]
     const list = topic && !own.some((a) => /^(が|は|も)$/.test(a.particle) && a.kind === 'who') && !own.includes(topic) ? [topic, ...own] : own
     parsed.clauses.push({
       plain: t.plain, def: t.def, reading: t.reading, args: list, adverbs, head, marker, sentence,
@@ -371,6 +378,8 @@ function readSentence(text: string, from: number, to: number, sentence: number, 
       const n = t.noun
       const prev = tokens[i - 1]
       const last = parsed.clauses[parsed.clauses.length - 1]
+      // 「春になる前に」「泣いたとき、」。前の動詞が、いつのことかを言っているだけ
+      if (prev?.type === 'verb' && /^(前|まえ|とき|時|あと|後|間|あいだ|うち|頃|ころ)$/.test(n.text) && /^(に|は|、|)$/.test(n.particle)) return
       // すぐ前が動詞で、文が切れていない＝その動詞は、この名詞のことを言っている
       if (prev?.type === 'verb' && last && last.verbAt === prev.at && !last.head && (last.reading.form === 'plain' || last.reading.form === 'past') && last.reading.link === '') {
         last.head = n

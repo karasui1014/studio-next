@@ -1,6 +1,7 @@
 import { hashText, TIMES, type CastMember, type Found } from './extract'
 import { matchMotifs, type CutLine, type Line, type Material } from './motifs'
 import { actsOf, cutsOf, firstFit, isIndoor, type SongKit } from './songKit'
+import { parseStory } from './story/parse'
 import { TALES, taleBeats, taleById } from './tales'
 import type { MvApproach } from './types'
 
@@ -772,6 +773,13 @@ const INNER: [RegExp, Line, Line?][] = [
 ]
 const BRIGHT = new Set(['happy', 'cute', 'comic', 'warm', 'hope', 'thanks', 'love'])
 
+/** 「爆発する」「温かい気持ちになる」「静かに」。曲の流れを言う言葉を、見て分かる動きにする */
+function flowLine(text: string): Line | null {
+  const { clauses } = parseStory(text.trim())
+  const c = clauses[clauses.length - 1]
+  return clauses.length === 1 && c.def?.show && /^(swell|brighten|calm)$/.test(c.def.id) && !c.args.some((a) => a.kind === 'who') ? c.def.show : null
+}
+
 /** 「刀を鞘におさめて歩き去る」のように、主語を足すだけで1カットの文になるなら、その文を返す */
 function plainAction(k: SongKit, text: string): string | null {
   const names = ['主人公', '自分', k.hero.short, k.hero.ja].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
@@ -788,6 +796,8 @@ function plainAction(k: SongKit, text: string): string | null {
  * そのほかは書かれた文を優先し、英語には訳さずに引用して渡す。
  */
 function toldLine(k: SongKit, text: string): Line {
+  const flow = flowLine(text)
+  if (flow) return flow
   const plain = plainAction(k, text)
   const act = matchMotifs(text).filter((m) => m.motif.kind === 'act' && m.motif.acts.length > 0 && !m.absent).pop()
   const line = act ? firstFit(act.motif.acts, k.timeEnd.id, k, 0, undefined) : null

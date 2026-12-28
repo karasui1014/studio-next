@@ -6,7 +6,7 @@ import { Field } from '../../ui'
 import type { MvConsistency } from '../lib/types'
 import { fieldClass, Fold, primaryClass } from './common'
 
-type Key = Exclude<keyof MvConsistency, 'en' | 'stage'>
+type Key = Exclude<keyof MvConsistency, 'en' | 'stage' | 'other'>
 
 const PEOPLE: [Key, string, string][] = [
   ['characters', '人物', '黒髪の少女'], ['ageRange', '年齢', '10代後半'], ['hair', '髪型', '肩までの黒髪、水色の髪どめ'],
@@ -30,7 +30,7 @@ export function ConsistencyPanel({
   // 「元に戻す」などで外から変わったら、欄もそれに合わせる
   if (source !== value) { setSource(value); setForm(value) }
   const fields = [...(hasPeople ? PEOPLE : []), ...LOOK]
-  const changed = fields.some(([k]) => form[k] !== value[k])
+  const changed = fields.some(([k]) => form[k] !== value[k]) || (form.other ?? '') !== (value.other ?? '')
 
   return (
     <Fold title="人物・色・画風の設定" note="ここを直すと、全部のカットと参照画像のプロンプトが変わります">
@@ -48,6 +48,12 @@ export function ConsistencyPanel({
                 onChange={(e) => { setApplied(false); setForm((f) => ({ ...f, [k]: e.target.value })) }} />
             </Field>
           ))}
+          {hasPeople && value.other !== undefined && (
+            <Field label="2人目の見た目">
+              <input name="c-other" className={fieldClass} maxLength={300} value={form.other ?? ''} placeholder="例：短い金髪、赤い上着"
+                onChange={(e) => { setApplied(false); setForm((f) => ({ ...f, other: e.target.value })) }} />
+            </Field>
+          )}
         </div>
         <div className="mt-3.5 flex flex-wrap items-center gap-3">
           <button type="submit" disabled={!changed} className={cn(primaryClass, 'text-[13px]')}>全部のカットに反映する</button>

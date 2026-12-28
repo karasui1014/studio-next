@@ -123,7 +123,7 @@ export const TIMES: Record<TimeOfDay, Line & { light: Line }> = {
 // 文の下ごしらえ
 // ---------------------------------------------------------------------------
 
-const SONG_WORDS =
+export const SONG_WORDS =
   '(曲|歌|楽曲|ソング|バラード|ロック|ポップス?|演歌|アニソン|EDM|BGM|ローファイ|ナンバー|チューン|アンセム|サウンド|音楽|テーマ|MV|作品|物語|ラップ|童謡|ワルツ|メタル|パンク|ジャズ)'
 
 /**
@@ -328,9 +328,11 @@ function readTold(text: string): Extraction['told'] & { stage?: string; hero?: s
     const v = text.match(re)?.[1]?.trim()
     return v && v.length >= (max <= 24 ? 1 : 3) && v.length <= max ? v : undefined
   }
+  // 「サビで爆発する曲」。曲のことを言っている最後の言葉は、場面ではないので外す
+  const scene = (v: string | undefined) => v?.replace(new RegExp(`(?<=[るうくすつむぶぐ])(感動的な|元気な)?${SONG_WORDS}(です|だ)?$`), '')
   return {
-    ending: grab(/(?:最後|ラスト|結末|終わり|エンディング)(?:に|は|で|には|では)[、,]?\s*([^。\n!！]+)/, 60),
-    chorus: grab(/サビ(?:で|では|は|に)[、,]?\s*([^。\n!！]+)/, 60),
+    ending: scene(grab(/(?:最後|ラスト|結末|終わり|エンディング)(?:に|は|で|には|では)[、,]?\s*([^。\n!！]+)/, 60)),
+    chorus: /サビ(?:で|では|は|に)[、,]?\s*爆発(?!する|させ)/.test(text) ? '爆発する' : scene(grab(/サビ(?:で|では|は|に)[、,]?\s*([^。\n!！]+)/, 60)),
     opening: grab(/(?:冒頭|最初|出だし|イントロ)(?:は|で|では|に)[、,]?\s*([^。\n!！]+)/, 60),
     stage: grab(/舞台(?:は|:|：)\s*([^。、\n!！]+?)(?:です|だ|で)?(?:[。、\n!！]|$)/, 24),
     hero: grab(/主人公(?:は|:|：)\s*([^。、\n!！]+?)(?:です|だ|で)?(?:[。、\n!！]|$)/, 24),
@@ -542,7 +544,8 @@ export function extractSong(input: MvIdeaInput): Extraction {
   const genreHit = findGenre(input.genre)
   const genre = genreHit.matched ? genreHit.family : findGenre(input.description).family
   const direct = findMoods(input.mood)
-  const indirect = findMoods(description).filter((h) => !direct.some((d) => d.mood.id === h.mood.id))
+  // 「結婚式で流したい明るい曲」の「明るい」は、感情の手がかり。場所や物とちがい、伏せずに読む
+  const indirect = findMoods(input.description.normalize('NFKC')).filter((h) => !direct.some((d) => d.mood.id === h.mood.id))
   // 感情も説明も書かれていない曲（歌詞だけ貼った曲）は、歌詞の言葉から感情を読む
   const sung = direct.length + indirect.length > 0 ? []
     : findMoods(parsed.sections.flatMap((s) => s.lines.map((l) => l.text)).join('\n'))

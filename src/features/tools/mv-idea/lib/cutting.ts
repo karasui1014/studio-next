@@ -3,7 +3,7 @@ import { MATERIALS, MEMORY_LIGHT, type Device, type KeyBeats } from './devices'
 import { TIMES, hashText, type CastMember, type Found } from './extract'
 import { MOTIFS, motifById, type CutLine, type Line, type Motif, type TimeOfDay } from './motifs'
 import { CAMERA_MOVES as M, COMPOSITIONS as C, type Phrase } from './phrases'
-import { fits, lightAt, offHours, suits, type SongKit } from './songKit'
+import { crowded, fits, lightAt, offHours, suits, type SongKit } from './songKit'
 import { storyOptions, type Phase } from './taleCuts'
 import { assignLyrics, type Block } from './timeline'
 import type { MvApproach, MvConsistency, MvShot, MvSubject, MvWords } from './types'
@@ -507,7 +507,7 @@ export function buildShotList(plan: CutPlan): MvShot[] {
     const takeFrom = (options: Option[], salt: string): Option => {
       const open = options.filter((o) => fits(o.line, time, k))
       // 場所に合わない小物（駅のホームの机など）は、点を下げるのではなく候補から外す
-      const here = open.filter((o) => suits(o.line, place))
+      const here = open.filter((o) => suits(o.line, place) || (tale !== null && o.source === 'place' && !crowded(o.line, place)))
       const pool = here.length > 0 ? here : open
       let best = pool[0] ?? options[0]
       let bestScore = -Infinity
@@ -518,7 +518,7 @@ export function buildShotList(plan: CutPlan): MvShot[] {
         // 仮に置いた場所では、小道具の動きがちぐはぐになりやすい（道の真ん中でストローを回す、など）
         const away = human && o.source === 'prop' && place.source === 'fallback' && place.id !== k.p1.id ? 2.5 : 0
         const grand = peak ? (o.source === 'mood' || o.motif?.big ? 1.5 : 0) : 0
-        const score = o.weight - uses * 4 - odd - away - winter - (offHours(o.line.ja, time) ? 5 : 0) + grand - (o.source === prevSource ? 1.1 : 0)
+        const score = o.weight - uses * 4 - Math.max(0, uses - 1) * 3 - odd - away - winter - (offHours(o.line.ja, time) ? 5 : 0) + grand - (o.source === prevSource ? 1.1 : 0)
           + (hashText(`${k.h}|${k.seed}|${salt}|${o.line.ja}`) % 1000) / 1000
         if (score > bestScore) { bestScore = score; best = o }
       }

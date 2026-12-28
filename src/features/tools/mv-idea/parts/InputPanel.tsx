@@ -7,7 +7,7 @@ import { SongBar } from '../../songLink'
 import { CheckedAt, Field } from '../../ui'
 import { MAX_INPUT_LENGTHS, MV_PLAN_MODES, formatSec, parseDurationSec, type MvIdeaInput } from '../lib/types'
 import { hasWriting, isSameSong, type MvDraft } from './draft'
-import { buttonClass, fieldClass, Notice, primaryClass } from './common'
+import { buttonClass, fieldClass, primaryClass } from './common'
 import type { Song } from '@/core/storage/songs'
 
 type Setter = <K extends keyof MvDraft>(key: K, value: MvDraft[K]) => void
@@ -121,7 +121,8 @@ export function InputPanel({
   )
 
   return (
-    <section aria-label="曲の情報" className="rounded-xl border border-border bg-card p-4">
+    // 広い画面では、右の結果を下へ見ていっても左が空かないよう、入力欄を横に置いたままにする
+    <section aria-label="曲の情報" className="rounded-xl border border-border bg-card p-4 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)] xl:overflow-y-auto xl:overscroll-contain">
       <div className="flex min-h-[44px] items-center gap-2">
         <h2 className="text-[14px] font-bold">曲の情報</h2>
         {restored && <span className="text-[11.5px] text-muted-foreground">前回の続きです</span>}
@@ -133,10 +134,8 @@ export function InputPanel({
       </div>
 
       {saveFailed && (
-        <Notice tone="warn" className="mt-1">
-          <p className="font-bold">書いた内容を、保存できていません</p>
-          <p className="mt-0.5">端末の空きが足りないようです。画面を閉じると消えるので、大事な文はコピーしておいてください。前に作った企画を消すと、空きが増えます。</p>
-        </Notice>
+        // くわしい知らせは画面全体の帯に出る。帯を閉じたあとも分かるよう、ここには状態だけを残す
+        <p className="mt-1 text-[12px] font-semibold text-amber-700 dark:text-amber-400">書いた内容は、まだ保存できていません</p>
       )}
 
       <div className="mt-2 space-y-4">
@@ -219,9 +218,11 @@ export function InputPanel({
           </ul>
         )}
 
-        <button type="button" onClick={onRun} className={cn(primaryClass, 'w-full')}>
-          <Sparkles className="h-4 w-4" />{stale ? '変えた内容で、もう一度出す' : '企画案を出す'}
-        </button>
+        <div className="xl:sticky xl:-bottom-4 xl:-mx-4 xl:border-t xl:border-border xl:bg-card xl:px-4 xl:py-3">
+          <button type="button" onClick={onRun} className={cn(primaryClass, 'w-full')}>
+            <Sparkles className="h-4 w-4" />{stale ? '変えた内容で、もう一度出す' : '企画案を出す'}
+          </button>
+        </div>
         <p className="text-[11.5px] leading-relaxed text-muted-foreground">
           書いた言葉から組み立てます。曲の音は聴いていません。
         </p>

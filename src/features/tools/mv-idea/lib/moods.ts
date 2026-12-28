@@ -66,7 +66,7 @@ export const MOODS: Mood[] = [
     ['口もとがゆるむまで、少し待つ|waits a moment until the mouth softens', '動きは小さく、急がない|moves small and unhurried'],
     ['机の上で、湯気と光がまざる|steam and light mingle over a table'],
     '一日の終わりに、ほっとしたい人'),
-  mood('calm', '静けさ', 'calm and mellow', '落ち着 落着 チル リラックス 静か しずか 癒し ゆったり のんびり ゆるい lofi lo-fi ローファイ ローファイな まったり chill calm',
+  mood('calm', '静けさ', 'calm and mellow', '落ち着 落着 眠れる 寝る前 チル リラックス 静か しずか 癒し ゆったり のんびり ゆるい lofi lo-fi ローファイ ローファイな まったり chill calm',
     '茶色と、落ち着いた緑|brown and a subdued green', '机の灯りひとつ、まわりは暗め|one desk lamp, the rest kept dim',
     ['いすに深く座り、肩の力を抜く|sinks into the chair and lets the shoulders drop', '同じ姿勢のまま、ゆっくり首でリズムを取る|keeps the pose, nodding slowly to the rhythm'],
     ['外の空気を、ゆっくり吸いこむ|slowly breathes in the outside air', '目を閉じて、音に体をあずける|closes the eyes and leans into the sound'],

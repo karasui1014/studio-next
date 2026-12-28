@@ -27,7 +27,10 @@ const brief = (k: SongKit): string => {
   const { core, journey, events } = story(k)
   if (journey) return `${journey.from.short.replace(/の上$/, '')}から${journey.to.short}へ`
   const act = core.cast.length > 0 ? core : events.find((e) => e.trigger)
-  return act && act.said.length <= 14 ? act.said : ''
+  if (!act) return ''
+  // 「会う」だけでは、どの曲の話か分からない。「夢の中で会う」まで言う
+  const said = act.said.length <= 4 ? `${act.where}${act.said}` : act.said
+  return said.length <= 14 ? said : act.said.length <= 14 ? act.said : ''
 }
 /** 「怪盗を追いかける探偵」。長くなるときは、出てくる人の名前だけ */
 const doer = (k: SongKit): string => {
@@ -94,7 +97,7 @@ const base = { climax: 'act' as const, tale: true }
 const has2 = (k: SongKit) => (partner(k) ? 1 : 0)
 const open = (k: SongKit) => (story(k).journey ? `${story(k).journey?.from.short}の景色だけで始め、ここから先へ進むと分かるようにする` : `人はまだ映さず、${k.p1.short}の空気だけを見せる`)
 
-export const TALES: Device[] = [
+const DEVICES: Device[] = [
   // ------------------------------------------------------------------ 物語
   {
     ...base, id: 'tale-order', approach: 'story', endWithHero: true, fit: () => 1,
@@ -127,7 +130,7 @@ export const TALES: Device[] = [
   // ------------------------------------------------------------------ 演出
   {
     ...base, id: 'tale-voice', approach: 'performance', endWithHero: true, fit: () => 1.2,
-    title: (k) => vary(k, 'voice', `${story(k).end?.marker === 'end' && (story(k).end?.said.length ?? 99) <= 12 ? `${story(k).end?.said}まで、歌う` : `${doer(k)}の歌`}`, story(k).core.cast.includes(k.hero) && brief(k) ? `歌いながら、${brief(k)}` : `${doer(k)}と、一曲`),
+    title: (k) => vary(k, 'voice', `${story(k).end?.marker === 'end' && (story(k).end?.said.length ?? 99) <= 12 ? `${story(k).end?.said}まで、歌う` : `${doer(k)}の歌`}`, story(k).core.cast.includes(k.hero) && brief(k) && story(k).core.def?.id !== 'sing' ? `歌いながら、${brief(k)}` : `${doer(k)}と、一曲`),
     line: (k) => `${k.hero.creature ? `音に合わせて動く${k.hero.short}` : `歌う${k.hero.short}の姿`}を軸に、${gist(k)}場面を、サビのたびにはさむ`,
     world: (k) => `${where(k)}。歌う場面とできごとの場面は、同じ服・同じ光でそろえる`,
     how: () => '歌う姿と、できごとの行き来',
@@ -137,9 +140,9 @@ export const TALES: Device[] = [
   },
   {
     ...base, id: 'tale-light', approach: 'performance', endWithHero: true, fit: (k) => (k.time.id === 'night' ? 1.4 : 0.4),
-    title: (k) => vary(k, 'light', `光の中の、${doer(k)}`, `明るい一瞬に、${brief(k) || pairName(k)}`),
+    title: (k) => vary(k, 'light', `光の中の、${doer(k)}`, `光が当たる一瞬、${brief(k) || pairName(k)}`),
     line: (k) => `${gist(k)}。その姿を、光が当たった一瞬だけ見せていく`,
-    world: (k) => `${where(k)}。まわりを暗く落とし、${k.mood.color.ja.replace(/の?光$/, '')}の光が当たった所だけを見せる`,
+    world: (k) => `${where(k)}。まわりを暗く落とし、${k.mood.color.ja}が当たった所だけを見せる`,
     how: () => '光が当たる所と、当たらない所',
     openTail: () => 'ほとんど暗いまま始め、光を1つだけ入れる', chorusLead: () => 'サビで、全体が一度に明るくなる。',
     endTail: () => '光が、ゆっくり1つにもどる', flow: steps,
@@ -264,6 +267,22 @@ function shadowSteps(k: SongKit, b: KeyBeats): string[] {
   const s = story(k)
   return [b.open.ja, `「${sentenceOf(s.events.find((e) => e !== s.core && !e.past) ?? s.core)}」を、形と影で少しずつ見せる`, b.climax.ja, b.endText]
 }
+
+/** 人の出てこないできごと（「廃校の廊下で足音が聞こえる」）が核の曲の題 */
+const BARE_TITLES: Record<string, ((s: string, k: SongKit) => string) | undefined> = {
+  'tale-behind': (s, k) => `${k.hero.short}のそばで、${s}`, 'tale-voice': (s) => `${s}まで、歌う`, 'tale-light': (s) => `光が当たる一瞬、${s}`,
+  'tale-beat': (s) => `拍ごとに、${s}`, 'tale-gesture': (s) => `${s}、その時の手と目`, 'tale-between': (s) => `${s}、その前とあと`, 'tale-picture': (s) => `絵でめくる、${s}`,
+  'tale-shadow': (s) => `影の中で、${s}`, 'tale-again': (s) => `何度でも、${s}`, 'tale-far': (s) => `遠くで、${s}`, 'tale-words': (s) => `言葉と影で、${s}`,
+  'tale-lights': (s) => `光だけで、${s}`, 'tale-colors': (s) => `色と線で、${s}`,
+}
+export const TALES: Device[] = DEVICES.map((d) => ({
+  ...d,
+  title: (k: SongKit) => {
+    const { core } = story(k)
+    const bare = BARE_TITLES[d.id]
+    return bare !== undefined && core.cast.length === 0 && !brief(k) && core.said.length <= 14 ? bare(core.said, k) : d.title(k)
+  },
+}))
 
 export const isTale = (d: Pick<Device, 'id'>) => d.id.startsWith('tale-')
 export const taleById = (id: string | undefined): Device | undefined => TALES.find((d) => d.id === id)

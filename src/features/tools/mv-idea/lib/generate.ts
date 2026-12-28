@@ -2,7 +2,9 @@ import { videoModel } from '@/core/facts/video'
 import { buildShotList, rerollCut } from './cutting'
 import { newId } from './deps'
 import { deviceById, keyBeats, rankDevices, withHero, type Device, type KeyBeats } from './devices'
-import { SOURCE_LABEL, quoteEn } from './extract'
+import { SONG_WORDS, SOURCE_LABEL, quoteEn } from './extract'
+import { findMoods } from './moods'
+import { matchMotifs } from './motifs'
 import { neutralizeInput, neutralizeStyleText } from './names'
 import { buildGenerations, buildShotPrompts, referencePrompt } from './prompts'
 import { CAMERA_MOVES, COMPOSITIONS, type Phrase } from './phrases'
@@ -661,10 +663,17 @@ function missingIn(k: SongKit): string[] {
   ]
 }
 
+/** 話が読めなかった曲の説明で、場所・物・感情・曲の種類・流れのどれにも使えなかった文 */
+function leftoverIn(input: MvIdeaInput): string[] {
+  const known = new RegExp(`${SONG_WORDS}|テンポ|リズム|ビート|ギター|ピアノ|ドラム|ベース|(最後|サビ|最初|冒頭|イントロ|ラスト|舞台|主人公)(は|で|に|の|:|：)`)
+  return input.description.normalize('NFKC').split(/[。！!？?\n]+/).map((t) => t.trim())
+    .filter((t) => t.length >= 4 && !known.test(t) && matchMotifs(t).length === 0 && findMoods(t).length === 0)
+}
+
 /** 読み取った話と、使えなかった部分、こちらで決めたこと */
 function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
   const s = k.story
-  if (!s) return {}
+  if (!s) return { unused: leftoverIn(k.input) }
   const assumed: string[] = []
   const last = taleEnd(k)
   if (!s.end) assumed.push(`終わり方が書いていないので、「${last.cast.length > 0 ? `${last.cast.map((c) => c.short).join('と')}が、` : ''}${last.line.ja}」で終わらせています`)
@@ -676,7 +685,7 @@ function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
     e === s.core ? 'peak' : e === s.end ? 'end' : e.past ? 'past' : e.start < s.core.start ? 'before' : 'then'
   return {
     story: { gist: s.gist, steps: s.events.map((e) => ({ text: sentenceOf(e), role: roleOf(e) })), sounds: s.sounds, assumed, from: s.fromLyrics ? 'lyrics' : 'description' },
-    ...(s.unused.length > 0 ? { unused: s.unused } : {}),
+    unused: s.unused,
   }
 }
 

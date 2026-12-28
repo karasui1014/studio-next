@@ -69,10 +69,14 @@ export function storyOptions(o: TaleSlot): Option[] {
     for (const [i, c] of e.alts.entries()) push(c, e, (near < 0.3 ? 1.2 : 2.2 + near * 2.6) * alts - i * 0.2)
     for (const [i, c] of e.after.entries()) push(c, e, (e === s.core ? (phase === 'after' ? 4.4 : 1) : 1.4 + near * 1.6) * alts - i * 0.3)
   }
+  // 「置く」が見せ場の話で、その手前に、もう置いている画を出さない
+  // 土に生えている花の話に、花びんや花束を出さない
+  const growing = s.events.some((e) => /^(water|bloom|raise)$/.test(e.def?.id ?? ''))
+  const spoils = (line: CutLine) => (growing && /花びん|花瓶|花束|花を一輪|テーブル/.test(line.ja)) || phase === 'before' && s.core.cast.length > 0 && s.core.plain.length >= 2 && line.ja.endsWith(s.core.plain)
   const add = (motifs: Motif[], key: 'cuts' | 'acts', source: Source, weight: number, common = false, place: Found | null = null) => {
     for (const m of motifs) {
       if (m.id.startsWith('free')) continue
-      for (const line of m[key]) out.push({ line, source, weight, motif: m, common, place, ...(human ? { cast: [k.hero] } : {}) })
+      for (const line of m[key]) if (!spoils(line)) out.push({ line, source, weight, motif: m, common, place, ...(human ? { cast: [k.hero] } : {}) })
     }
   }
   const { place } = o
@@ -96,9 +100,11 @@ export function storyOptions(o: TaleSlot): Option[] {
   for (const [i, p] of k.props.slice(0, 5).entries()) add(p.motifs, 'cuts', 'prop', 3 + witness - i * 0.3)
   for (const n of k.ex.nature.slice(0, 3)) add(n.motifs, 'cuts', 'nature', 2.7)
   for (const line of emptyCuts(place)) out.push({ line, source: 'place', weight: 2.2, place })
+  // どこにでもある光と影だけの画。書いていない物を足さずに、同じ画のくり返しを減らす
+  for (const line of someOf(isIndoor(place) ? LIGHT_IN : LIGHT_OUT.filter((l) => !(/地面/.test(l.ja) && /海|湖|川|空|船|舟|宇宙|雲/.test(place.ja))), k.h % 97)) out.push({ line, source: 'place', weight: 1.6, place })
   for (const e of s.events) {
     const t = e.thing
-    if (!t || e.cast.length === 0 || e.def?.inner || k.props.some((p) => t.ja.includes(p.short)) || s.cast.some((c) => t.ja.includes(c.word)) || t.motifs[0]?.kind === 'place' || t.motifs[0]?.kind === 'nature') continue
+    if (!t || e.cast.length === 0 || e.def?.inner || k.props.some((p) => t.ja.includes(p.short)) || s.cast.some((c) => t.ja.includes(c.word)) || t.motifs[0]?.kind === 'place' || t.motifs[0]?.kind === 'nature' || /(空|海|風|道|雲|光|夢|別れ|さよなら|返事|地球|名前|言葉|年|歌|声|髪)$/.test(t.short)) continue
     // 映像の辞書に無い物も、書いてある物なら映せる
     out.push({ line: { ja: `${t.short}に、光がゆっくり当たる`, en: `light slowly falls on ${t.en}` }, source: 'prop', weight: 2.8, motif: t.motifs[0], place: e.place })
   }
@@ -118,4 +124,22 @@ const emptyCuts = (p: Found): CutLine[] => [
   { ja: `人のいない${p.short.replace(/の中$/, '')}に、影がのびていく`, en: `shadows stretch across the empty ${bare(p.en).replace(/^the /, '')}` },
   { ja: `${p.short.replace(/の中$/, '')}の空気の中を、細かいちりが光って流れる`, en: `fine dust drifts and glints in the air of ${bare(p.en)}` },
 ]
+/** どの曲にも同じ景色が並ばないように、曲ごとに3つだけ選ぶ */
+const LIGHT_IN: CutLine[] = [
+  { ja: '床の上を、光がゆっくり動いていく', en: 'a patch of light slowly moves across the floor' },
+  { ja: '壁に、うすい影がゆっくりのびる', en: 'a faint shadow slowly stretches along the wall' },
+  { ja: '暗がりの中に、光の当たる所がひとつ残る', en: 'one lit spot remains in the dark' },
+  { ja: '天井の近くを、光が静かに流れる', en: 'light quietly drifts near the ceiling' },
+  { ja: '手前がぼけて、奥の明るい所だけが見える', en: 'the foreground blurs and only the bright spot in the back stays clear' },
+  { ja: '光が弱まり、物の形だけがうかび上がる', en: 'the light dims until only the outlines of things stand out' },
+]
+const LIGHT_OUT: CutLine[] = [
+  { ja: '地面に、長い影がのびている', en: 'a long shadow stretches over the ground' },
+  { ja: '風が通って、影の形がゆれる', en: 'wind passes and the shapes of the shadows sway' },
+  { ja: '遠くの景色が、うすくかすんで見える', en: 'the distant scenery looks faint and hazy' },
+  { ja: '足もとの地面を、光がゆっくり流れていく', en: 'light slowly drifts over the ground at our feet' },
+  { ja: '光と影の境目が、ゆっくり動いていく', en: 'the edge between light and shadow slowly moves' },
+  { ja: '手前がぼけて、奥の明るい所だけが見える', en: 'the foreground blurs and only the bright spot in the back stays clear' },
+]
+const someOf = (list: CutLine[], seed: number): CutLine[] => [0, 2, 5].map((n) => list[(seed + n) % list.length])
 const bare = (en: string) => en.replace(/^(inside|on top of|under|in front of|beside|beyond|deep in|at the edge of|in the middle of) /, '')

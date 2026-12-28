@@ -58,8 +58,10 @@ const BOTH_IDS = new Set(['castle', 'mansion', 'church', 'ruins', 'village', 'st
 /** 建物や街灯の無い場所 */
 const NATURE_IDS = new Set(['bamboo', 'tropics', 'northland', 'beach', 'sea', 'breakwater', 'island', 'underwater', 'lake', 'waterfall', 'mountain', 'forest', 'deepforest', 'meadow', 'flowerfield', 'ricefield', 'desert', 'snowfield', 'cave', 'abovecloud', 'space', 'moonland', 'mars', 'battlefield', 'garden', 'lighthouse', 'shrine', 'graveyard'])
 
-const INDOOR_LINE = /机|部屋|棚|床|ベッド|テーブル|カーテン|天井|ひざ掛け|椅子|カップ|皿|鏡台|化粧台|グラス|玄関|湯のみ|台所|食器|となりの席|レジ|畳|引き出し|洗面|電球|窓辺|廊下|こたつ|ソファ|枕|壁に|壁の|壁が|フック|暖炉|レコード|ピアノ|冷蔵庫|流し台|オーブン|時計の針|窓から|障子|ふすま|扉から/
+const INDOOR_LINE = /机|いす|部屋|棚|床|ベッド|テーブル|カーテン|天井|ひざ掛け|椅子|カップ|皿|鏡台|化粧台|グラス|玄関|湯のみ|台所|食器|となりの席|レジ|畳|引き出し|洗面|電球|窓辺|廊下|こたつ|ソファ|枕|壁に|壁の|壁が|フック|暖炉|レコード|ピアノ|冷蔵庫|流し台|オーブン|時計の針|窓から|障子|ふすま|扉から/
 const OUTDOOR_LINE = /波が|波の|草の|空から|砂(?!時計)|海|道の|道を|道に|地平|雪が|川の|川面|落ち葉|水たまり|土手|電線|ブランコ|自転車|信号|街灯|通りを|並木|街の|ビルの|坂を|坂の|草の上|寝ころんで、空/
+const EMPTY_PLACE = /(だれも|誰も|人の|人気の|人けの)(い)?ない|無人|廃墟/
+const CROWD_LINE = /人ごみ|人混み|人の影|人波|行き交う|大勢|となりの席の人|客が/
 const TOWN_LINE = /建物|ビル|街の|街灯|信号|ネオン|電線|看板|自動販売機|車の|車が|道路|シャッター|店の|扉|ドア|窓|部屋|だれもいない道/
 /** 家の中だけの小物。オフィスや教室に、台所や布団を映さない */
 const HOME_LINE = /台所|食器|玄関|こたつ|畳|枕|ベッド|鏡台|冷蔵庫|流し台/
@@ -73,12 +75,16 @@ const GROUND_LINE = /自転車|道を|道の|道に|車が|水たまり|土手/
  * その文に出てくる小物が、場所に合うか。駅のホームに机、竹林に窓、のような取り合わせを外す。
  * その場所のために書いてある文は、いつでも使ってよい。
  */
+/** 「だれもいない街」に、人ごみや行き交う人を映していないか */
+export const crowded = (line: CutLine, place: Found): boolean => EMPTY_PLACE.test(place.ja) && CROWD_LINE.test(line.ja)
+
 export function suits(line: CutLine, place: Found): boolean {
+  if (crowded(line, place)) return false
   if (place.motifs.some((m) => m.cuts.includes(line) || m.acts.includes(line))) return true
   const ids = place.motifs.map((m) => m.id)
   if (ids.some((id) => BOTH_IDS.has(id))) return true
   // 辞書に無い場所は、名前の終わりで見分ける（「美容室」「写真館」）
-  const inside = isIndoor(place) || (ids.length === 0 && /(室|屋|店|館|ルーム|スタジオ|の中)$/.test(place.ja))
+  const inside = isIndoor(place)
   if (inside && HOME_LINE.test(line.ja) && !ids.some((id) => HOME_IDS.has(id))) return false
   if (inside) return !OUTDOOR_LINE.test(line.ja) || /窓/.test(line.ja)
   if (ids.some((id) => HIGH_IDS.has(id)) && GROUND_LINE.test(line.ja)) return false
@@ -98,7 +104,9 @@ export function lightAt(base: Line, time: TimeOfDay, place: Found): Line {
 }
 
 /** 屋根のある場所か。場面に合わない小物（屋上の机、部屋の波）を避けるために見る */
-export const isIndoor = (p: Found): boolean => p.motifs.some((m) => INDOOR_IDS.has(m.id))
+/** 辞書に無い場所は、名前で決める（「娘の枕元」「校舎の廊下」） */
+const INDOOR_NAME = /(室|屋|店|館|部屋|枕元|ルーム|スタジオ|廊下|玄関|台所|食卓|布団|ベッド|校舎)(の中)?$/
+export const isIndoor = (p: Found): boolean => p.motifs.some((m) => INDOOR_IDS.has(m.id)) || (p.motifs.every((m) => m.id.startsWith('free')) && INDOOR_NAME.test(p.ja))
 
 /** その言葉が出たら、まず思いつく場所。説明に場所が無いときだけ使う */
 const SCENE_OF: Record<string, string[]> = {
