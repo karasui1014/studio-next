@@ -13,7 +13,14 @@ export function parseBpm(text: string): number | null {
 /** ラップとして見るか。「ローファイ・ヒップホップ」は、ゆったりした歌や語りが多いのでふくめない */
 export function isRapGenre(genre: string): boolean {
   const text = genre.normalize('NFKC')
-  if (/ラップ|トラップ|ドリル|\brap\b|\btrap\b|\bdrill\b/i.test(text)) return true
+  // 「ラップなし」「ラップではなく歌もの」
+  if (/ラップ(?:は|も)?(?:な[しい]|無し|ではな|じゃな|抜き|以外)/.test(text)) return false
+  // スラップ（ベースの弾き方）・クラップ（手拍子）などは、ラップではない。先に取り除いてから探す
+  const rest = text.replace(/スラップ|スクラップ|フラップ|ラップトップ|(?:^|[^ァ-ヺー])クラップ|(?:ハンド|フィンガー)クラップ/g, '／')
+  // 「トラップビートのバラード」のように、伴奏だけのことも多い
+  const trap = rest.replace(/トラップ(?:ビート|調|風|っぽい|の(?:ビート|ドラム|ハイハット|バラード))|\b(?:trap|drill) ?(?:beats?|soul|ballad)\b/gi, '／')
+  if (/トラップ|(?:^|[^ァ-ヺー])ドリル(?![ァ-ヺー])|\b(?:trap|drill)\b/i.test(trap)) return true
+  if (/ラップ|ラッパー|\brap(?:per)?\b/i.test(trap.replace(/トラップ/g, '／'))) return true
   return /ヒップホップ|hip[-\s]?hop/i.test(text) && !/ロー?ファイ|lo-?fi|チル|chill/i.test(text)
 }
 

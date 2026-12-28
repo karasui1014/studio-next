@@ -4,7 +4,7 @@ import { mergeDraft } from '@/core/storage/draft'
 
 import { changesOf, pendingCount, pendingKey, replaceLines, revertLine, startWork, workText } from '../document'
 import { cleanReadings, readReadings, READINGS_KEY, writeReadings } from '../readingStore'
-import { barsPerLine, secondsText, singingSeconds } from '../tempo'
+import { barsPerLine, isRapGenre, secondsText, singingSeconds } from '../tempo'
 import { activeConditions, createEmptyDraft, isReviewWork, loadSong, splitPhrases } from '../types'
 
 const SOURCE = '一行目\n二行目　うしろ\n三行目'
@@ -138,5 +138,14 @@ describe('歌う長さの目安', () => {
     expect(secondsText(8)).toBe('10秒')
     expect(secondsText(120)).toBe('2分')
     expect(secondsText(131)).toBe('2分10秒')
+  })
+})
+
+describe('ジャンルからラップを見分ける', () => {
+  it.each(['ラップ', 'ジャパニーズラップ', 'ロックラップ', '女性ラッパーの曲', 'トラップ', 'フューチャートラップ', 'ドリル', 'ヒップホップ', 'hip-hop', 'melodic rap', 'trap beat, rap'])('%s はラップ', (genre) => {
+    expect(isRapGenre(genre)).toBe(true)
+  })
+  it.each(['スラップベースのファンク', 'ハンドクラップの明るいポップ', 'クラップ多めのEDM', 'スクラップ＆ビルド', 'トラップビートのバラード', 'ラップなしのR&B', 'ラップではなく歌もの', 'バロックポップ', 'ローファイ・ヒップホップ', 'ジャズ', ''])('%s はラップにしない', (genre) => {
+    expect(isRapGenre(genre)).toBe(false)
   })
 })

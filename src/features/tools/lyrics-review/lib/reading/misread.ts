@@ -81,7 +81,7 @@ export function readingChoices(line: LineReading, index: number): ReadingChoices
   if (!word || !word.candidates.some((c) => c.reading === current)) return null
   if (stem) {
     // 「行った」は「いった」、「通る」は「とおる」しか無い
-    if (token.surface.startsWith('行っ') || /^通(?!っ)/.test(token.surface)) return null
+    if (/^[行往逝征]っ/.test(token.surface) || /^通(?!っ)/.test(token.surface)) return null
   } else if (joined(line, index)) return null
   const head = (stem ?? token).surface.length
   const here = candidatesHere(word, line.text.slice(0, token.start), line.text.slice(token.start + head))
