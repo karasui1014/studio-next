@@ -1,4 +1,4 @@
-import { extractSong, hashText, maskMeta, TIMES, type CastMember, type Extraction, type Found, type TimeSetting } from './extract'
+import { extractSong, freeFound, hashText, maskMeta, TIMES, type CastMember, type Extraction, type Found, type TimeSetting } from './extract'
 import { motifById, type CutLine, type Line, type Material, type Motif, type TimeOfDay } from './motifs'
 import { heroActs, suitsHero, worldIds } from './heroFit'
 import type { Mood } from './moods'
@@ -138,7 +138,39 @@ const STAGE_OF: [RegExp, string[]][] = [
   [/タイヤがパンク|エンスト|立ち往生/, ['road']],
   [/(列車|電車|汽車|新幹線)を.*見送/, ['platform']],
   [/船を.*見送/, ['harbor']],
-  [/(教師|先生|生徒|教え子)/, ['classroom']],
+  [/(教師|先生|生徒|教え子|クラスの|クラスメイト|同級生|転校生|担任)/, ['classroom']],
+  // ここから下は、人・物・することから思いつく場所。上にあるものほど、先に決まる
+  [/(指揮者|タクト|オーケストラ|楽団|バレリーナ|バレエ|オペラ|観客|客席|開演|カーテンコール|アンコール|舞台に立|舞台の上|演奏会|独奏)/, ['hall']],
+  [/塔の時計/, ['clocktower']],
+  [/時計職人/, ['workshop']],
+  [/(画家|絵描き|キャンバス|絵を描|肖像画|自画像)/, ['atelier', 'attic']],
+  [/(職人|鍛冶|陶芸|木彫り|靴を作|人形を作|ギターを作|楽器を作)/, ['workshop']],
+  [/(宇宙飛行士|ロケット|人工衛星|宇宙人)/, ['spaceship', 'moonland']],
+  [/(雪女|雪だるま|かまくら|雪うさぎ|トナカイ|オーロラ|白くま|ペンギン|そりに)/, ['snowfield', 'village']],
+  [/(猟師|狩人|狼|オオカミ|熊|クマ|鹿|きつね|キツネ|狐|たぬき|リス|ふくろう|妖精|魔女|小人|木こり)/, ['forest', 'deepforest']],
+  [/(人魚|漁師|船長|海賊|イルカ|クジラ|灯台守)/, ['beach', 'harbor', 'sea']],
+  [/(王様|女王|王女|王子|お姫様|姫君|騎士|家来)/, ['castle']],
+  [/(侍|忍者|くノ一|殿様|武士|浪人)/, ['bamboo', 'village', 'shrine']],
+  [/(旅人|冒険者|勇者|放浪)/, ['road', 'meadow', 'desert']],
+  [/(ロボット|アンドロイド|人造人間|博士|発明)/, ['lab', 'garage', 'ruins']],
+  [/(レシピ|料理|包丁|シチュー|スープ|おにぎり|お弁当|カレー|味噌汁|みそ汁|オムライス|ケーキを焼|パンを焼|クッキー)/, ['kitchen']],
+  [/(花束|花屋|枯れた花|花に水|花を育て|花を植え|種をまく|種を植え|芽が出|水をやる)/, ['garden', 'veranda']],
+  [/(鐘を鳴らす|祈りをささげ|讃美歌|聖歌|ろうそくをともす)/, ['church']],
+  [/(医者|看護師|患者|手術|入院|お見舞い|点滴)/, ['hospital']],
+  [/(ピアニスト|バイオリニスト|吹奏楽|合唱|合奏)/, ['musicroom', 'hall']],
+  [/(会社員|サラリーマン|残業|上司|部長|新入社員|名刺)/, ['office', 'footbridge']],
+  [/(ボクサー|レスラー|チャンピオン)/, ['battlefield']],
+  [/(編む|編み物|毛糸|ミシン|縫う|繕う|アイロン|湯のみ|こたつ|みかん)/, ['engawa', 'oldhome']],
+  [/(段ボール箱|引っ越し|荷造り|目覚まし|パジャマ|ぬいぐるみ|子守唄|寝かしつけ|日記|アルバム)/, ['room', 'attic']],
+  [/(色あせた写真|古い写真|形見|遺品|仏壇|亡くなった|亡き|死んだ兄|死んだ姉|死んだ母|死んだ父)/, ['oldhome', 'engawa', 'attic']],
+  [/(猫をなで|子猫|猫が箱|猫が眠)/, ['room', 'engawa']],
+  [/(風船|シャボン玉|縄跳び|ブランコ|すべり台|砂場|かけっこ|紙飛行機|凧|キャッチボール|迷子)/, ['park', 'riverside']],
+  [/(石を拾|石を投げ|水切り|笹舟|メダカ|ザリガニ)/, ['riverside', 'beach']],
+  [/(手紙を開|手紙を読|手紙を書|封筒を開|便せん|ラブレターを書)/, ['room', 'window', 'attic']],
+  [/(星を拾|星を数え|流れ星|天の川|星座|望遠鏡|月に手紙|月を見上げ|満月)/, ['meadow', 'mountain', 'rooftop']],
+  [/(傘をさ|傘を差|傘に入|相合い?傘|雨宿り|傘を届|忘れた傘)/, ['busstop', 'crossing', 'alley']],
+  [/(弾き語り|路上ライブ|路上で歌|ギターケース)/, ['footbridge', 'shotengai', 'riverside']],
+  [/(鍵を拾|財布を拾|ハンカチを拾|定期を拾|転ぶ|倒れる|駆けよる)/, ['road', 'shotengai', 'crossing']],
 ]
 
 /** 仮に置くもの。出どころを fallback にして、画面で「仮」と言えるようにする */
@@ -260,13 +292,21 @@ function assemble(input: MvIdeaInput, before?: SongKit): SongKit {
   const hinted = [...ex.props, ...ex.nature, ...ex.evidence.filter((e) => e.kind === 'time' && SCENE_OF[e.id]).flatMap((e) => { const m = motifById(e.id); return m ? [{ motifs: [m] }] : [] }), ...ex.acts, ...ex.hero.motifs.map((m) => ({ motifs: [m] }))]
     .flatMap((f) => f.motifs).flatMap((m) => [...m.near, ...(SCENE_OF[m.id] ?? [])]).filter((id) => motifById(id)?.kind === 'place')
   /** できごとの中身から決まる場所。「列車を見送る」のは、列車の中ではなくホーム */
-  const told = STAGE_OF.find(([re]) => story?.events.some((e) => re.test(e.ja)))?.[1]
+  const folks = story?.cast.filter((c) => !c.gone).map((c) => c.ja).join('、') ?? ''
+  const matter = story ? [folks, ...story.events.flatMap((e) => [e.ja, e.thing?.ja ?? '', e.plain])].join('｜') : ''
+  const told = STAGE_OF.find(([re]) => re.test(matter))?.[1]
   // 「列車を見送る」の列車は、見ているもの。カメラを置く場所ではない
-  const spots = ex.places.filter((p) => p.source === 'input' || p.source === 'fix' || !(told && story?.events.some((e) => e.cast.length > 0 && !e.place && new RegExp(`${p.word}を`).test(e.ja))))
-  const p1 = scene ?? spots[0] ?? story?.events.find((e) => e.place)?.place ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : story?.events.some((e) => /^(compete|shoot|strikeout)$/.test(e.def?.id ?? '')) ? ['schoolyard'] : told ? told : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
+  const watched = (p: Found) => story?.events.some((e) => e.cast.length > 0 && !e.place && new RegExp(`${p.word}を`).test(e.ja)
+    && (/^(見送る|見上げる|眺める|ながめる|撮る)$/.test(e.plain) || (/(船|列車|電車|汽車|バス|飛行機|新幹線)$/.test(p.word) && /^(見つける|待つ|追う|追いかける|逃す|乗りおくれる)$/.test(e.plain)))) ?? false
+  // 「塔の時計を直す。町の人が見上げる」。直すのは塔の中で、町はそのあと
+  const tower: Found[] = !staged && /塔の時計/.test(matter) && !ex.places.some((p) => p.id === 'clocktower') ? [{ ...fallbackFound('clocktower'), source: 'description', word: '塔の時計', score: 1 }] : []
+  const spots = [...tower, ...ex.places.filter((p) => p.source === 'input' || p.source === 'fix' || !(told && watched(p)))]
+  const building = scene || spots[0] ? undefined : story?.events.find((e) => e.thing && !e.place && /(家|屋敷|小屋|建物|倉庫|塔|校舎|ビル|お寺|実家)$/.test(e.thing.short) && /^(飛びこむ|飛び込む|駆けこむ|駆け込む|忍びこむ|忍び込む|建てる|直す|守る|見つける|訪れる|訪ねる|たどり着く|住む|暮らす|壊す|燃やす)$/.test(e.plain))?.thing
+  const house = building ? { ...freeFound('place', building.ja, 'description', 0, building.en), short: building.short } : null
+  const p1 = scene ?? spots[0] ?? story?.events.find((e) => e.place)?.place ?? house ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : story?.events.some((e) => /^(compete|shoot|strikeout)$/.test(e.def?.id ?? '')) ? ['schoolyard'] : told ? told : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
   // 名前が出てきただけの場所（「文化祭の前の夜」）を、2つ目の舞台にはしない
   // 話が読めた曲には、書いていない場所を足さない
-  const p2 = (staged ? null : story?.journey?.to) ?? spots.find((p) => p.id !== p1.id && p.score >= 0.5
+  const p2 = (staged ? null : story?.journey?.to) ?? spots.find((p) => p.id !== p1.id && p.score >= 0.5 && !p1.ja.includes(p.word)
     // 「都会へ出ていく少年を見送る」。見送る人は、都会へは行かない
     && !story?.away.some((w) => p.word === w || p.ja.includes(w))
     // 「街が見える」の街は、見えているもの。カメラを置く場所ではない

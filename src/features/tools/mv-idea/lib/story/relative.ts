@@ -22,6 +22,8 @@ const PAST: Record<string, string> = {
   gives: 'gave', leaves: 'left', makes: 'made', writes: 'wrote', draws: 'drew', sings: 'sang', finds: 'found', loses: 'lost', throws: 'threw', holds: 'held', keeps: 'kept', reads: 'read', rides: 'rode', runs: 'ran',
   breaks: 'broke', buys: 'bought', eats: 'ate', drinks: 'drank', takes: 'took', teaches: 'taught', wears: 'wore', sends: 'sent', sleeps: 'slept', stands: 'stood', sits: 'sat', hides: 'hid', goes: 'went', comes: 'came',
   sees: 'saw', says: 'said', puts: 'put', lets: 'let', sets: 'set', cuts: 'cut', hits: 'hit', steals: 'stole', forgets: 'forgot', falls: 'fell', flies: 'flew', swims: 'swam', drives: 'drove', gets: 'got', is: 'was', brings: 'brought', catches: 'caught', meets: 'met', fights: 'fought', has: 'had', tells: 'told', spends: 'spent',
+  builds: 'built', wakes: 'woke', grows: 'grew', shines: 'shone', sinks: 'sank', freezes: 'froze', rises: 'rose', feeds: 'fed', leads: 'led', lies: 'lay', lays: 'laid', bites: 'bit', blows: 'blew', hears: 'heard', knows: 'knew', lends: 'lent', pays: 'paid', sells: 'sold', shoots: 'shot', shakes: 'shook', sweeps: 'swept',
+  weaves: 'wove', wins: 'won', digs: 'dug', hangs: 'hung', spins: 'spun', tears: 'tore', thinks: 'thought', begins: 'began', bends: 'bent', chooses: 'chose', feels: 'felt', spreads: 'spread', speaks: 'spoke', strikes: 'struck', beats: 'beat', understands: 'understood', sticks: 'stuck', slides: 'slid', splits: 'split', swings: 'swung', winds: 'wound', hurts: 'hurt', does: 'did',
 }
 /** 「slowly fades」の slowly は動詞ではない。先にある副詞を、形を変えずに動詞のうしろへ回す */
 const verbFirst = (words: string[]): string[] => (words.length > 1 && words[0].endsWith('ly') ? [words[1], ...words.slice(2), words[0]] : words)
@@ -30,6 +32,27 @@ const pastOf = (verb: string): string => PAST[verb] ?? (() => {
   if (/^(snap|stop|drop|clap|grab|hug|nod|slip|wrap|step|trip|rub|beg)$/.test(base)) return `${base}${base.slice(-1)}ed`
   return base.endsWith('e') ? `${base}d` : /[^aeiou]y$/.test(base) ? `${base.slice(0, -1)}ied` : `${base}ed`
 })()
+
+/** いま起きているようす（「燃える家」「光る石」） */
+const DOING: Record<string, string> = {
+  落ちる: 'falling', 沈む: 'sinking', 燃える: 'burning', 燃え上がる: 'blazing', 光る: 'glowing', 輝く: 'shining', かがやく: 'shining', 消える: 'fading', 散る: 'falling', 揺れる: 'swaying', ゆれる: 'swaying', 回る: 'spinning', 舞う: 'swirling', 舞い散る: 'swirling', 舞い落ちる: 'falling', 動く: 'moving', 鳴る: 'ringing', 鳴り響く: 'ringing',
+  降る: 'falling', 咲く: 'blooming', 流れる: 'flowing', 漂う: 'drifting', ただよう: 'drifting', 浮かぶ: 'floating', 昇る: 'rising', 崩れる: 'crumbling', 溶ける: 'melting', とける: 'melting', きらめく: 'glittering', またたく: 'twinkling', 透き通る: 'crystal-clear', すきとおる: 'crystal-clear', 荒れる: 'rough', 眠る: 'sleeping', 傾く: 'leaning', かたむく: 'leaning',
+}
+/** もうそうなったあとのようす（「沈んだ船」「閉まっている店」） */
+const DONE: Record<string, string> = {
+  落ちる: 'fallen', 沈む: 'sunken', 燃える: 'burned', 閉まる: 'closed', 閉じる: 'closed', 止まる: 'stopped', 凍る: 'frozen', 凍りつく: 'frozen', 荒れる: 'desolate', 荒れ果てる: 'desolate', 消える: 'vanished', 散る: 'scattered', 破れる: 'torn', 裂ける: 'torn', 崩れる: 'crumbled', 溶ける: 'melted', とける: 'melted', 濡れる: 'wet', ぬれる: 'wet',
+  汚れる: 'dirty', よごれる: 'dirty', 腐る: 'rotten', 焦げる: 'scorched', 焼ける: 'burned', 焼け落ちる: 'burned-down', 歪む: 'warped', ゆがむ: 'warped', 傾く: 'leaning', かたむく: 'leaning', 倒れる: 'fallen', 乾く: 'dry', かわく: 'dry', 冷める: 'cold', 冷える: 'cold', 開く: 'open', 空く: 'empty', 埋もれる: 'buried', 埋まる: 'buried', 隠れる: 'hidden',
+  色づく: 'autumn-colored', 朽ちる: 'decaying', 朽ち果てる: 'ruined', 苔むす: 'mossy', 錆びつく: 'rusty', さびつく: 'rusty', 降り積もる: 'fallen', 枯れる: 'withered', 枯れ果てる: 'withered', 実る: 'ripe', 透き通る: 'crystal-clear', すきとおる: 'crystal-clear', 澄む: 'clear', 澄みきる: 'crystal-clear', 晴れる: 'clear', 曇る: 'cloudy', 壊れる: 'broken', こわれる: 'broken',
+  割れる: 'broken', 折れる: 'broken', ひび割れる: 'cracked', 色あせる: 'faded', さびれる: 'run-down', 静まり返る: 'silent', 静まりかえる: 'silent', つぶれる: 'crushed', しおれる: 'wilted', よみがえる: 'revived',
+}
+/** 「沈んだ」→ sunken、「燃えている」→ burning。1語で言えないものは undefined */
+export function stateEn(c: Clause): string | undefined {
+  if (c.reading.neg || c.reading.passive) return undefined
+  if (c.reading.going) return DOING[c.plain] && !/^(落ちる|沈む|消える|散る|崩れる|溶ける|とける|荒れる)$/.test(c.plain) ? DOING[c.plain] : DONE[c.plain]
+  return c.reading.form === 'past' ? DONE[c.plain] : /(夕日|太陽|月)$/.test(c.head?.head ?? '') && c.plain === '沈む' ? 'setting' : DOING[c.plain]
+}
+/** 1度きりのこと。「弟が消えた森」を "used to vanish" にしない */
+const ONCE = /^(消える|いなくなる|落ちる|倒れる|死ぬ|亡くなる|生まれる|出会う|別れる|見つける|失う|なくす|始まる|終わる|沈む|旅立つ|去る|結婚する|告白する|事故にあう)$/
 
 /** 「the guitar」＋「君がくれた」→ "the guitar from the one they love" */
 function describeEn(c: Clause, thing: string, who: string, place: boolean): string | null {
@@ -43,7 +66,7 @@ function describeEn(c: Clause, thing: string, who: string, place: boolean): stri
   const words = verbFirst(en.replace(/\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim().split(' '))
   const rest = words.slice(1).join(' ')
   // 「笑っていた」「口ずさんだ」。くり返していたことは、いつもの姿として言う
-  const habit = old && (c.reading.going || place || /^(hum|sing|play)/.test(words[0]))
+  const habit = old && !ONCE.test(c.plain) && (c.reading.going || place || /^(hum|sing|play)/.test(words[0]))
   const verb = habit ? `used to ${bareVerb(words[0])}` : old ? pastOf(words[0]) : words[0]
   return `${thing} ${place ? 'where' : 'that'} ${who} ${verb}${rest ? ` ${rest}` : ''}`
 }
@@ -85,6 +108,16 @@ export function markRelatives(parsed: Parsed, text: string, nounEn: (n: Noun) =>
       c.still = true
       continue
     }
+    // 「海が見える場所」「街の見える丘」
+    const view = used && c.plain === '見える' && !c.reading.neg && /^(place|prop|nature|other)$/.test(head.kind) ? c.args.find((a) => a.kind !== 'who' && /^(が|の)$/.test(a.particle) && a.end === c.verbAt) : undefined
+    if (view) {
+      const named: Noun = { ...head, text: `${text.slice(view.start, c.reading.end)}${head.text}`, en: `${nounEn(head)} ${/(空|星|月|太陽|夕日|朝日|虹|花火|オーロラ)$/.test(view.head) ? 'with a view of' : 'overlooking'} ${nounEn(view)}` }
+      for (const x of parsed.clauses) if (x !== c) x.args = x.args.map((a) => (a === head ? named : a))
+      c.inside = true
+      c.labeled = true
+      c.still = true
+      continue
+    }
     // 「彼の部屋に残した歯ブラシ」「死者を乗せた列車」。だれがしたかより、どんな物かを言っている
     const PUT: Record<string, string> = { 残す: 'left', 忘れる: 'left behind', 置く: 'left', 隠す: 'hidden', しまう: 'kept', 埋める: 'buried', 飾る: 'displayed' }
     const kept = nobody && c.reading.form === 'past' && Object.hasOwn(PUT, c.plain) && c.args.filter((a) => a.kind !== 'who').length === 1 ? c.args.find((a) => a.particle === 'に' && a.kind !== 'who') : undefined
@@ -104,6 +137,17 @@ export function markRelatives(parsed: Parsed, text: string, nounEn: (n: Noun) =>
       const spots = c.args.filter((a) => a.kind !== 'who')
       const from = Math.min(c.verbAt, ...c.adverbs.filter((a) => !/、/.test(text.slice(a.at, c.verbAt))).map((a) => a.at), ...spots.map((a) => a.start))
       const ja = `${text.slice(from, c.reading.end)}${head.text}`
+      // 「沈んだ船」は the sunken ship。ほかに何も付いていなければ、1語で言う
+      const state = spots.length === 0 && c.adverbs.length === 0 && !/[、。]/.test(ja) && !/(かけ|そうな)/.test(text.slice(c.verbAt, c.reading.end)) ? stateEn(c) : undefined
+      if (state) {
+        const base = nounEn(head)
+        const named: Noun = { ...head, text: ja, en: /\bthe /.test(base) ? base.replace(/\bthe /, `the ${state} `) : `the ${state} ${base}` }
+        for (const x of parsed.clauses) if (x !== c) x.args = x.args.map((a) => (a === head ? named : a))
+        c.inside = true
+        c.labeled = true
+        c.still = true
+        continue
+      }
       if (raw && !raw.includes('{o') && ja.length <= 18 && !/[、。]/.test(ja) && !/そうな/.test(ja)) {
         const lives = /^(住む|暮らす|過ごす|通う|遊ぶ|待つ|泊まる|働く)$/.test(c.plain)
         const child = /子ども|子供|幼い/.test(text.slice(from, c.verbAt)) ? ' as a child' : ''

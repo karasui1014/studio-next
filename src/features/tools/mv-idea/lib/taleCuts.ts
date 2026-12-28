@@ -52,7 +52,7 @@ export function storyOptions(o: TaleSlot): Option[] {
       ? (c.cast[0] === k.other) === (o.side === 'other') ? 1.6 : -1.2 : 0
     out.push({
       line: c, source, weight: weight + bySide, motif: e.thing?.motifs[0], cast: c.cast, also: c.also, many: c.many,
-      place: e.place ?? (e.past ? k.p1 : null), past: e.past,
+      place: e.place ?? (e.past ? k.p1 : null), past: e.past, told: c === e,
     })
   }
   let order = 0
@@ -142,4 +142,4 @@ const LIGHT_OUT: CutLine[] = [
   { ja: '手前がぼけて、奥の明るい所だけが見える', en: 'the foreground blurs and only the bright spot in the back stays clear' },
 ]
 const someOf = (list: CutLine[], seed: number): CutLine[] => [0, 2, 5].map((n) => list[(seed + n) % list.length])
-const bare = (en: string) => en.replace(/^(inside|on top of|under|in front of|beside|beyond|deep in|at the edge of|in the middle of) /, '')
+const bare = (en: string) => en.replace(/^(inside|on top of|under|in front of|beside|beyond|deep in|at the edge of|in the middle of|on|in|at|along|by) /, '').replace(/^a (?=deck|ship)/, 'the ')

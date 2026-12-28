@@ -147,7 +147,7 @@ const MARKERS: [RegExp, Marker][] = [
   [/^(やがて|ついに|とうとう|いつしか)、?/, null],
 ]
 
-const ADVERBS = /^((だれ|誰)にも(言わ|告げ|話さ|伝え|知らせ|見つから|気づかれ|気付かれ|見られ|かけ)ずに|([一-龯ァ-ヴー]{1,6}が)?(見えなくなる|いなくなる|聞こえなくなる|夜が明ける|朝が来る|日が暮れる|声がかれる|力つきる|力尽きる)まで|(だれ|誰)(にも|とも|も)(?!いな|居な)|(だまって|黙って)(?!い|る|た)|無言で|何も言わずに|ひとり(?=もう一度|静かに|だまって|黙って)|[0-9０-９一二三四五六七八九十百千何数]+(年|日|か月|ヶ月|時間|週間)(ぶりに|ぶりの|後に|後の)|裸足で|はだしで|久しぶりに|ひさしぶりに|ゆっくり(と)?|そっと|ずっと|きっと|もっと|やっと|ふと|じっと|そして|それから|自分らしく|らしく|大声で|大きな声で|小声で|雨の中|雪の中|けれど|けど|でも|だけど|しかし|まるで|いつも|いつまでも|どこまでも|何度も|なんども|もう一度|もういちど|一度だけ|一度|また(?!が[らりるれろっ])|(後ろ|うしろ|背後|後方|真後ろ)から(?=[^、。]{0,14}?(れ|呼|抱|声|押|追|襲|目隠))|もう(?!一人の|ひとりの|1人の|１人の|一つの|ひとつの|片方の)|[一二三四五六七八九十百千何数0-9０-９]+(年|か月|ヶ月|日|時間)かけて|まだ|すぐ(に)?|突然|急に|静かに|激しく|強く|優しく|やさしく|高く|遠く(?!の)(へ|に|まで|から)?|近く(で|に)?|大きく|小さく|楽しく|元気に|少しずつ|だんだん(と)?|どんどん|少しだけ|少し|ひとりでに|一度だけ|いちどだけ|[一-龯ァ-ヴー]{1,6}のふりをして|(結局、?)?(自分|じぶん)で(?=[一-龯])|結局|けっきょく|(ひとり|一人)だけ(?=[一-龯ァ-ヴ])|ひとりで(?!に)|一人で|ひとり(?=[一-龯々])(?!暮|旅|親|娘|息子|言|っ子|占|芝居|歩)|代わりに|かわりに|((最後|ありったけ|残り|残った)の?)?(力|勇気|声)を(ふりしぼって|振りしぼって|振り絞って)|ひとりきりで|一人きりで|ふたりで|二人で|二人とも|ふたりとも|２人で|2人で|ふたりきりで|二人きりで|みんなで|全員で|いっしょに|一緒に|互いに|お互いに|向かい合って|毎晩|毎日|毎朝|毎年|今日(も|は)?|今夜(も|は|だけは)?|明日(は|も)?|昨日|いつか|今も|いまも|今は|いまは|昔(は|から)?|むかし(は)?|とても|すごく|ただ|ひたすら|全力で|必死に|夢中で|こっそり(と)?|はじめて(?!の)|初めて(?!の)|(年|月|週|日)に[一二三四五0-9０-９]+(度|回)(だけ)?|[一二三四五六七八九十百千何数0-9０-９]+(枚|本|個|輪|冊|匹|つ|粒|口)ずつ|(画面|窓|ガラス|電話|フェンス|壁)(越|ご)しに|あの日(?=[一-龯])|半分(?=[一-龯])|最後に(?=[一二三四五六七八九十]?[一-龯])(?!最後に.{0,8}(が|は))|昼休みに|休み時間に|放課後に|[一二三四五六七八九十百千何数0-9０-９]+(年|日|か月|ヶ月|時間)間?(?=[、一-龯])(?![一二三四五六七八九十百千何数0-9０-９]*(年|日)?(生|目|後|前|越|組|記))|片手に|両手に|まっすぐ(に)?|ぎゅっと|ぽつんと|ひとつずつ|一つずつ|一人ずつ(に)?|一歩ずつ|力いっぱい|思いきり|思い切り|最後まで|朝まで|夜明けまで|夜通し|一晩中|一日中|どこかで|どこかへ|どこか|誰かに|なぜか|本当は|ほんとうは|自分で|自ら|その(?=とき|後|あと)|それでも|だから|実は|じつは|[何数]+(年|日|か月|ヶ月|時間|週間)も|ある(日|朝|夜|晩)|[三四五六七八九3-9３-９]人(全員)?で(?!は))/
+const ADVERBS = /^((だれ|誰)にも(言わ|告げ|話さ|伝え|知らせ|見つから|気づかれ|気付かれ|見られ|かけ)ずに|([一-龯ァ-ヴー]{1,6}が)?(見えなくなる|いなくなる|聞こえなくなる|夜が明ける|朝が来る|日が暮れる|声がかれる|力つきる|力尽きる)まで|(だれ|誰)(にも|とも|も)(?!いな|居な)|(だまって|黙って)(?!い|る|た)|無言で|何も言わずに|ひとり(?=もう一度|静かに|だまって|黙って)|[0-9０-９一二三四五六七八九十百千何数]+(年|日|か月|ヶ月|時間|週間)(ぶりに|ぶりの|後に|後の)|裸足で|はだしで|久しぶりに|ひさしぶりに|ゆっくり(と)?|そっと|ずっと|きっと|もっと|やっと|ふと|じっと|そして|それから|自分らしく|らしく|大声で|大きな声で|小声で|雨の中|雪の中|けれど|けど|でも|だけど|しかし|まるで|いつも|いつまでも|どこまでも|何度も|なんども|もう一度|もういちど|一度だけ|一度|また(?!が[らりるれろっ])|(後ろ|うしろ|背後|後方|真後ろ)から(?=[^、。]{0,14}?(れ|呼|抱|声|押|追|襲|目隠))|もう(?!一人の|ひとりの|1人の|１人の|一つの|ひとつの|片方の)|[一二三四五六七八九十百千何数0-9０-９]+(年|か月|ヶ月|日|時間)かけて|まだ|すぐ(に)?|突然|急に|静かに|激しく|強く|優しく|やさしく|高く|遠く(?!の)(へ|に|まで|から)?|近く(で|に)?|大きく|小さく|楽しく|元気に|少しずつ|だんだん(と)?|どんどん|少しだけ|少し|ひとりでに|一度だけ|いちどだけ|[一-龯ァ-ヴー]{1,6}のふりをして|(結局、?)?(自分|じぶん)で(?=[一-龯])|結局|けっきょく|(ひとり|一人)だけ(?=[一-龯ァ-ヴ])|ひとりで(?!に)|一人で|ひとり(?=[一-龯々])(?!暮|旅|親|娘|息子|言|っ子|占|芝居|歩)|代わりに|かわりに|((最後|ありったけ|残り|残った)の?)?(力|勇気|声)を(ふりしぼって|振りしぼって|振り絞って)|ひとりきりで|一人きりで|ふたりで|二人で|二人とも|ふたりとも|２人で|2人で|ふたりきりで|二人きりで|みんなで|全員で|いっしょに|一緒に|互いに|お互いに|向かい合って|毎晩|毎日|毎朝|毎年|今日(も|は)?|今夜(も|は|だけは)?|明日(は|も)?|昨日|いつか|今も|いまも|今は|いまは|昔(は|から)?|むかし(は)?|とても|すごく|ただ|ひたすら|全力で|必死に|夢中で|こっそり(と)?|はじめて(?!の)|初めて(?!の)|(年|月|週|日)に[一二三四五0-9０-９]+(度|回)(だけ)?|[一二三四五六七八九十百千何数0-9０-９]+(枚|本|個|輪|冊|匹|つ|粒|口)ずつ|(画面|窓|ガラス|電話|フェンス|壁)(越|ご)しに|あの日(?=[一-龯])|半分(?=[一-龯])|最後に(?=[一二三四五六七八九十]?[一-龯])(?!最後に.{0,8}(が|は))|(壁|空|夜空|青空|画面|部屋|街|町|床|教室|会場|ページ|紙|窓|天井)いっぱいに|最初に|いちばんに|一番に(?!な)|真っ先に|まっさきに|順番に|交互に|交代で|かわるがわる|代わる代わる|次々(と|に)|昼休みに|休み時間に|放課後に|[一二三四五六七八九十百千何数0-9０-９]+(年|日|か月|ヶ月|時間)間?(?=[、一-龯])(?![一二三四五六七八九十百千何数0-9０-９]*(年|日)?(生|目|後|前|越|組|記))|片手に|両手に|まっすぐ(に)?|ぎゅっと|ぽつんと|ひとつずつ|一つずつ|一人ずつ(に)?|一歩ずつ|力いっぱい|思いきり|思い切り|最後まで|朝まで|夜明けまで|夜通し|一晩中|一日中|どこかで|どこかへ|どこか|誰かに|なぜか|本当は|ほんとうは|自分で|自ら|その(?=とき|後|あと)|それでも|だから|実は|じつは|[何数]+(年|日|か月|ヶ月|時間|週間)も|ある(日|朝|夜|晩)|[三四五六七八九3-9３-９]人(全員)?で(?!は))/
 
 const GREETING = /^[「『]?((?:大好き|好き)(?:だよ|です|だ)?(?=[」』]?(?:と|って))|行ってきます|いってきます|行ってらっしゃい|いってらっしゃい|ただいま|おかえり(なさい)?|さよなら|さようなら|またね|ありがとう|ごめんね?|おめでとう|おはよう|おやすみ)[」』]?(と|って)(?=[、一-龯ァ-ヴぁ-ん])/
 
@@ -176,7 +176,11 @@ const WORD_NOUNS = [...new Set([...Object.keys(PEOPLE_EN), ...Object.keys(THINGS
 /** 「双子の姉妹」「もう一人の自分」。中に「の」があっても、これで1つの言葉 */
 const NO_WORDS = Object.keys(PEOPLE_EN).filter((w) => /.の./.test(w))
 /** 「子どものころの」「放課後の」。ひとかたまりで、うしろの名詞を説明する言葉 */
-const WHOLE_MODS = [...Object.keys(PLACE_OF), ...Object.keys(ADJECTIVES)].filter((w) => w.endsWith('の') || w.length >= 5 || /^(口|夢見|不器|かす|亡き|枯れた|折れた|呪われた|解雇|いじめられ|通りが|通りか|帰らない|会えない|戻らない|好きな|大好きな|双子の|見習い$)/.test(w)).sort((a, b) => b.length - a.length)
+const WHOLE_MODS = [...Object.keys(PLACE_OF), ...Object.keys(ADJECTIVES)].filter((w) => w.endsWith('の') || w.length >= 5 || /^(口|夢見|不器|かす|亡き|枯れた|折れた|呪われた|解雇|いじめられ|通りが|通りか|帰らない|会えない|戻らない|好きな|大好きな|双子の|見習い$|動かない$|動かなくなった$)/.test(w)).sort((a, b) => b.length - a.length)
+/** 物のようすを言う動詞。すぐ前の人ではなく、うしろの物のこと（「少女が凍った湖の上で踊る」） */
+const STATE_VERB = /^(落ちる|沈む|燃える|燃え上がる|光る|輝く|かがやく|閉まる|閉じる|止まる|凍る|凍りつく|荒れる|荒れ果てる|消える|散る|破れる|裂ける|崩れる|溶ける|とける|濡れる|ぬれる|汚れる|よごれる|腐る|焦げる|焼ける|焼け落ちる|歪む|ゆがむ|傾く|かたむく|倒れる|積もる|つもる|乾く|かわく|冷める|冷える|揺れる|ゆれる|回る|舞う|舞い散る|舞い落ちる|開く|空く|埋もれる|埋まる|隠れる|色づく|朽ちる|朽ち果てる|苔むす|錆びつく|さびつく|動く|鳴る|鳴り響く|降る|降り積もる|咲く|枯れる|枯れ果てる|実る|流れる|漂う|ただよう|浮かぶ|昇る|透き通る|すきとおる|澄む|澄みきる|晴れる|曇る|続く|つづく|広がる|響く|残る|壊れる|こわれる|割れる|折れる|ひび割れる|色あせる|さびれる|静まり返る|静まりかえる|つぶれる|しおれる|きらめく|またたく|ひらく|つながる|途切れる|とぎれる|よみがえる)$/
+/** 人もすること。「少女が消えた町」は、少女が消えたのかもしれないので、場所の前では決めつけない */
+const PERSON_TOO = /^(落ちる|消える|倒れる|隠れる|残る|動く|回る|舞う|濡れる|ぬれる)$/
 /** 「来なかった恋人」。その人がどういう人かなので、人の前にあるときだけ呼び名に入れる */
 const PERSON_ONLY = /^(来|帰|戻|会え)[^の]*(ない|なかった)$|^見習い$|^魔法[のが]使えない$/
 const NOT_AFTER_NOUN = /^(す(?![ぐべみず])|した|して|し[、。]|さ[れせ])/
@@ -355,7 +359,7 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
         break
       }
       const whole = !/^通り(がか|すが|か)/.test(src.slice(p)) && (EXTRA_NOUNS.some((w) => src.startsWith(w, p)) || (/[にへで]$/.test(src.slice(0, p)) && /^(取り残された|捨てられた|忘れられた)/.test(src.slice(p))) || NO_WORDS.some((w) => src.startsWith(w, p))) ? undefined : WHOLE_MODS.find((w) => src.startsWith(w, p) && (!PERSON_ONLY.test(w) || personAt(p + w.length)))
-      if (whole && /[一-龯ァ-ヴぁ-んA-Za-z]/.test(src[p + whole.length] ?? '')) { mods.push(whole); p += whole.length; continue }
+      if (whole && /[一-龯ァ-ヴぁ-んA-Za-z]/.test(src[p + whole.length] ?? '') && !(whole.endsWith('た') && (!startsNoun(p + whole.length) || /^(とき|時|あと|後|ところ|こと|の)/.test(src.slice(p + whole.length))))) { mods.push(whole); p += whole.length; continue }
       const adj = src.slice(p).match(ADJ_WORD)?.[0]
       if (adj && (startsNoun(p + adj.length) || KANA_NOUN.test(src.slice(p + adj.length)))) { mods.push(adj); p += adj.length; continue }
       headAt = p
@@ -435,6 +439,9 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
     // 「子ども向けの歌」の子どもは、聞く人のこと
     const kind = BETWEEN.test(`${head}、`) ? 'place' : src.startsWith('向け', p) ? 'song' : particle === 'として' ? 'abstract' : person ? 'who' : nounKind(head, motif, particle)
     const text = `${mods.join('')}${head}${only > 0 ? 'だけ' : ''}`
+    // 「クラス全員で歌う」「村人全員が集まる」。だれの全員なのかと、全員であることの、両方を残す
+    const every = head.match(/^(.{1,8}?)(全員|一同|総出)$/)
+    if (every) return { text, head: '全員', mods: [...mods, `${every[1]}の`], kind: 'who', start: at, end: p + (toward || only || particle.length), particle, comma: STOP.test(rest) || rest === '', mates: [] }
     return { text, head, mods, kind, motif: motif?.kind === 'act' ? undefined : motif, start: at, end: p + (toward || only || particle.length), ...(only > 0 ? { only: true } : {}), ...(toward > 0 && kind !== 'who' ? { toward: true } : {}), ...(bond?.en ? { bond: bond.en } : {}), particle, comma: STOP.test(rest) || rest === '', mates: [] }
   }
   /** 辞書にも活用にも当てはまらなかった、かなの混ざった言葉。英語にできない言葉として画面に出し、使う人に直してもらう */
@@ -546,6 +553,11 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
     if (adj && startsNoun(i + adj.length)) {
       const n = readNoun(i)
       if (n) { out.push({ type: 'noun', noun: n }); i = n.end; continue }
+    }
+    const stuck = rest.match(/^(動かない|動かなくなった)(?=[一-龯々ァ-ヴ])/)?.[0]
+    if (stuck && !(back?.type === 'noun' && /^(が|も)$/.test(back.noun.particle) && back.noun.kind !== 'who')) {
+      const n = readNoun(i)
+      if (n && n.mods.includes(stuck)) { out.push({ type: 'noun', noun: n }); i = n.end; continue }
     }
     const noise = rest.match(/^(側(になる|に回る|へ回る|にまわる)|向けて|向けた|はずの|ままの|ような|ように|みたいな|みたいに|たびに|だった|である|です|だけど|だ(?!れか))/)?.[0]
     if (noise) { i += noise.length; continue }
@@ -690,7 +702,7 @@ function readSentence(text: string, from: number, to: number, sentence: number, 
         last.head = n
         last.end = Math.max(last.end, n.end)
         // 文の終わりが名詞のもの（「初雪を見上げる女性。」）は、いま起きていること
-        last.aside = n.particle !== '' && n.kind !== 'song'
+        last.aside = n.particle !== '' && (n.kind !== 'song' || (last.def?.id === 'passaway' && n.mods.length > 0))
         // 「離れて暮らす母」の「離れて」も、母の説明
         if (last.aside) {
           for (let k = parsed.clauses.length - 2; k >= 0; k--) {
@@ -737,6 +749,20 @@ function readSentence(text: string, from: number, to: number, sentence: number, 
         push(t, undefined, args.slice(args.indexOf(doer) + 1), before, true)
         return
       }
+      // 「男が燃える家に飛びこむ」「漁師が沈んだ船を見つける」。燃えているのは家で、男ではない。
+      // 「弟が消えた森へ兄が入る」のように、あとに別の主語があるときは、弟が消えた森
+      if (next.type === 'noun' && doer && !doer.comma && !t.reading.passive && !args.some((a) => a.particle === 'を')) {
+        const later = tokens.slice(i + 1)
+        const until = later.slice(0, Math.max(0, later.findIndex((x) => x.type === 'verb')))
+        const thing = next.noun.kind !== 'who' && STATE_VERB.test(t.plain) && !(PERSON_TOO.test(t.plain) && (next.noun.kind === 'place' || /(穴|川|海|谷|崖|溝|池|井戸|沼|湖|落とし穴|わな|罠)$/.test(next.noun.head)))
+        const dead = t.def?.id === 'passaway' && (next.noun.kind === 'who' || next.noun.mods.length > 0)
+        if ((thing || dead) && until.length > 0 && !until.some((x) => x.type === 'noun' && /^(が|は|も)$/.test(x.noun.particle))) {
+          topic = doer
+          const at = args.indexOf(doer)
+          push(t, undefined, args.slice(at + 1), args.slice(0, at), true)
+          return
+        }
+      }
       // 「少年が父の残した船で海へ出る」。船を残したのは父で、海へ出るのが少年
       const whos = args.filter((a) => a.kind === 'who' && /^(が|の)$/.test(a.particle))
       const near = whos[whos.length - 1]
@@ -759,6 +785,11 @@ function readSentence(text: string, from: number, to: number, sentence: number, 
     lastClause.args = [...lastClause.args, args[0]]
     lastClause.end = Math.max(lastClause.end, args[0].end)
     args = []
+  }
+  // 「クラスのみんなで歌う」。「で」でも、するのはその人たち。別に「〜が」があれば、いっしょにする人
+  for (const c of parsed.clauses) {
+    if (c.sentence !== sentence) continue
+    c.args = c.args.map((a) => a.kind === 'who' && a.particle === 'で' && /^(全員|一同|総出|みんな|メンバー)$/.test(a.head) ? { ...a, particle: c.args.some((x) => x !== a && x.kind === 'who' && /^(が|は|も)$/.test(x.particle)) ? 'と' : 'が' } : a)
   }
   // 「主人公は怪盗。」「犯人は少女で、鏡を割って逃げる」。左の呼び名と右の人は、同じ人
   const mine = parsed.clauses.filter((c) => c.sentence === sentence)

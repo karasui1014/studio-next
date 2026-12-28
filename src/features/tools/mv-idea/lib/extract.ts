@@ -3,7 +3,7 @@ import { STYLES, findGenre, findStyle, type GenreFamily } from './genres'
 import { parseLyrics, type ParsedLyrics } from './lyrics'
 import { MOODS, findMoods, moodById, type Mood } from './moods'
 import { matchMotifs, motifById, OUT_OF_REACH, PERSON_PREFIX, type Line, type Motif, type MotifMatch, type TimeOfDay } from './motifs'
-import { SOUND_OF, SOUND_SOURCE } from './story/lexicon'
+import { PEOPLE_EN, SOUND_OF, SOUND_SOURCE } from './story/lexicon'
 import { parseStory } from './story/parse'
 import type { MvIdeaInput } from './types'
 
@@ -143,7 +143,8 @@ export function maskMeta(text: string): string {
   const blank = (m: string) => '\u3000'.repeat(m.length)
   return text
     .replace(meta, blank)
-    .replace(/(子ども|子供|こども|キッズ|大人|女性|男性|若者|[^、。\s]{1,6})向け(の|に)?/g, blank)
+    // 「子ども向けの歌」の子どもは、聞く人のこと。「地球に向けて歌う」「背を向ける」は、画面の中の動きなので残す
+    .replace(/(子ども|子供|こども|キッズ|大人|女性|男性|若者|[^、。\sがはをにへでと]{1,6})向け(?![てたるらろよなま])(の|に)?/g, blank)
 }
 
 /** 「ピアノバラード」「アイドル曲」のように、曲の種類を言っているだけの言葉 */
@@ -160,10 +161,10 @@ const RELABEL: Record<string, string> = {
   洗濯機: 'コインランドリー', 自販機: '自動販売機の前', 自動販売機: '自動販売機の前', コンビニ: 'コンビニの前',
   船: '船の上', 帆船: '帆船の上', 海賊船: '海賊船の上', 客船: '客船の甲板', フェリー: 'フェリーの甲板', 山: '山の上', 丘: '丘の上',
   橋: '橋の上', 屋根裏: '屋根裏部屋', 宇宙船: '宇宙船の中', ブランコ: '公園', 'すべり台': '公園', ベンチ: '公園', 観覧車: '観覧車',
-  決戦: '決戦の地', 戦い: '戦いのあとの荒れ地', 食卓: '台所', ステージ: 'ステージの上', 川: '川の土手', 森の動物: '森の動物たち', 水没: '水にしずんだ街',
+  決戦: '決戦の地', 戦い: '戦いのあとの荒れ地', 食卓: '台所', ステージ: 'ステージの上', 舞踏会: '舞踏会の広間', 牢屋: '牢屋の中', 客席: '劇場', 川: '川の土手', 森の動物: '森の動物たち', 水没: '水にしずんだ街',
 }
 const USE_DICTIONARY_NAME = new Set((
-  '船出 航海 船旅 リハーサル レコーディング 帰省 田舎 地元 黒板 リング フェス コンサート ミラーボール 祭り お祭り 花火大会 盆踊り 部室 '
+  '絵描き 船出 航海 船旅 リハーサル レコーディング 帰省 田舎 地元 黒板 リング フェス コンサート ミラーボール 祭り お祭り 花火大会 盆踊り 部室 '
   + '優勝 着信 メッセージ 既読 電話 携帯 ドライブ ツーリング 乾杯 料理 部活 サッカー 野球 バスケ バスケットボール テニス ギャンブル カジノ '
   + '弾き語り 夜間飛行 パイロット 素顔 仮装 ゲーム 足音 子守唄 子守歌 深夜放送 旅支度 荷物 欠けた ひび割れ 魔法 まほう 呪文 おまじない '
   + '眠れない 動物 どうぶつ 旅 芸術 冒険 街中 都市'
@@ -195,6 +196,9 @@ function modifierBefore(text: string, at: number, max = 14): string {
     const rest = chunk.split(/[がは]/).pop() ?? ''
     return /(ない|しい|きい|な)$/.test(rest) && rest.length >= 2 && rest.length <= max ? rest : ''
   }
+  // 「山のふもとに小さなパン屋」の「山のふもとに」は、パン屋のようすではない（「海に沈んだ街」は、そのまま）
+  const look = chunk.match(/[一-龯ァ-ヴーぁ-ん](?:に|で|を|へ)([一-龯]{1,3}[ぁ-ん]{0,3}(?:な|い))$/)?.[1]
+  if (look && /^(小さな|大きな|古い|新しい|静かな|にぎやかな|暗い|明るい|白い|赤い|青い|黒い|広い|狭い|高い|低い|美しい|寂しい|懐かしい)$/.test(look)) return look
   if (chunk.length <= max) return chunk
   const cut = chunk.split(/(?<=[てで])/).pop() ?? ''
   // 「捨てられない」を「られない」に切らない
@@ -249,7 +253,7 @@ const ABSTRACT = new RegExp(
 const PLACE_TAIL = /(町|村|市|県|駅|店|屋|館|室|場|園|島|湖|寺|城|塔|所|堂|街|国|区|港|谷|浜|ランド|パーク|ホール|センター|タワー|ルーム|ハウス|スタジアム|アリーナ|ビル|フロア|カフェ)$/
 /** 主語になっていても、画面に出せる人や生きものではない言葉 */
 const NOT_SUBJECT = /^(それ|これ|あれ|どれ|だれ|どこ|なに|いつ|みんな|すべて|ぜんぶ|わたし|ぼく|おれ|あたし|じぶん|ひとり|ふたり|こころ|きもち|おもい|ことば|なみだ|えがお|いのち|ひかり|あした|きょう|きのう|あの|この|その|さいご|さいしょ|サビ|ここ|そこ|とき|ところ|ほんとう|たいせつ|しあわせ|うた|おと|こえ|かぜ|そら|あめ|ゆき|はな|うみ|よる|あさ|はる|なつ|あき|ふゆ|いま|むかし)/
-const HOLD_VERB = /^を(片手に)?(持|握|抱|置|拾|食|飲|着|かぶ|開|閉|投|育|磨|直|作|売|買|運|乗|弾|吹|並|飾|割|集|背負|つか|こぐ|なら|身に)/
+const HOLD_VERB = /^を(片手に)?(持|握|抱|置|拾|食|飲|着|かぶ|開|閉|投|育|磨|直|作|売|買|運|乗|弾|吹(?!雪)|並|飾|割|集|背負|つか|こぐ|なら|身に)/
 
 /** 辞書に無い仕事や立場の人（「郵便配達員が」）。上手・右手・拍手などは人ではない */
 const PERSON_TAIL = /(員|士|師|者|手|家|屋|長|娘|人|兵|職人|選手|監督|さん)$/
@@ -266,7 +270,10 @@ function guessWords(text: string, matches: MotifMatch[]): Guess[] {
     if (matches.some((x) => at < x.index + x.word.length && x.index < at + word.length)) continue
     const after = text.slice(at + word.length, at + word.length + 6)
     if (PERSON_TAIL.test(word) && (/(作|画|写真|漫画|芸術|音楽|冒険)家$/.test(word) || !NOT_PERSON.test(word)) && /^(が|は)/.test(after)) out.push({ word, kind: 'who', index: at })
-    else if (PLACE_TAIL.test(word) && /^(で|に|へ|の|を)/.test(after)) out.push({ word, kind: 'place', index: at })
+    // 「閉店の日」「登場の場面」。場所の字で終わっていても、できごとの言葉
+    else if (PLACE_TAIL.test(word) && !/^([閉開来出入退返]店|[登退入出欠開相立]場|[閉開来入]館|[閉開入卒]園|[帰入出建]国|[入出帰寄]港|[入退]室)$/.test(word) && /^(で|に|へ|の|を)/.test(after)) out.push({ word, kind: 'place', index: at })
+    // 「猟師を守る」。人は、小道具にしない
+    else if (Object.hasOwn(PEOPLE_EN, word)) continue
     else if (HOLD_VERB.test(after)) out.push({ word, kind: 'prop', index: at })
     else if (/^[ァ-ヴー]{3,}$/.test(word) && after.startsWith('を')) out.push({ word, kind: 'prop', index: at })
   }
@@ -300,10 +307,10 @@ function unreadPlaces(text: string, matches: MotifMatch[], guesses: Guess[]): st
 }
 
 /** 辞書に無い場所・物を、日本語を引用したまま使える形にする */
-export function freeFound(kind: 'place' | 'prop', text: string, source: FoundSource, index = 0): Found {
+export function freeFound(kind: 'place' | 'prop', text: string, source: FoundSource, index = 0, en?: string): Found {
   const label = text.trim()
   // 「ホール」「練習室」。映像の辞書に無くても、話の辞書で訳せるなら英語にする
-  const name = labelEn(label)
+  const name = en ?? labelEn(label)
   const quoted = name?.replace(/^(inside|on top of|under|in front of|beside|beyond|deep in|at the edge of|in the middle of|around) /, '') ?? `“${label}”`
   const motif: Motif = kind === 'place'
     ? {
@@ -417,6 +424,11 @@ export function extractSong(input: MvIdeaInput): Extraction {
       if (m.motif.kind === 'place' && /^(に|へ)(引っ越|引越|嫁|転校|転勤|帰っていく|旅立)/.test(after)) score *= 0.4
       if (/^を?(逃し|逃す|乗り過ご|忘れ|なくし)/.test(after)) score *= 0.4
       if (told.stage && m.motif.kind === 'place' && told.stage.includes(m.word) && source === 'description') score += 6
+      // 「海の写真」「森の絵本」「故郷の星」。写っているだけで、そこにいるのではない
+      if (m.motif.kind === 'place' && /^の(写真|絵本|絵(?!の具)|絵はがき|絵葉書|絵画|ポスター|地図|模型|図鑑|チケット|切符|おみやげ|お土産|スノードーム)/.test(after)) continue
+      if (m.motif.kind === 'place' && /^(故郷|ふるさと|地元|実家)$/.test(m.word) && /^の(星|味|歌|空|人|友|母|父|家族|言葉)/.test(after)) continue
+      // 「山のふもとの小さなパン屋」。山の上にいるのではない
+      if (m.motif.id === 'mountain' && /^の(ふもと|麓)/.test(after)) score *= 0.2
       // 「会社帰りの男性」の会社は、場所ではなく、その人のようす
       if (m.motif.kind === 'place' && /^帰り(の|に|で|、|$)/.test(after)) continue
       // 「終電の中」は、ホームではなく電車の中の話
