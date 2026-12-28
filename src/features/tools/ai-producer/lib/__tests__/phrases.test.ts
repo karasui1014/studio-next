@@ -153,6 +153,11 @@ describe('D. 場面・ジャンル。使わなかった所は必ず見せる', (
     expect(style(make('うるさくないロック'))).toContain('restrained')
     expect(style(make('うるさくないロック'))).not.toContain('high-energy')
   })
+  it('しぼった言葉も、書かれたままの形で見せる', () => {
+    const over = left(make('疾走感があって、楽しくて切なくて壮大なロック'), 'over')
+    expect(over).toContain('切なくて')
+    expect(over).not.toContain('ほろ苦い')
+  })
   it('全部読めた文には、「使っていない」を出さない', () => {
     for (const aim of ['女性ボーカルの切ないバラード', 'アコギ一本の弾き語り。男の人の優しい声', 'おまかせで、かっこいい曲']) expect(make(aim).unused, aim).toEqual([])
   })

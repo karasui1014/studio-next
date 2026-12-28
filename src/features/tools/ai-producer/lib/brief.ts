@@ -5,6 +5,7 @@ import {
   castGenres, formatBpm, genreDefaults, readEra, JAPANESE, normalize, parseBpmField, readPrompt, readText, takeNames, uniqueBy, voiceTag,
   type Bpm, type GenreHit, type MoodHit, type PromptRead,
 } from './read'
+import { escapeRe } from './scan'
 import type { Choice, ProducerInput, SunoPlan } from './types'
 import { leftoversOf, type Unused } from './unused'
 import {
@@ -150,7 +151,7 @@ function settleMoods(found: MoodHit[]): { moods: MoodHit[]; dropped: MoodHit[]; 
   if (list.some((m) => m.id === 'melancholic') && list.some((m) => bright.includes(kin(m.id)))) {
     const bitter = moodById('bittersweet')!
     list = uniqueBy(
-      list.map((m) => (m.id === 'melancholic' ? { id: bitter.id, label: bitter.label, tag: bitter.tag } : m)),
+      list.map((m) => (m.id === 'melancholic' ? { id: bitter.id, label: bitter.label, tag: bitter.tag, word: m.word } : m)),
       (m) => m.id,
     )
   }
@@ -165,8 +166,14 @@ function settleMoods(found: MoodHit[]): { moods: MoodHit[]; dropped: MoodHit[]; 
   return { moods, dropped, extra }
 }
 
-const overs = (hits: { label: string }[], reason: string): Unused[] =>
-  (hits.length > 0 ? [{ kind: 'over', items: [...new Set(hits.map((h) => h.label))], reason }] : [])
+/** 書かれていたままの形（「切なくて」）。こちらの呼び名（ほろ苦い）で見せると、書いた覚えのない言葉になる */
+function asWritten(hit: { label: string; word?: string }, source: string): string {
+  if (!hit.word || !JAPANESE.test(hit.word)) return hit.label
+  const m = new RegExp(`${escapeRe(hit.word)}(し[いくさ]|[いくさ]|やか|しめ|め)?(て)?`).exec(normalize(source))
+  return m ? m[0] : hit.label
+}
+const overs = (hits: { label: string; word?: string }[], source: string, reason: string): Unused[] =>
+  (hits.length > 0 ? [{ kind: 'over', items: [...new Set(hits.map((h) => asWritten(h, source)))], reason }] : [])
 
 export function buildBrief(input: ProducerInput): Brief {
   const prompt = readPrompt(input.sunoPrompt)
@@ -197,10 +204,10 @@ export function buildBrief(input: ProducerInput): Brief {
   const unused = [
     ...leftoversOf(wish, aim, wishFlow, named.names),
     ...overs(aim.genres.filter((g) => (given ? ![given, ...prompt.genres].some((x) => sameGenre(x, g) || sameGenre(g, x)) : cast.rest.includes(g))),
-      given ? `ジャンルは、${own ? '欄' : 'Sunoプロンプト'}に書かれた「${given.label}」を優先しました。こちらにしたいときは、そこを書き替えてください。`
+      wish, given ? `ジャンルは、${own ? '欄' : 'Sunoプロンプト'}に書かれた「${given.label}」を優先しました。こちらにしたいときは、そこを書き替えてください。`
         : 'ジャンルは、2つまでにしています。混ぜるほど、どれも薄まりやすいためです。'),
-    ...overs(dropped, `「${moods.map((m) => m.label).join('・')}」と打ち消し合いやすいので、外しました。曲の途中で変えたいときは、「最後は〜」「サビは〜」のように、場所を付けて書いてください。`),
-    ...overs(extra, '雰囲気の言葉は、2つまでにしています。多いほど、1つずつの効きが薄まりやすいためです。'),
+    ...overs(dropped, wish, `「${moods.map((m) => m.label).join('・')}」と打ち消し合いやすいので、外しました。曲の途中で変えたいときは、「最後は〜」「サビは〜」のように、場所を付けて書いてください。`),
+    ...overs(extra, wish, '雰囲気の言葉は、2つまでにしています。多いほど、1つずつの効きが薄まりやすいためです。'),
   ]
 
   const chosen = SINGERS.find((s) => s.id === input.singer)

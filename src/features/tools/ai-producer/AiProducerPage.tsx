@@ -59,7 +59,7 @@ export function AiProducerPage() {
     }))
   }
 
-  const show = (next: ProducerInput, replaced?: Undo) => {
+  const show = (next: ProducerInput, { replaced, compare = true }: { replaced?: Undo; compare?: boolean } = {}) => {
     const found = validateInput(next)
     setErrors(found)
     if (found.length > 0) return
@@ -69,7 +69,7 @@ export function AiProducerPage() {
       undo: replaced ? [...(Array.isArray(prev.undo) ? prev.undo : []), replaced].slice(-5) : prev.undo,
       form: next, seen: next,
       // 段階や曲が変わったときは、前の結果と比べても意味がない
-      before: sameWork && result ? remember(result.steps) : null,
+      before: compare && sameWork && result ? remember(result.steps) : null,
       passed: sameWork ? keepMarks(prev.passed, next) : {},
     }))
     recordActivity({
@@ -107,13 +107,14 @@ export function AiProducerPage() {
       ...form,
       troubles: form.troubles.includes(near.id) ? form.troubles : [...form.troubles, near.id],
       noteAnswered: [...form.noteAnswered.split('\n').filter(Boolean), near.for].join('\n'),
-    })
+      // 札を選んだだけで「新しく出た」と言うと、悪くなったように見える
+    }, { compare: false })
   }
 
   const apply = (field: 'sunoPrompt' | 'lyrics', value: string) => {
     if (!result) return
     // 書いてもらったものを置き換えるので、いつでも戻せるようにしておく
-    show({ ...form, [field]: value }, form[field].trim() ? { field, value: form[field], applied: value } : undefined)
+    show({ ...form, [field]: value }, { replaced: form[field].trim() ? { field, value: form[field], applied: value } : undefined })
   }
 
   const pass = (id: string, mark: 'done' | 'later' | null) => {

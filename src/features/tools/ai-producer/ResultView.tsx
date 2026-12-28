@@ -39,7 +39,7 @@ function Fold({ title, note, children, open }: { title: ReactNode; note?: ReactN
 function Tags({ step }: { step: Step }) {
   return (
     <span className="flex flex-wrap gap-1.5 text-[11px]">
-      <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{step.service ?? TARGET_LABEL[step.target]}</span>
+      <span className="rounded-full bg-muted px-2 py-0.5 text-foreground/80">{step.service ?? TARGET_LABEL[step.target]}</span>
       {step.severity && <SeverityTag severity={step.severity} />}
     </span>
   )
@@ -51,7 +51,7 @@ function Tags({ step }: { step: Step }) {
  */
 function SeverityTag({ severity }: { severity: NonNullable<Step['severity']> }) {
   if (severity !== 'stop') {
-    return <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{SEVERITY_LABEL[severity]}</span>
+    return <span className="rounded-full bg-muted px-2 py-0.5 text-foreground/80">{SEVERITY_LABEL[severity]}</span>
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-destructive bg-destructive/15 px-2 py-0.5 text-[12px] font-bold text-foreground">
@@ -85,7 +85,7 @@ function ChoiceButtons({ choice, onPick }: { choice: Choice; onPick: (choice: Ch
             key={o.value}
             type="button"
             onClick={() => onPick(choice, o.value)}
-            className="min-h-[44px] rounded-full border border-primary/40 bg-card px-4 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/10"
+            className="min-h-[44px] rounded-full border border-primary/40 bg-card px-4 text-[13px] font-semibold transition-colors hover:bg-primary/10"
           >
             {o.label}
           </button>
@@ -302,7 +302,7 @@ function SheetCard({
               <div key={s.label}>
                 <dt className="inline font-semibold">{s.label}：</dt>
                 <dd className="inline">
-                  <span className="font-semibold text-primary">{s.value}</span>
+                  <span className="font-bold">{s.value}</span>
                   <span className="block text-[11.5px] text-muted-foreground">{s.why}</span>
                 </dd>
               </div>
@@ -320,9 +320,9 @@ function SheetCard({
 
 function ProgressCard({ progress }: { progress: Progress }) {
   const rows = [
-    { label: '直った・決まった', items: progress.fixed, tone: 'text-emerald-600 dark:text-emerald-400' },
+    { label: '直った・決まった', items: progress.fixed, tone: 'text-emerald-700 dark:text-emerald-400' },
     { label: '残り', items: progress.left, tone: '' },
-    { label: '新しく出た', items: progress.added, tone: 'text-amber-600 dark:text-amber-400' },
+    { label: '新しく出た', items: progress.added, tone: 'text-amber-700 dark:text-amber-400' },
   ].filter((r) => r.items.length > 0)
   if (rows.length === 0) return null
   return (
