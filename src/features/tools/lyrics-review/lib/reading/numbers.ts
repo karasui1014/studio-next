@@ -1,0 +1,156 @@
+/** 数字の読み（位取り・助数詞） */
+
+const DIGITS = ['ぜろ', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう']
+const KANJI_DIGITS = '〇一二三四五六七八九'
+const BIG_UNITS = ['', 'まん', 'おく', 'ちょう']
+
+/** 4桁までを読む */
+function readUnder10000(n: number): string {
+  let out = ''
+  const thousands = Math.floor(n / 1000)
+  const hundreds = Math.floor(n / 100) % 10
+  const tens = Math.floor(n / 10) % 10
+  const ones = n % 10
+  if (thousands) out += thousands === 1 ? 'せん' : thousands === 3 ? 'さんぜん' : thousands === 8 ? 'はっせん' : `${DIGITS[thousands]}せん`
+  if (hundreds) {
+    out += hundreds === 1 ? 'ひゃく' : hundreds === 3 ? 'さんびゃく' : hundreds === 6 ? 'ろっぴゃく' : hundreds === 8 ? 'はっぴゃく' : `${DIGITS[hundreds]}ひゃく`
+  }
+  if (tens) out += tens === 1 ? 'じゅう' : `${DIGITS[tens]}じゅう`
+  if (ones) out += DIGITS[ones]
+  return out
+}
+
+/** 整数を位取りで読む（2026＝にせんにじゅうろく）。1000兆より大きい数は1桁ずつ */
+export function readInteger(digits: string): string {
+  if (digits.length > 16 || (digits.length > 1 && digits.startsWith('0'))) return readDigits(digits)
+  let rest = Number(digits)
+  if (rest === 0) return 'ぜろ'
+  const parts: string[] = []
+  for (let unit = 0; rest > 0; unit += 1) {
+    const chunk = rest % 10000
+    // 「1000万」は「いっせんまん」と読むのがふつう。拍の数は「せんまん」より2つ多い
+    if (chunk) parts.unshift((unit > 0 && chunk === 1000 ? 'いっせん' : readUnder10000(chunk)) + BIG_UNITS[unit])
+    rest = Math.floor(rest / 10000)
+  }
+  return parts.join('')
+}
+
+export function readDigits(digits: string): string {
+  return [...digits].map((d) => DIGITS[Number(d)] ?? '').join('')
+}
+
+/** 漢数字を数にする。読めない並びは null */
+export function parseKanjiNumber(text: string): number | null {
+  if (/^[〇一二三四五六七八九]+$/.test(text)) {
+    // 「二〇二六」のように並べただけの書き方
+    return Number([...text].map((ch) => KANJI_DIGITS.indexOf(ch)).join(''))
+  }
+  let total = 0
+  let section = 0
+  let current = 0
+  for (const ch of text) {
+    const digit = KANJI_DIGITS.indexOf(ch)
+    if (digit >= 0) {
+      if (current) return null
+      current = digit
+    } else if (ch === '十' || ch === '百' || ch === '千') {
+      section += (current || 1) * (ch === '十' ? 10 : ch === '百' ? 100 : 1000)
+      current = 0
+    } else if (ch === '万' || ch === '億' || ch === '兆') {
+      total += (section + current || 1) * (ch === '万' ? 1e4 : ch === '億' ? 1e8 : 1e12)
+      section = 0
+      current = 0
+    } else {
+      return null
+    }
+  }
+  return total + section + current
+}
+
+/**
+ * 助数詞の音の変わり方。
+ * - plain … 変わらない（2枚・3度）
+ * - k/s/t/h/p … 頭の音ごとの決まり（1回＝いっかい、1冊＝いっさつ、1通＝いっつう、1本＝いっぽん、1分＝いっぷん）
+ * hb は 3 のとき b になるもの（3本＝さんぼん）、p は 3 のとき p になるもの（3分＝さんぷん）
+ */
+type Euphony = 'plain' | 'k' | 'kg' | 's' | 'sz' | 't' | 'hb' | 'p'
+
+const COUNTERS: Record<string, [string, Euphony]> = {
+  回: ['かい', 'k'], 階: ['かい', 'kg'], 個: ['こ', 'k'], 曲: ['きょく', 'k'], ヶ月: ['かげつ', 'k'], か月: ['かげつ', 'k'], カ月: ['かげつ', 'k'], ヵ月: ['かげつ', 'k'], ケ月: ['かげつ', 'k'],
+  箇月: ['かげつ', 'k'], ヶ国: ['かこく', 'k'], ヶ所: ['かしょ', 'k'], か所: ['かしょ', 'k'], 区: ['く', 'k'], 件: ['けん', 'k'], 軒: ['けん', 'kg'], 機: ['き', 'k'], 期: ['き', 'k'], 球: ['きゅう', 'k'], 級: ['きゅう', 'k'], 組: ['くみ', 'plain'],
+  歳: ['さい', 's'], 才: ['さい', 's'], 冊: ['さつ', 's'], 足: ['そく', 'sz'], 週間: ['しゅうかん', 's'], 週: ['しゅう', 's'], 小節: ['しょうせつ', 's'], 周: ['しゅう', 's'], 周年: ['しゅうねん', 's'], 章: ['しょう', 's'], 色: ['しょく', 's'], 隻: ['せき', 's'], 世紀: ['せいき', 's'], 戦: ['せん', 's'], cm: ['せんち', 's'], センチ: ['せんち', 's'], 種類: ['しゅるい', 's'],
+  通: ['つう', 't'], 着: ['ちゃく', 't'], 丁目: ['ちょうめ', 't'], 頭: ['とう', 't'], 点: ['てん', 't'], 等: ['とう', 't'], 等星: ['とうせい', 't'], 対: ['つい', 't'], 滴: ['てき', 't'], 体: ['たい', 't'], トン: ['とん', 't'], 都: ['と', 't'],
+  本: ['ほん', 'hb'], 匹: ['ひき', 'hb'], 杯: ['はい', 'hb'], 百: ['ひゃく', 'hb'], 票: ['ひょう', 'hb'], 泊: ['はく', 'p'], 発: ['はつ', 'p'], 歩: ['ほ', 'p'], 分: ['ふん', 'p'], 分間: ['ふんかん', 'p'], 拍: ['はく', 'p'], 編: ['へん', 'p'], 遍: ['へん', 'p'], 品: ['ひん', 'p'], 拍子: ['ひょうし', 'plain'],
+  枚: ['まい', 'plain'], 度: ['ど', 'plain'], 度目: ['どめ', 'plain'], 番: ['ばん', 'plain'], 番目: ['ばんめ', 'plain'], 番線: ['ばんせん', 'plain'], 秒: ['びょう', 'plain'], 秒間: ['びょうかん', 'plain'], 円: ['えん', 'plain'], 名: ['めい', 'plain'], 台: ['だい', 'plain'], 話: ['わ', 'plain'], 行: ['ぎょう', 'plain'], 畳: ['じょう', 'plain'], 倍: ['ばい', 'plain'], 夜: ['や', 'plain'], 両: ['りょう', 'plain'], 輪: ['りん', 'plain'], 番地: ['ばんち', 'plain'], 号: ['ごう', 'plain'], 号線: ['ごうせん', 'plain'], 号車: ['ごうしゃ', 'plain'], 号室: ['ごうしつ', 'plain'], 段: ['だん', 'plain'], 割: ['わり', 'plain'], 代: ['だい', 'plain'], 億: ['おく', 'plain'], 字: ['じ', 'plain'], 文字: ['もじ', 'plain'], 光年: ['こうねん', 'plain'], 面: ['めん', 'plain'], 部: ['ぶ', 'plain'], 位: ['い', 'plain'], 連: ['れん', 'plain'], 連勝: ['れんしょう', 'plain'], 弦: ['げん', 'plain'], 次元: ['じげん', 'plain'], 児: ['じ', 'plain'], 女: ['じょ', 'plain'], 男: ['なん', 'plain'], 羽: ['わ', 'plain'], メートル: ['めーとる', 'plain'], m: ['めーとる', 'plain'], キロ: ['きろ', 'plain'], km: ['きろ', 'plain'], '%': ['ぱーせんと', 'plain'], パーセント: ['ぱーせんと', 'plain'], ミリ: ['みり', 'plain'], グラム: ['ぐらむ', 'plain'], ページ: ['ぺーじ', 'plain'], 頁: ['ぺーじ', 'plain'], ドル: ['どる', 'plain'], つ: ['つ', 'plain'],
+  人: ['にん', 'plain'], 人目: ['にんめ', 'plain'], 日: ['にち', 'plain'], 日間: ['にちかん', 'plain'], 日目: ['にちめ', 'plain'], 月: ['がつ', 'plain'], 時: ['じ', 'plain'], 時間: ['じかん', 'plain'], 時間目: ['じかんめ', 'plain'], 時半: ['じはん', 'plain'], 時限: ['じげん', 'plain'], 限目: ['げんめ', 'plain'], 年: ['ねん', 'plain'], 年間: ['ねんかん', 'plain'], 年目: ['ねんめ', 'plain'], 年生: ['ねんせい', 'plain'], 年前: ['ねんまえ', 'plain'], 年後: ['ねんご', 'plain'], 回目: ['かいめ', 'k'], 個目: ['こめ', 'k'], 曲目: ['きょくめ', 'k'], 本目: ['ほんめ', 'hb'], 杯目: ['はいめ', 'hb'], 発目: ['はつめ', 'p'], 歩目: ['ほめ', 'p'], 枚目: ['まいめ', 'plain'], 行目: ['ぎょうめ', 'plain'], つ目: ['つめ', 'plain'], 歳児: ['さいじ', 's'],
+}
+
+/** 長い助数詞から当てる */
+const COUNTER_KEYS = Object.keys(COUNTERS).sort((a, b) => b.length - a.length)
+
+export function matchCounter(text: string, at: number): string | null {
+  return COUNTER_KEYS.find((key) => text.startsWith(key, at)) ?? null
+}
+
+/** 数え方が丸ごと決まっている日と、「ひとつ」の系列 */
+const DAYS: Record<number, string> = { 2: 'ふつか', 3: 'みっか', 4: 'よっか', 5: 'いつか', 6: 'むいか', 7: 'なのか', 8: 'ようか', 9: 'ここのか', 10: 'とおか', 14: 'じゅうよっか', 20: 'はつか', 24: 'にじゅうよっか' }
+const THINGS = ['', 'ひとつ', 'ふたつ', 'みっつ', 'よっつ', 'いつつ', 'むっつ', 'ななつ', 'やっつ', 'ここのつ']
+
+/** 頭の音を p に変える（ほん→ぽん） */
+const toP = (kana: string): string => {
+  const at = 'はひふへほ'.indexOf(kana[0])
+  return at < 0 ? kana : 'ぱぴぷぺぽ'[at] + kana.slice(1)
+}
+const toB = (kana: string): string => {
+  const at = 'はひふへほかきくけこさしすせそ'.indexOf(kana[0])
+  return at < 0 ? kana : 'ばびぶべぼがぎぐげござじずぜぞ'[at] + kana.slice(1)
+}
+
+/** 末尾の「いち・ろく・はち・じゅう・ひゃく」を、続く音に合わせて詰める */
+function joinNumber(number: string, counter: string, euphony: Euphony): string {
+  if (euphony === 'plain') return number + counter
+  const h = euphony === 'hb' || euphony === 'p'
+  const k = euphony === 'k' || euphony === 'kg'
+  if (/(さん|せん|まん)$/.test(number)) {
+    const isThree = number.endsWith('さん')
+    if (euphony === 'hb') return number + (isThree || number.endsWith('せん') || number.endsWith('まん') ? toB(counter) : counter)
+    if (euphony === 'p') return number + toP(counter)
+    if ((euphony === 'kg' || euphony === 'sz') && isThree) return number + toB(counter)
+    return number + counter
+  }
+  if (euphony === 'p' && number.endsWith('よん')) return number + toP(counter)
+  if (/いち$/.test(number)) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
+  if (/はち$/.test(number)) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
+  if (/じゅう$/.test(number)) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
+  if (/(ろく|ひゃく|びゃく|ぴゃく)$/.test(number) && (k || h)) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
+  return number + counter
+}
+
+/** 数＋助数詞の読み（100回＝ひゃっかい、2026年＝にせんにじゅうろくねん） */
+export function readCounted(digits: string, counterKey: string): string {
+  const [counter, euphony] = COUNTERS[counterKey]
+  const n = Number(digits)
+  const last = n % 10
+  const base = readInteger(digits)
+  const swap = (from: string, to: string) => base.replace(new RegExp(`${from}$`), to)
+
+  if (counterKey.startsWith('つ')) return n >= 1 && n <= 9 ? THINGS[n] + counter.slice(1) : base + counter
+  if (counterKey === '人' || counterKey === '人目') {
+    if (n === 1) return `ひとり${counter.slice(2)}`
+    if (n === 2) return `ふたり${counter.slice(2)}`
+    return (last === 4 ? swap('よん', 'よ') : base) + counter
+  }
+  if (counterKey.startsWith('日')) {
+    if (DAYS[n]) return DAYS[n] + counter.slice(2)
+    return base + counter
+  }
+  if (counterKey === '月') return (n === 4 ? 'し' : n === 7 ? 'しち' : n === 9 ? 'く' : base) + counter
+  if (counterKey.startsWith('時')) {
+    if (n === 0) return `れい${counter}`
+    return (last === 4 ? swap('よん', 'よ') : last === 7 ? swap('なな', 'しち') : last === 9 ? swap('きゅう', 'く') : base) + counter
+  }
+  if (counterKey.startsWith('年')) return (last === 4 ? swap('よん', 'よ') : base) + counter
+  if ((counterKey === '歳' || counterKey === '才') && n === 20) return 'はたち'
+  if (counterKey === '夜' && n === 1) return 'いちや'
+  return joinNumber(base, counter, euphony)
+}
