@@ -12,3 +12,9 @@ export const STORAGE_KEYS = {
   promptDexUser: 'studio-next:prompt-dex:user:v1',
   promptDexFavorites: 'studio-next:prompt-dex:favorites:v1',
 } as const
+
+/** 端末内で使う通し番号の代わり。同じ答えかどうかを比べるときは、id を除いて見る */
+export function newId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}

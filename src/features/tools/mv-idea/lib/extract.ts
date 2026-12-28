@@ -148,7 +148,7 @@ const RELABEL: Record<string, string> = {
   洗濯機: 'コインランドリー', 自販機: '自動販売機の前', 自動販売機: '自動販売機の前', コンビニ: 'コンビニの前',
   船: '船の上', 帆船: '帆船の上', 海賊船: '海賊船の上', 客船: '客船の甲板', フェリー: 'フェリーの甲板', 山: '山の上', 丘: '丘の上',
   橋: '橋の上', 屋根裏: '屋根裏部屋', 宇宙船: '宇宙船の中', ブランコ: '公園', 'すべり台': '公園', ベンチ: '公園', 観覧車: '観覧車',
-  決戦: '決戦の地', 戦い: '戦いのあとの荒れ地', 食卓: '台所', ステージ: 'ステージの上', 川: '川の土手', 水没: '水にしずんだ街',
+  決戦: '決戦の地', 戦い: '戦いのあとの荒れ地', 食卓: '台所', ステージ: 'ステージの上', 川: '川の土手', 森の動物: '森の動物たち', 水没: '水にしずんだ街',
 }
 const USE_DICTIONARY_NAME = new Set((
   '船出 航海 船旅 リハーサル レコーディング 帰省 田舎 地元 黒板 リング フェス コンサート ミラーボール 祭り お祭り 花火大会 盆踊り 部室 '
@@ -315,7 +315,8 @@ export function extractSong(input: MvIdeaInput): Extraction {
   const avoid = avoidTester(input.avoid)
   const off = new Set(input.motifOff ?? [])
   const told = readTold(description)
-  const parsed = parseLyrics(input.lyrics)
+  // 時刻つきの歌詞があれば、そちらを正とする
+  const parsed = parseLyrics(input.timedLyrics?.trim() ? input.timedLyrics : input.lyrics)
   const usable = (id: string) => !off.has(id) && !avoid.ids.has(id)
 
   // --- 言葉を集める ---
@@ -380,6 +381,12 @@ export function extractSong(input: MvIdeaInput): Extraction {
       places = places.filter((q) => q !== inner)
     }
   }
+  // 「港町の灯台」のように、ある場所がほかの場所の説明になっているときは、くわしいほうを主役にする
+  for (const p of places) {
+    const host = places.find((q) => q.id !== p.id && q.ja.startsWith(`${p.ja}の`))
+    if (host && host.score <= p.score) p.score = host.score - 0.1
+  }
+  places.sort((a, b) => b.score - a.score)
   const stageText = (input.stage.trim() || told.stage || '').normalize('NFKC').trim()
   const stageSource: FoundSource = input.stage.trim() ? 'input' : 'description'
   if (stageText) {
@@ -546,7 +553,8 @@ function pickCast(
     const after = tail.slice(suffix.length)
     const gone = v.hits.some((h) =>
       GONE_BEFORE.test(h.text.slice(Math.max(0, h.index - 16), h.index).split(/[、。\n]/).pop() ?? '')
-      || GONE_AFTER.test(h.text.slice(h.index + h.word.length)))
+      || GONE_AFTER.test(h.text.slice(h.index + h.word.length))
+      || h.word.startsWith('会えない'))
     let lead = v.score
     if (/^(が|は|も)/.test(after)) lead += 4
     else if (/^(へ|に|と|を|から|の)/.test(after)) lead -= 2

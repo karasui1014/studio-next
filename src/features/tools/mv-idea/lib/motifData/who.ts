@@ -40,7 +40,7 @@ export const PEOPLE: Motif[] = [
       '玄関に、大小のくつが並んでいる|large and small shoes line up at the entrance'],
     ['並んで歩き、同じところで笑う|walk side by side and laugh at the same moment'],
     { partner: true, plural: true }),
-  who('lover', '恋人', 'the lover', '恋人 彼氏 彼女 元カレ 元カノ 初恋の人 好きな人 愛する人 運命の人 lover',
+  who('lover', '恋人', 'the lover', '恋人 彼氏 彼女 元カレ 元カノ 初恋の人 好きな人 愛する人 運命の人 会えない人 大切な人 lover',
     ['ふたつ並んだマグカップの、片方だけが減っている|of two mugs side by side, only one has been drunk',
       'ベンチのとなりが、ひとり分空いている|there is an empty space for one on the bench'],
     ['人ごみの向こうで、一度だけふり返る|looks back once from beyond the crowd'],

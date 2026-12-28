@@ -48,6 +48,23 @@ export const COMPOSITIONS = {
   roomWide: { ja: '斜め俯瞰の部屋全景', en: 'high angle three-quarter view of a room interior' },
   deskMedium: { ja: '机上のミディアム', en: 'medium shot of a desk setup' },
   exteriorLong: { ja: '外景のロングショット', en: 'exterior long shot of the building' },
+  // 3版で足した構図。主役の種類（人・物・場所）ごとに選び分ける
+  backView: { ja: '後ろ姿', en: 'medium shot from behind' },
+  profile: { ja: '横顔', en: 'profile shot from the side' },
+  bust: { ja: '胸から上', en: 'medium close-up, chest up' },
+  fullBody: { ja: '全身', en: 'full body shot' },
+  smallFigure: { ja: '遠くに小さく立つ', en: 'extreme long shot, a small figure in a large space' },
+  sideTrack: { ja: '横から追う全身', en: 'full body side view' },
+  highAngle: { ja: '見下ろす角度', en: 'high angle shot looking down' },
+  objectMacro: { ja: '物の大写し', en: 'macro close-up of the object' },
+  objectFront: { ja: '手前に物、奥はぼかす', en: 'object in the foreground, background out of focus' },
+  lookUpWide: { ja: '下から見上げる広い画', en: 'wide shot looking up' },
+  lowWide: { ja: '地面すれすれの広い画', en: 'wide shot from ground level' },
+  sideWide: { ja: '真横からの広い画', en: 'wide side-on view' },
+  handsOnly: { ja: '手元だけ', en: 'close-up of the hands only, face out of frame' },
+  shoulderDown: { ja: '肩から下だけ', en: 'framed from the shoulders down, face out of frame' },
+  textSpaceSide: { ja: '片側を大きく空けた画', en: 'subject on one side, the other half left empty' },
+  textSpaceTop: { ja: '上半分を空けた画', en: 'subject in the lower half, clear empty space above' },
 } as const satisfies Record<string, Phrase>
 
 export const CAMERA_MOVES = {
@@ -70,6 +87,10 @@ export const CAMERA_MOVES = {
   rotate: { ja: '回転', en: 'slow rotation' },
   wave: { ja: '波のような揺れ', en: 'gentle undulating drift' },
   infiniteZoom: { ja: '無限ズーム', en: 'endless zoom loop' },
+  follow: { ja: '同じ速さで横について行く', en: 'tracking shot moving at the same speed' },
+  followBack: { ja: '後ろからついて行く', en: 'following shot from behind' },
+  craneUp: { ja: 'ゆっくり上へ引き上げる', en: 'slow crane up' },
+  craneDown: { ja: 'ゆっくり下へ降りる', en: 'slow crane down' },
 } as const satisfies Record<string, Phrase>
 
 export const SUBJECT_MOVES = {
@@ -124,4 +145,9 @@ export function toPromptToken(ja: string): string {
   const key = String(ja ?? '').trim()
   if (!key) return ''
   return JA_TO_EN.get(key) ?? key
+}
+
+/** 対応表にある言葉だけを英語にする。無ければ null（呼び出し側で引用にする） */
+export function phraseEn(ja: string): string | null {
+  return JA_TO_EN.get(String(ja ?? '').trim()) ?? null
 }

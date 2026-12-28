@@ -1,0 +1,145 @@
+import { extractSong, hashText, TIMES, type CastMember, type Extraction, type Found, type TimeSetting } from './extract'
+import { motifById, type CutLine, type Line, type Material, type Motif, type TimeOfDay } from './motifs'
+import type { Mood } from './moods'
+import type { MvIdeaInput } from './types'
+
+/**
+ * 拾ったものを、企画とショットに使える「材料箱」にまとめる。
+ * 足りないものはジャンルや場所の近くから仮に補うが、仮だと分かる印（source: 'fallback'）を残す。
+ */
+export interface SongKit {
+  input: MvIdeaInput
+  ex: Extraction
+  /** 曲ごとの種。同じ入力なら同じ数 */
+  h: number
+  /** 「別の3案」の番号 */
+  seed: number
+  hero: CastMember
+  other: CastMember | null
+  /** 主な場所と、対になる場所 */
+  p1: Found
+  p2: Found
+  places: Found[]
+  prop: Found
+  prop2: Found
+  props: Found[]
+  mood: Mood
+  mood2: Mood | null
+  time: TimeSetting
+  timeEnd: TimeSetting
+  material: Material
+  excerpt: string
+  /** だれに届けるか */
+  listener: string
+}
+
+/** 時刻が進んだ先の時間帯 */
+const NEXT_TIME: Record<TimeOfDay, TimeOfDay> = {
+  dawn: 'morning', morning: 'noon', noon: 'dusk', dusk: 'night', night: 'dawn',
+}
+
+const OUTSIDE = ['road', 'riverside', 'veranda', 'footbridge']
+const INSIDE = ['room', 'window', 'stairs', 'road']
+const FANTASY = ['dreamland', 'ruins', 'stairs', 'deepforest']
+const SPACE = ['spaceship', 'moonland', 'tunnel']
+const KIDS = ['meadow', 'village', 'forest', 'park']
+const INDOOR_IDS = new Set(['bakery', 'trainride', 'spaceship', 'room', 'kitchen', 'window', 'attic', 'hotel', 'hospital', 'office', 'classroom', 'library', 'cafe', 'bar', 'karaoke', 'theater', 'livehouse', 'club', 'agency', 'laundromat', 'musicroom', 'museum', 'lab', 'elevator', 'restaurant', 'bakery'])
+const SPACE_IDS = new Set(['space', 'moonland', 'mars', 'spaceship', 'futurecity', 'sunkencity', 'virtual'])
+const FANTASY_IDS = new Set(['dreamland', 'castle', 'abovecloud', 'underwater', 'deepforest', 'maze', 'mansion', 'cave'])
+
+/** 屋根のある場所か。場面に合わない小物（屋上の机、部屋の波）を避けるために見る */
+export const isIndoor = (p: Found): boolean => p.motifs.some((m) => INDOOR_IDS.has(m.id))
+
+/** 仮に置くもの。出どころを fallback にして、画面で「仮」と言えるようにする */
+export function fallbackFound(id: string): Found {
+  const m = motifById(id)
+  if (!m) throw new Error(`辞書に ${id} がありません`)
+  return { id, kind: m.kind, ja: m.ja, short: m.ja, en: m.en, source: 'fallback', word: '', score: 0, motifs: [m] }
+}
+
+const at = <T,>(list: T[], n: number): T => list[((n % list.length) + list.length) % list.length]
+
+function contrastPlaces(p1: Found, ex: Extraction): string[] {
+  const id = p1.id
+  if (ex.genre.id === 'kids') return KIDS
+  if (SPACE_IDS.has(id)) return SPACE
+  if (FANTASY_IDS.has(id)) return FANTASY
+  return INDOOR_IDS.has(id) ? OUTSIDE : INSIDE
+}
+
+/** 説明の書き出し。「この説明から作った」と分かるように、企画の文に引用する */
+function excerptOf(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  if (!flat) return ''
+  const sentences = flat.split(/[。!！?？]/).map((s) => s.trim()).filter(Boolean)
+  const first = sentences[0] ?? flat
+  if (first.length <= 34) return first
+  const head = first.slice(0, 34)
+  const comma = head.lastIndexOf('、')
+  return comma >= 12 ? `${head.slice(0, comma)}…` : `${head.slice(0, 32)}…`
+}
+
+export function buildKit(input: MvIdeaInput): SongKit {
+  const ex = extractSong(input)
+  const seed = input.seed
+  const h = hashText([
+    input.title, input.description, input.genre, input.mood, input.lyrics, input.characters, input.stage, input.mode,
+  ].join('\u0001'))
+  const usable = (id: string) => {
+    const m = motifById(id)
+    return m !== undefined && !(input.motifOff ?? []).includes(id) && !ex.isAvoided(m.ja)
+      && !m.keys.some((k) => k.length >= 2 && ex.isAvoided(k))
+  }
+  const choose = (ids: string[], n: number): string => {
+    const open = ids.filter(usable)
+    return at(open.length > 0 ? open : ids, n)
+  }
+
+  const p1 = ex.places[0] ?? fallbackFound(choose(ex.genre.places, h + seed))
+  const p2 = ex.places.find((p) => p.id !== p1.id)
+    ?? fallbackFound(choose(contrastPlaces(p1, ex).filter((id) => id !== p1.id), (h >>> 3) + seed))
+  // 小道具が無いときは、まず場所のそばにありそうな物から選ぶ（駅なら時計、喫茶店ならコーヒー）
+  const nearProps = p1.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')
+  const spare = [...nearProps, ...ex.genre.props]
+  const prop = ex.props[0] ?? fallbackFound(choose(spare, (h >>> 5) + seed))
+  const prop2 = ex.props.find((p) => p.id !== prop.id)
+    ?? fallbackFound(choose(spare.filter((id) => id !== prop.id), (h >>> 7) + seed))
+
+  const other = ex.others[0] ?? null
+  // 場所を仮に置いたときは、その場所に合う時間にする（ネオン街なら夜）
+  const own = /終電|花火|星空|流れ星/.test(input.description) ? 'night' as const
+    : ex.places.length === 0 ? p1.motifs.find((m) => m.time)?.time : undefined
+  const time: TimeSetting = ex.time.source === 'fallback' && own ? { ...TIMES[own], id: own, source: 'fallback', word: '' } : ex.time
+  const timeEnd: TimeSetting = ex.timeEnd
+    ?? { ...TIMES[NEXT_TIME[time.id]], id: NEXT_TIME[time.id], source: 'fallback', word: '' }
+  const material = ([...ex.places, ...ex.props, ...ex.nature].flatMap((f) => f.motifs).find((m) => m.material)
+    ?? prop.motifs[0])?.material ?? 'light'
+
+  return {
+    input, ex, h, seed,
+    hero: ex.hero, other, p1, p2, places: ex.places.length > 0 ? ex.places : [p1],
+    prop, prop2, props: ex.props, mood: ex.moods[0], mood2: ex.moods[1] ?? null,
+    time, timeEnd, material, excerpt: excerptOf(input.description),
+    listener: input.audience.trim() || (ex.genre.id === 'kids' ? '小さな子どもと、いっしょに見る大人' : ex.moods[0].listener),
+  }
+}
+
+/** その時間・天気の場面で使ってよい文か */
+export function fits(line: CutLine, time: TimeOfDay, k: SongKit): boolean {
+  if (k.ex.isAvoided(line.ja)) return false
+  if (line.when === 'night') return time === 'night'
+  if (line.when === 'day') return time === 'noon' || time === 'morning'
+  if (line.when === 'rain') return k.ex.weather === 'rain'
+  if (line.when === 'snow') return k.ex.weather === 'snow'
+  return true
+}
+
+export const cutsOf = (motifs: Motif[]): CutLine[] => motifs.flatMap((m) => m.cuts)
+export const actsOf = (motifs: Motif[]): CutLine[] => motifs.flatMap((m) => m.acts)
+
+/** 使ってよい最初の文を返す。無ければ予備 */
+export function firstFit(lines: CutLine[], time: TimeOfDay, k: SongKit, skip = 0, spare?: Line): Line {
+  const ok = lines.filter((l) => fits(l, time, k))
+  if (ok.length === 0) return spare ?? { ja: `${k.p1.short}に、光がゆっくり差していく`, en: `light slowly moves across ${k.p1.en}` }
+  return at(ok, skip)
+}
