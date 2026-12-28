@@ -1,7 +1,7 @@
 import { EMPTY_FLOW, mergeFlows, readFlow, type Flow } from './flow'
 import {
   GENRE_BY_WORD, GENRE_EN, INSTRUMENT_EN, JAPANESE, MOOD_BY_WORD, MOOD_EN, NOT_VOCAL, OTHER_MOOD_EN, PLACE_JA, VOICE_EN,
-  blank, clauseAround, guardFor, inPlace, negationLength, normalize, scanJapanese, takeWords,
+  affirmed, blank, clauseAround, guardFor, inPlace, negationLength, normalize, scanJapanese, takeWords,
   type GenreHit, type MoodHit,
 } from './scan'
 import { readTempo, TEMPO_EN, type TempoRead } from './tempo'
@@ -171,7 +171,8 @@ export function readText(source: string): TextRead {
     if (t.who === 'female' || t.who === 'male') unwanted.push(`${t.who} vocals`)
   }
   // 「ラップなし」。楽器と同じように、場所が決まっていれば、曲全体の「入れない音」にはしない
-  const noRap = negatedRap(text)
+  // 「英語のラップは入れないで、日本語ラップだけ」。ラップ自体は要るので、丸ごと外さない
+  const noRap = affirmed(text, /ラップ/) ? [] : negatedRap(text)
   for (const at of noRap) {
     const clause = clauseAround(text, at, at + 3)
     if (inPlace(clause)) { unwantedInPlace.push(clause); continue }
@@ -320,7 +321,7 @@ export const LIKE_SUFFIX = /^(さん|先生|ちゃん|くん)?(の(曲|歌))?(�
  * 音の中身を持たない、つなぎの言葉。英語にできなくても困らないので、知らせない。
  * 「女性」「男性」は入れない。声として使えなかったときに、黙って消えてしまうため。
  */
-export const EMPTY_WORDS = /^(曲|感|感じ|系|風|音|的|調|歌|声|歌声|方|雰囲気|気持|サウンド|テンポ|リズム|メロディ|ボーカル|ヴォーカル|ボイス|シンガー|歌手|全体|少|強|高|低|大|小|多|中心|主役|主体|使|入|効|響|鳴|鳴り響|流|作|聴|出|楽曲|ソング|ミュージック|bpm|一番|一本|贈|日|時|頃|中|前|後|所|部分|ビート|ナンバー|チューン|フレーズ|アレンジ|バンド|ライン|編成|要素|テイスト|入り|多め|少なめ|歌詞|曲調|ジャンル|人|子|目立|聞こえ|伝|飲|走|混|全開)[ぁ-ん]*$/
+export const EMPTY_WORDS = /^(曲|感|感じ|系|風|音|的|調|歌|声|歌声|方|雰囲気|気持|サウンド|テンポ|リズム|メロディ|ボーカル|ヴォーカル|ボイス|シンガー|歌手|全体|メイン|少|強|高|低|大|小|多|中心|主役|主体|使|入|効|響|鳴|鳴り響|流|作|聴|出|楽曲|ソング|ミュージック|bpm|一番|一本|贈|日|時|頃|中|前|後|所|部分|ビート|ナンバー|チューン|フレーズ|アレンジ|バンド|ライン|編成|要素|テイスト|入り|多め|少なめ|歌詞|曲調|ジャンル|人|子|目立|聞こえ|伝|飲|走|混|全開)[ぁ-ん]*$/
 
 /** 声が決まらなかったときは、「声」「ボーカル」も中身のある言葉。「子どもの声で」を、黙って消さない */
 export const isEmptyWord = (word: string, read: TextRead) => EMPTY_WORDS.test(word)

@@ -9,6 +9,7 @@ import { CheckedAt, CopyButton } from '../ui'
 import { narrowingHint } from './lib/analyze'
 import type { Progress } from './lib/compare'
 import { buildConsult } from './lib/consult'
+import { cueGuide } from './lib/lyrics'
 import type { Unused } from './lib/unused'
 import type { Passed } from './lib/saved'
 import { STAGES, TARGET_LABEL, type Choice, type ProducerInput, type ProducerResult, type Sheet, type Stage, type Step } from './lib/types'
@@ -276,7 +277,7 @@ function SheetCard({
             note={(
               <>
                 <ul className="space-y-0.5">{sheet.cues.map((c) => <li key={c.line}>・{c.line} … {c.why}</li>)}</ul>
-                <p className="mt-1">歌詞の、その部分の見出しと入れ替えて使います。角かっこの中は歌われない指示です。</p>
+                <p className="mt-1">{cueGuide(sheet.cues.map((c) => c.line))}</p>
               </>
             )}
           />

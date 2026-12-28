@@ -23,7 +23,7 @@ export interface Unused {
 const MARK = '\uE000'
 const NUMBERS = /\d{2,3}\s*([-~〜]\s*\d{2,3})?\s*bpm|bpm\s*[:=]?\s*\d{2,3}|テンポ\s*(は|を)?\s*\d{2,3}|\d{1,2}(\.\d)?\s*分\s*半?(くらい|ぐらい|ほど|程度|前後|以内)?|\d{2,3}\s*秒(くらい|ぐらい|ほど|程度|以内)?/
 /** それだけでは音の希望にも物語にもならない、ひらがなの言い回し */
-const HIRAGANA_FUNC = /^(?:みたい|よう|っぽ[いくさ]?|という|って|ほし[いく]|したい|りたい|れたい|えたい|ください|くださ|おねがい|します|しました|です|ます|まし|ました|ません|あ[るり]|あって|な[いくし]|なくて|い[るい]|なる|なり|なって|なった|した|して|する|しま|できれば|でき[るた]|でし|れる|られ|けれど|けど|だけど|でも|から|まで|くらい|ぐらい|ほど|とても|すごく|すごい|もっと|ちょっと|すこし|なんか|なんとなく|かなり|ずっと|いい|よい|よく|よさ|これ|それ|あの|この|その|こと|とき|ところ|もの|やつ|ため|ながら|たい|たく|だけ|など|とか|そう|どう|ので|のに|たり|てる|あと|また|そして|ついでに|なるべく|できるだけ|ひと|みな|みんな|わたし|ぼく|あなた|[はがをにでとのもなくていへやかるただしれさみんねよっぽきりうせけ])+$/
+const HIRAGANA_FUNC = /^(?:ちょうど|みたい|よう|っぽ[いくさ]?|という|って|ほし[いく]|したい|りたい|れたい|えたい|ください|くださ|おねがい|します|しました|です|ます|まし|ました|ません|あ[るり]|あって|な[いくし]|なくて|い[るい]|なる|なり|なって|なった|した|して|する|しま|できれば|でき[るた]|でし|れる|られ|けれど|けど|だけど|でも|から|まで|くらい|ぐらい|ほど|とても|すごく|すごい|もっと|ちょっと|すこし|なんか|なんとなく|かなり|ずっと|いい|よい|よく|よさ|これ|それ|あの|この|その|こと|とき|ところ|もの|やつ|ため|ながら|たい|たく|だけ|など|とか|そう|どう|ので|のに|たり|てる|あと|また|そして|ついでに|なるべく|できるだけ|ひと|みな|みんな|わたし|ぼく|あなた|[はがをにでとのもなくていへやかるただしれさみんねよっぽきりうせけ])+$/
 const REQUEST = /(?:(?:に|を|が)?(?:作って|つくって|作りたい|つくりたい|してほしい|して欲しい|してください|してみたい|したい|お願いします|おねがいします|お願い|ほしい|欲しい|入れたい|使いたい|入れて|使って|にして|いいな|いい|良い|よい)(?:です|な|ね)?)+$/
 const HEAD_NOUN = /(?:(?:みたいな|のような|ような|っぽい|的な|という|な|の)?(?:曲|楽曲|歌|音楽|ソング|ナンバー|感じ|雰囲気|イメージ|テイスト|サウンド|もの|やつ|作品|bgm))+$/
 const ENGLISH_FUNC = /\b(a|an|the|and|or|but|with|of|for|in|on|to|at|by|from|about|that|this|is|are|be|it|i|want|like|song|music|track|make|please|some|very|really|feel|feeling|sound|sounding|style|vibe|vibes|my|me|tempo)\b/g
@@ -99,6 +99,11 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
     const end = h.index + h.word.length
     if (h.excess && !feels.some(([a, b]) => h.index < b && end > a)) mild.push(original.slice(h.index, end + negationLength(text, end)))
     cover(h.index, end + (h.negated ? negationLength(text, end) : 0))
+  }
+  // 「高すぎない声」。高い・低いは中身の薄い言葉として飛ばすので、ここで拾わないと黙って消える
+  for (const m of rest.matchAll(/(?:高|低|大き|小さ|長|短|強|弱|若|太|細)(?:す|過)ぎ(?:ない|ず)/g)) {
+    mild.push(original.slice(m.index, m.index + m[0].length))
+    cover(m.index, m.index + m[0].length)
   }
   for (const [re] of ERAS) wipe(re)
   for (const [from, to] of [...pace.used, ...spans]) cover(from, to)

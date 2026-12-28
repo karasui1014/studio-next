@@ -824,7 +824,9 @@ export function readNote(text: string): NoteRead {
     return { open: clause, good: false }
   }
 
-  for (const sentence of text.split(/[。\n!！?？]+/).map((s) => s.trim().replace(/^(あと|それと|それから|また|そして)[、,]?\s*(?!で)/, '')).filter(Boolean)) {
+  // 「サビが地味じゃない？」は、地味だと思っている人の書き方
+  const plain = text.replace(/(?:じゃ|では)ない(?:です)?か?な?[?？]/g, '？').replace(/くない(?:です)?か?な?[?？]/g, 'い？')
+  for (const sentence of plain.split(/[。\n!！?？]+/).map((s) => s.trim().replace(/^(あと|それと|それから|また|そして)[、,]?\s*(?!で)/, '')).filter(Boolean)) {
     // 「メロディは好きだけど、アレンジが合わない」は、文のまるごとで1つの困りごと
     const whole = idsIn(sentence)
     const wholeOnly = whole.filter((id) => id === 'vibe')

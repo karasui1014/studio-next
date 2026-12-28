@@ -189,6 +189,14 @@ export const tagOf = (c: Cue) => (c.kind === 'chorus' && c.where === 'last' ? 'F
   : ['verse', 'pre', 'chorus'].includes(c.kind) && (c.where === 'first' || c.where === 'second')
     ? `${TAG[c.kind]} ${c.where === 'first' ? 1 : 2}` : TAG[c.kind])
 
+/** 指示の行の使い方。最後のサビの前に置くものは、見出しと入れ替えると、サビが無くなってしまう */
+export function cueGuide(lines: readonly string[]): string {
+  const before = lines.filter((l) => l.startsWith(`[${TAG.beforeLast} |`))
+  const swap = before.length < lines.length ? '歌詞の、その部分の見出しと入れ替えて使います。' : ''
+  const add = before.length > 0 ? `${before.join('、')} は、入れ替えずに、最後のサビの見出しのすぐ上に1行足してください。` : ''
+  return `${swap}${add}角かっこの中は歌われない指示です。`
+}
+
 /** 番号で選ぶときに見る見出し。サビ始まりの曲では、頭のサビは「1番のサビ」に数えない */
 function numbered(sections: readonly LyricSection[], kind: SectionKind): LyricSection[] {
   const verse = sections.findIndex((s) => s.kind === 'verse')

@@ -29,7 +29,7 @@ const labelOf = (id: SingerId) => SINGERS.find((s) => s.id === id)!.label
 
 const VOICE_NOUN = 'ボーカリスト|ボーカル|ヴォーカル|ボイス|歌声|歌い手|歌手|シンガー|声'
 /** 声の話の始まり。「バックボーカル」「コーラス」は、主役の声ではないので入れない */
-const TOPIC = `(?:メイン|リード)?(?:${VOICE_NOUN}|歌う(?:の|人|ひと))`
+const TOPIC = `(?:メイン|リード)?(?:${VOICE_NOUN}|歌う(?:の|人|ひと)|歌(?=は[^、。\\n]{0,8}(?:女性|男性|女の子|男の子)(?:$|[、。]|で(?:$|[、。])|に(?:し|お願い)|がいい)))`
 const WHO = '女の人|男の人|女の子|男の子|おんなの子|おとこの子|お姉さん|お兄さん|おじいさん|おばあさん|おじいちゃん|おばあちゃん|おじさん|おばさん|女性|男性|女子|男子|少女|少年|女|男'
 /** 声の持ち主ではなく、歌いかける相手・題材・目線の話 */
 const NOT_WHO = /^(に向け|へ向け|むけ|向け|にむけ|に贈|へ贈|に送|へ送|に届|へ届|へ|のため|目線|視点|の気持ち|の心|の人生|漫画|マンガ|に歌いかけ|を応援|を歌|についての|同士の恋|どうしの恋)/
@@ -131,7 +131,11 @@ function whoSings(text: string): SingerId | null {
   return null
 }
 
+/** 「ボーカルは入れないで」。「イントロにボーカルは入れない」のような一部の話は、頭に場所が付くので拾わない */
+const NO_VOICE = /(^|[、。,\n]\s*)(ボーカル|ヴォーカル|歌声|歌|声)(?:は|も|を)?(?:入れない|入れず|(?:い|要)らない|使わない|不要|無くて(?:も)?いい|なくて(?:も)?いい)(?:で(?:ほしい|ください)?)?/
+
 export function readVoice(text: string, jaHits: JaHit[]): VoiceHit | null {
+  if (NO_VOICE.test(text)) return { singer: 'inst', quality: null, tag: voiceTag('inst', null), label: labelOf('inst') }
   const en = text.replace(NOT_VOCAL, blank)
   const singers = jaHits.filter((h) => h.kind === 'singer')
   const quality = readQuality(text)
@@ -207,6 +211,7 @@ export function voiceSpans(text: string, voice: VoiceHit | null): [number, numbe
     add(PICKED)
   }
   add(NOUNS)
+  if (voice.singer === 'inst') add(new RegExp(NO_VOICE.source, 'g'))
   const q = VOICE_QUALITIES.find((x) => x.id === voice.quality)
   for (const w of q?.ja ?? []) add(new RegExp(escapeRe(normalize(w)), 'g'))
   return out

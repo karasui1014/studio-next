@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { analyze } from '../analyze'
 import { readNote } from '../fixRoutes'
+import { cueGuide } from '../lyrics'
 import { createEmptyInput, type ProducerInput } from '../types'
 
 /**
@@ -63,6 +64,8 @@ describe('「ボーカルは女性」のように、声の話が先に来る書�
     ['ボーカルは女性じゃなくて男性', 'male vocals'],
     ['声は女性っぽい男性', 'male vocals'],
     ['女性目線の失恋ソング、声は男性', 'male vocals'],
+    ['歌は女性、ハスキーで', 'raspy husky female vocals'],
+    ['ボーカルは入れないで', 'instrumental'],
     ['ボーカルは男女ツイン', 'male and female duet vocals'],
   ])('%s', (aim, want) => {
     expect(style(aim).split(', ')).toContain(want)
@@ -77,6 +80,7 @@ describe('「ボーカルは女性」のように、声の話が先に来る書�
     expect(unused('子どもの声で歌う童謡')).toContain('子どもの声で歌う')
     expect(unused('メインボーカルは女性、コーラスは男性')).toContain('コーラスは男性')
     expect(unused('男性ボーカル、女性コーラス')).toContain('女性コーラス')
+    expect(unused('女性の声、ただし高すぎない感じで')).toContain('高すぎない')
   })
 
   it('女性以外と書かれたら、女性の声を勧めない', () => {
@@ -132,11 +136,15 @@ describe('困っていないと書かれたことの、直し方を出さない'
     ['早口ではないけど、歌詞が聞き取れない', ['balance']],
     ['長くはないけど単調', ['monotone']],
     ['転調はないけど、サビが弱い', ['weak-chorus']],
+    ['歌詞の読み間違いはないけど、早口すぎる', ['rap']],
+    ['似たような曲にはなっていないけど、単調', ['monotone']],
+    ['声はロボットっぽくなくて自然だけど、サビが地味', ['weak-chorus']],
   ])('%s', (note, want) => expect(readNote(note).ids).toEqual(want))
 
   it.each([
     ['ノイズがない音にしたい', 'noise'], ['ノイズが無くならない', 'noise'], ['歌に感情がこもっていない', 'robotic'],
     ['人間味がない', 'robotic'], ['声が聞こえない', 'balance'], ['サビに迫力がない', 'weak-chorus'],
+    ['サビが地味じゃない？', 'weak-chorus'], ['テンポが速すぎないか心配', 'tempo'],
   ])('%s は、困りごとのまま', (note, id) => expect(readNote(note).ids).toEqual([id]))
 
   it('困っていないと読んだことを、画面で伝える', () => {
@@ -153,6 +161,7 @@ describe('「2番のサビだけ」を、全部のサビに広げない', () => 
     ['1番のサビだけ静かにする', '[Chorus 1 | soft and quiet]'],
     ['2番のサビからドラムが入る', '[Chorus 2 | drums]'],
     ['2サビからドラムが入る', '[Chorus 2 | drums]'],
+    ['2番のサビのあとにギターソロ', '[Instrumental Break | Guitar Solo]'],
     ['3番のサビで転調する', '[Final Chorus | Key Change]'],
   ])('%s', (aim, want) => expect(cues(aim)).toEqual([want]))
 
@@ -184,6 +193,11 @@ describe('「最後のサビの前」を、最後のサビと読まない', () =
     const { lyrics } = make('ラスサビ前に一瞬無音になる曲', { lyrics: LYRICS }).sheet!
     expect(lyrics.replace('[Breakdown | sudden stop, brief silence]\n\n', '').replace('[Breakdown | sudden stop, brief silence]\n', '')).toBe(LYRICS)
     expect(lyrics).toMatch(/\[Breakdown \| sudden stop, brief silence\]\n+\[Chorus\]\n走れ走れ$/)
+  })
+  it('歌詞が無いときは、見出しと入れ替えずに足すものだと伝える', () => {
+    expect(cueGuide(['[Breakdown | soft and quiet]'])).not.toContain('見出しと入れ替えて使います')
+    expect(cueGuide(['[Breakdown | soft and quiet]', '[Chorus 2 | drums]'])).toMatch(/見出しと入れ替えて使います。\[Breakdown .+最後のサビの見出しのすぐ上/)
+    expect(cueGuide(['[Pre-Chorus | Breakdown]'])).not.toContain('すぐ上')
   })
   it('前と、最後のサビを、別々に読む', () => {
     expect(cues('大サビ前に静かになって、大サビで爆発する')).toEqual(['[Breakdown | soft and quiet]', '[Final Chorus | explosive, full band]'])
