@@ -142,7 +142,7 @@ ok('消したあとは初回に戻る', (await p.locator('.lock-t').textContent(
 await p.context().close();
 
 console.log('\n[6] 共有版（自分自身を公開し直す）');
-const wrap = path.join(TMP, 'a.html'); fs.writeFileSync(wrap, '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body>' + fs.readFileSync(APP, 'utf8') + '</body></html>');
+const wrap = path.join(TMP, 'a.html'); fs.writeFileSync(wrap, '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>img{max-width:100%}</style></head><body>' + fs.readFileSync(APP, 'utf8') + '</body></html>');
 const strip = h => h.replace(/(id="note-data">)[\s\S]*?(<\/script>)/, '$1$2');
 p = await open('file://' + wrap, { mock: 1 }); await setup(p, A); await edit(p); await p.locator('#owner-in').fill('山田太郎');
 await p.getByRole('button', { name: '保存する' }).click(); await p.waitForFunction(() => window.__pub);
@@ -172,14 +172,20 @@ await p.context().close();
 console.log('\n[7] 生成物と表示');
 for (const f of ['', 'otto/', 'tsuma/']) { const h = fs.readFileSync(path.join(PUB, 'shukatsu', f, 'index.html'), 'utf8');
   ok(`公開ページは空（/${f}）`, h.includes('id="note-data">{"v":1}</script>')); }
-for (const colorScheme of ['light', 'dark']) {
-  p = await open(U, { colorScheme }); await setup(p, A); await edit(p);
-  const wide = []; const names = await p.locator('.sec-name').allTextContents();
+/* 絵の縦横比も見る。注意書きの顔が、長い文に押されて細くつぶれていたことがある */
+const squashed = p => p.evaluate(async () => { const im = [...document.images]; await Promise.all(im.map(i => i.decode().catch(() => {})));
+  return im.filter(i => i.offsetParent).map(i => { const r = i.getBoundingClientRect(); return Math.round(100 * r.width / r.height / (i.naturalWidth / i.naturalHeight)); }).filter(k => Math.abs(k - 100) > 3); });
+await Promise.all([['公開版', U, 320, 'light'], ['公開版', U, 390, 'dark'], ['公開版', U, 1280, 'light'], ['共有版', 'file://' + wrap, 390, 'light']].map(async ([v, url, width, colorScheme]) => {
+  const p = await open(url, { colorScheme, viewport: { width, height: 844 }, mock: v === '共有版' }), wide = [], thin = [];
+  const look = async nm => { if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(nm); const k = await squashed(p); if (k.length) thin.push(nm + ' 幅' + k + '%'); };
+  await look('鍵'); await setup(p, A); await edit(p); await look('表紙');
+  const names = await p.locator('.sec-name').allTextContents();
   for (const nm of names) { await sec(p, nm); if (nm === 'そのときの手順') await p.locator('#died-in').fill('2026-12-20');
-    for (const g of await p.locator('.gopen').all()) await g.click();
-    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(nm); }
-  ok(`横にはみ出さない（${colorScheme}・${names.length}章）`, !wide.length, wide.join()); await p.context().close();
-}
+    await p.evaluate(() => document.querySelectorAll('.gopen').forEach(g => g.click())); await look(nm); }
+  await p.locator('.brand').click(); await p.getByRole('button', { name: '聞き込みモードで書く' }).click(); await look('聞き込み');
+  ok(`横にはみ出さない（${v} ${width}px ${colorScheme}・${names.length}章）`, !wide.length, wide.join());
+  ok(`絵がつぶれない（${v} ${width}px）`, !thin.length, thin.join(' | ')); await p.context().close();
+}));
 ok('エラーなし', !errs.filter(noise).length, errs.filter(noise).join(' | '));
 
 await br.close(); srv.close(); fs.rmSync(TMP, { recursive: true, force: true });

@@ -18,8 +18,9 @@ HTML = os.path.join(HERE, "..", "index.html")
 MAGIC = (255, 0, 255)
 
 # キャラクターシート（2000x1116）上の位置
-R1, R2 = (66, 326), (346, 582)
-COLS = {"c1": (1332, 1552), "c2": (1572, 1790), "c3": (1808, 1996)}
+# 枠が絵に食い込むと帽子が欠ける。6人とも、つばの左右と帽子の上まで収まるように取る
+R1, R2 = (60, 328), (328, 580)
+COLS = {"c1": (1332, 1552), "c2": (1558, 1777), "c3": (1778, 1988)}
 # 名前, 範囲, 書き出す高さ, 消す矩形, 顔だけに詰めるか
 BOXES = [
     ("normal",   (COLS["c1"][0], R1[0], COLS["c1"][1], R1[1]), 260, None, True),
@@ -30,7 +31,7 @@ BOXES = [
     ("wink",     (COLS["c3"][0], R2[0], COLS["c3"][1], R2[1]), 260, None, True),
     # 猫は右上に「Partner／シャム」の手書きが重なるので、その矩形を消す
     ("cat",      (266, 716, 422, 942), 210, [(366, 738, 422, 818)], False),
-    ("front",    (462, 88, 740, 714),  640, None, False),
+    ("front",    (464, 92, 778, 690),  640, None, False),
 ]
 NAMES = [b[0] for b in BOXES]
 
@@ -53,28 +54,28 @@ def trim(im, box, thr=18, pad=3):
 
 
 def paper_colour(crop):
+    """紙の地色。角の4点だけだと手書き文字や罫線に当たるので、外周全体の中央値を取る。"""
     px = crop.load(); w, h = crop.size
-    c = [px[1, 1], px[w - 2, 1], px[1, h - 2], px[w - 2, h - 2]]
-    return tuple(sum(v[i] for v in c) // 4 for i in range(3))
+    edge = [px[x, y] for x in range(w) for y in (0, h - 1)]
+    edge += [px[x, y] for y in range(h) for x in (0, w - 1)]
+    return tuple(sorted(c[i] for c in edge)[len(edge) // 2] for i in range(3))
 
 
-def cutout(crop, thresh=8, tol=55, steps=4):
+def cutout(crop, thresh=20, tol=55, steps=4):
     """紙の地色を透明にする。
 
-    ふつうに塗りつぶすと、帽子のつばの裏など「紙とほぼ同じ明るさで、外の
-    余白と地続きになっている」ところへ塗りが流れこみ、帽子に穴があく。
-    そこで二段構えにする。
-
-      1. しきい値を 8 まで絞って外周から塗る（漏れないが、輪郭に白が残る）
-      2. その縁から数ピクセルだけ、紙に近い色へ広げて白フチを消す
-
-    2 は歩数を limit しているので、奥の淡い部分までは届かない。
+    外周のうち紙の色をした点からだけ塗りはじめ、輪郭に残った白フチを
+    数ピクセルだけ削る。以前は絵が枠に触れた点からも塗っていて、帽子の
+    色を背景と取り違え、てっぺんやつばに穴があいていた。
     """
     work = crop.copy(); w, h = work.size
     seeds = [(i, 0) for i in range(0, w, 4)] + [(i, h - 1) for i in range(0, w, 4)]
     seeds += [(0, j) for j in range(0, h, 4)] + [(w - 1, j) for j in range(0, h, 4)]
+    paper = paper_colour(crop)
     for s in seeds:
-        if work.getpixel(s) != MAGIC:
+        c = work.getpixel(s)
+        # 枠に触れている絵の色から塗りはじめると、絵のほうが背景として消える
+        if c != MAGIC and sum(abs(c[i] - paper[i]) for i in range(3)) <= 30:
             ImageDraw.floodfill(work, s, MAGIC, thresh=thresh)
     px = work.load()
     a = Image.new("L", (w, h), 255); ap = a.load()
@@ -169,26 +170,18 @@ def only_body(rgba, found):
 
 
 def head_box(rgba, found):
-    """帽子のつば＝本体上部でいちばん横に広い行。その幅を一辺にした正方形を返す。"""
+    """帽子と髪がまるごと入る枠。上から6割の左右の端で幅を決める。
+
+    つばは斜めなので、いちばん横に広い1行で測ると、低いほうの端が切れる。
+    """
     mask, (x0, y0, x1, y1) = found
     w, h = rgba.size
-    ylim = min(h, y0 + max(1, int(0.35 * (y1 - y0 + 1))))
-    brim_w, brim_cx = 0, (x0 + x1 + 1) / 2
-    for y in range(y0, ylim):
-        run = start = 0; bw = bs = 0
-        for x in range(w):
-            if mask[y * w + x]:
-                if run == 0: start = x
-                run += 1
-                if run > bw: bw, bs = run, start
-            else:
-                run = 0
-        if bw > brim_w:
-            brim_w, brim_cx = bw, bs + bw / 2
-    side = brim_w * 1.08
-    top = y0 - side * 0.04
-    # あごが切れないように、縦だけ少し伸ばす
-    return (brim_cx - side / 2, top, brim_cx + side / 2, top + side * 1.15)
+    xs = [x for y in range(y0, min(h, y0 + int(0.6 * (y1 - y0 + 1))))
+          for x in range(w) if mask[y * w + x]]
+    left, right = min(xs), max(xs) + 1
+    side = (right - left) * 1.03
+    cx, top = (left + right) / 2, y0 - side * 0.02
+    return (cx - side / 2, top, cx + side / 2, top + side * 1.08)
 
 
 def crop_all():
@@ -204,12 +197,11 @@ def crop_all():
         a = a.filter(ImageFilter.GaussianBlur(0.5))
         out = crop.convert("RGBA"); out.putalpha(a)
         out = out.crop(out.getbbox() or (0, 0, out.width, out.height))
-        if head:
-            found = body_mask(out)
-            if found:
-                only_body(out, found)
-                hb = head_box(out, found)
-                out = out.crop(tuple(int(round(v)) for v in hb))
+        found = body_mask(out)
+        if found:
+            only_body(out, found)
+            box = head_box(out, found) if head else (out.getbbox())
+            out = out.crop(tuple(int(round(v)) for v in box))
         s = target_h / out.height
         out = out.resize((max(1, round(out.width * s)), target_h), Image.LANCZOS)
         p = os.path.join(HERE, "akari-%s.webp" % name)
