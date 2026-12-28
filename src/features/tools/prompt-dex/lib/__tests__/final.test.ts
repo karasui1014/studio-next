@@ -109,3 +109,16 @@ describe('差し替えたあとの「写して自分用に直す」', () => {
     expect(saved.bpmNumber).toBe(86)
   })
 })
+
+describe('「ドラムなし」で、ドラムの鳴る見本を残さない', () => {
+  // 「ドラム」と書いていなくても、キックや 808、four-on-the-floor の見本では鳴っている
+  it.each(['ドラムなし', 'ドラムが入らない曲', 'ドラムの入っていない静かな曲'])('%s', (keyword) => {
+    const found = find(keyword)
+    expect(found.length).toBeGreaterThan(0)
+    for (const e of found) expect(e.prompt, e.title).not.toMatch(/\b(drums?|kick|808|four-on-the-floor|breakbeat|hi-hats?)\b/i)
+  })
+
+  it('「ドラムンベース以外」は、ドラムを全部外す話ではない', () => {
+    expect(find('ドラムンベース以外').some((e) => /drum/i.test(e.prompt))).toBe(true)
+  })
+})

@@ -389,11 +389,20 @@ export function displayTerm(term: SearchTerm, keyword: string): string {
 /** 入力した並びのまま入っている見本を、分けて当たった見本より上に出すための点 */
 const WHOLE_BONUS = 20
 
+/**
+ * 名前は出てこなくても、その音が鳴っている見本を見分ける英語。
+ * 「ドラムなし」で探して、four-on-the-floor の EDM や 808 のドリルが残らないようにする。
+ */
+const SOUNDS_LIKE: [RegExp, RegExp][] = [
+  [/^(ドラム(?:ス|セット)?|どらむ|drums?)$/i, /\b(drum|kick|snare|hi-hats?|808|four-on-the-floor|breakbeat|beats?|percussion|taiko|EDM|swing feel|dembow|reggaeton)\b/i],
+]
+
 /** 「〜ではない」と書かれた言葉に当たる見本か。説明文に出てくるだけのものは外さないが、スタイルの英語に入っている音は外す */
 function rulesOut(entry: PromptEntry, term: SearchTerm): boolean {
   return docOf(entry).some((f) => (f.weight > 1
     ? term.alts.some((alt) => altHits(f, alt))
     : term.alts.some((alt) => isLatin(alt) && hitsLatin(f.en, alt))))
+    || SOUNDS_LIKE.some(([word, sound]) => term.alts.some((alt) => word.test(alt)) && sound.test(entry.prompt))
 }
 
 /** 全部の言葉が当たったときの合計点。1つでも外れたら 0 */

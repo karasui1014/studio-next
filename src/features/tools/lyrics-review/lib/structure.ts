@@ -152,8 +152,8 @@ const undecorate = (text: string): string => text.replace(LEAD, '').replace(TRAI
  */
 const TAG_EN = /^(?:(?:fe)?male|both|duet|choir|(?:back(?:ing|up|ground)|lead)\s?vocals?|spoken|whisper(?:ed)?)$/i
 const isTag = (word: string, colon: boolean): boolean =>
-  TAG_EN.test(word) || (DIRECTION_WORD.test(word) && (colon || word !== 'みんな'))
-  || (colon && /^(?:[A-D]|僕|ぼく|私|わたし|俺|おれ|彼女?|[二2]人|ふたり)$/.test(word))
+  TAG_EN.test(word) || (DIRECTION_WORD.test(word) && (colon || word !== 'みんな')) || word === 'ラップ'
+  || (colon && /^(?:[A-D]|僕|ぼく|私|わたし|俺|おれ|彼女?|[二2]人|ふたり|(?:女|男)の[子人]|女子|男子|母|父|合唱|メイン|サブ|ソロ)$/.test(word))
 
 /** 行の名札を探す。行の終わりの（女性）も見る。無ければ null */
 function findTag(raw: string): { tag: string; sung: string } | null {
@@ -502,6 +502,7 @@ const VOICES: Record<string, string> = {
 /** 名札だけに使う、歌い方の言葉 */
 const TAG_VOICES: Record<string, string> = {
   コーラス: 'backing vocals', ハモリ: 'harmony vocals', セリフ: 'spoken', せりふ: 'spoken', 台詞: 'spoken', 語り: 'spoken', ナレーション: 'spoken', 二人: 'duet', '2人': 'duet', ふたり: 'duet',
+  ラップ: 'rap', 合唱: 'choir', 女の子: 'female vocal', 女の人: 'female vocal', 女子: 'female vocal', 彼女: 'female vocal', 男の子: 'male vocal', 男の人: 'male vocal', 男子: 'male vocal', 彼: 'male vocal',
 }
 
 /** 「女：」を [female vocal] の形に書き直したもの。英語にできない名札は、言葉をそのまま [ ] に入れる */
