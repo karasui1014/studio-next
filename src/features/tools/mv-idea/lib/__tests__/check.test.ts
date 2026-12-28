@@ -70,6 +70,17 @@ describe('書いた動きが、別の動きやだまって消える文になら�
   })
 })
 
+describe('知らせを、書いた内容と合わせる', () => {
+  it('「最後は夜明け」と書いた人に、終わり方が書いていないとは言わない', () => {
+    const told = (d: string) => readSong(song(d)).story?.assumed.join('') ?? ''
+    for (const d of ['会社員が、港の灯台で叫ぶ。最後は夜明け', '少年が、夜の街を歩く。ラストは朝焼け']) {
+      expect(told(d), d).toContain('最後に何をするかは書いていないので')
+      expect(told(d), d).not.toContain('終わり方が書いていない')
+    }
+    expect(told('会社員が、港の灯台で叫ぶ')).toContain('終わり方が書いていないので')
+  })
+})
+
 describe('英語と服が、書いた人に合っている', () => {
   it.each([
     ['警察官の姉が、夜の街を走る', 'the older sister who is a police officer'],

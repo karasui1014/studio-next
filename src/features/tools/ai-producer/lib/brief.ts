@@ -433,6 +433,12 @@ function instrumentLabels(brief: Brief): string[] {
   return brief.instruments.map((tag) => INSTRUMENTS.find((i) => i.tag === tag)?.ja[0] ?? '').filter(Boolean)
 }
 
+/** 「夜の海で」と書いた人に「夏・海・祭り」と見せない。札の言葉のうち、書いてあったものだけを出す */
+function sceneShown(scene: Scene, text: string): string {
+  const written = scene.label.split('・').filter((w) => text.includes(w))
+  return written.length > 0 ? written.join('・') : scene.label
+}
+
 /** 「こう読み取りました」。読み違いに気づけるようにする */
 export function describe(brief: Brief): { label: string; value: string }[] {
   const { prompt } = brief
@@ -449,7 +455,7 @@ export function describe(brief: Brief): { label: string; value: string }[] {
     { label: '年代', value: brief.era?.label ?? '' },
     { label: 'テンポ', value: brief.bpm ? formatBpm(brief.bpm) : prompt.tempoWord ? '言葉で指定あり' : brief.tempo?.label ?? '' },
     { label: '長さ', value: brief.minutes !== null ? formatMinutes(brief.minutes) : '' },
-    { label: '場面', value: brief.scenes.map((s) => s.label).slice(0, 2).join('・') },
+    { label: '場面', value: brief.scenes.map((s) => sceneShown(s, `${brief.input.aim}\n${brief.input.audience}`)).slice(0, 2).join('・') },
     { label: '変えたくない所', value: brief.keptFromNote.join('・') },
     { label: '困っていない所', value: brief.fine.join('・') },
     { label: '気になること', value: brief.inferred.map((t) => t.label).join('・') },

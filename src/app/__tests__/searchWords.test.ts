@@ -131,6 +131,20 @@ describe('やりたいこと・困りごとで探す', () => {
   })
 })
 
+describe('公開前の最後の確かめで足した言い方', () => {
+  it('札の言葉でなくても、同じ困りごとならAIプロデューサーへ', () => {
+    for (const q of ['毎回おなじような曲になる', '声が男になる', '女の声になってしまう', 'なんか地味', 'ぶつっと終わる', 'ブツ切りになる']) expect(ids(q, 'screen')[0], q).toBe('tool:ai-producer')
+    // 曲の頼み方は、困りごとではない
+    for (const q of ['大人の男になる歌', '地味な女の子の歌']) expect(ids(q, 'screen'), q).not.toContain('tool:ai-producer')
+  })
+
+  it('「切ない」を「切」と切って見せない', () => {
+    expect(clueWords('切ない恋の歌')).toEqual(['切ない', '恋'])
+    expect(clueWords('切なくて明るい')).toContain('切ない')
+    expect(clueWords('夜の海')).toEqual(['夜', '海'])
+  })
+})
+
 describe('進み具合で曲を探す', () => {
   const list = buildSearchDocs({
     songs: SONG_STATUS.map((s) => ({ ...createSong(`${s.id}の題`), id: s.id, status: s.id, lyrics: s.id === 'idea' ? '読みかけの手紙' : '' })),

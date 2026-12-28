@@ -754,7 +754,9 @@ function readStoryOf(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
   if (!s) return { unused: leftoverIn(k.input) }
   const assumed: string[] = []
   const last = taleEnd(k)
-  if (!s.end) assumed.push(`終わり方が書いていないので、「${last.cast.length > 0 ? `${last.cast.map((c) => c.short).join('と')}が、` : ''}${last.line.ja}」で終わらせています`)
+  // 「最後は夜明け」とだけ書いた人に「終わり方が書いていない」と言わない。時間や場所は使っていて、足りないのは動きだけ
+  const wroteLast = /(最後|ラスト|終わり|おわり|エンディング)(に|は|で|が)/.test(k.input.description)
+  if (!s.end) assumed.push(`${wroteLast ? '最後に何をするかは書いていないので' : '終わり方が書いていないので'}、「${last.cast.length > 0 ? `${last.cast.map((c) => c.short).join('と')}が、` : ''}${last.line.ja}」で終わらせています`)
   if (k.titlePlaces.length > 0) assumed.push(`曲名の「${k.titlePlaces.join('」「')}」は、舞台には使っていません。使うときは「場所や物を足す」から足せます`)
   const guessed = k.places.filter((p) => p.id.startsWith('free:') && k.ex.unread.some((w) => p.ja.includes(w)))
   if (guessed.length > 0) assumed.push(`「${guessed.map((p) => p.ja).join('」「')}」は、場所として読みました`)

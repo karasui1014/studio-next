@@ -200,9 +200,11 @@ const HIRAGANA_STOP = /(する|した|して|したい|たい|ください|ほ�
  * 「聞こえる」「下げたい」のような動きの言葉は、関係のない文にいくらでも出てくるので、手がかりにしない。
  */
 export function clueWords(query: string): string[] {
-  const runs = fold(query).match(/[0-9]+[ァ-ヶー]+|[a-z0-9][a-z0-9.+&#-]*|[ァ-ヶー]+|[一-龠々〆]{2,}|[一-龠々〆][ぁ-ゖ]?|[ぁ-ゖー]+/g) ?? []
+  const runs = fold(query).match(/[0-9]+[ァ-ヶー]+|[a-z0-9][a-z0-9.+&#-]*|[ァ-ヶー]+|[一-龠々〆]{2,}|[一-龠々〆]な[いくさ]|[一-龠々〆][ぁ-ゖ]?|[ぁ-ゖー]+/g) ?? []
   const words = runs.map((w) => {
     if (/^[ぁ-ゖー]+$/.test(w)) return w.length >= 3 && !HIRAGANA_STOP.test(w) ? w : ''
+    // 「切ない」「切なく」は、これで1つの言葉。「切＋な」と読むと、「「切」で探しました」と切れた言葉が出る
+    if (/^[一-龠々〆]な[いくさ]$/.test(w)) return `${w[0]}ない`
     if (!/^[一-龠々〆][ぁ-ゖ]$/.test(w)) return w
     // 「夜の」は 夜。「寂し」「灯り」は、送りがなごと残す。動きの言葉は使わない
     if (PARTICLE.test(w[1])) return w[0]
