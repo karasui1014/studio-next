@@ -1,6 +1,6 @@
 import type { Flow } from './flow'
 import { ERAS, isEmptyWord, LIKE_SUFFIX, NOT_A_NAME, type TextRead } from './read'
-import { GENRE_EN, INSTRUMENT_EN, MOOD_EN, affirmed, negationLength, normalize, OTHER_MOOD_EN, scanJapanese, takeWords, VOICE_EN } from './scan'
+import { GENRE_EN, INSTRUMENT_EN, MOOD_EN, affirmed, MILDLY, negationLength, normalize, OTHER_MOOD_EN, scanJapanese, takeWords, VOICE_EN } from './scan'
 import { readTempo, TEMPO_EN } from './tempo'
 import { FEELS, SCENES } from './vocab'
 import { EITHER_VOICE, voiceSpans } from './voice'
@@ -97,8 +97,10 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
   const feels = FEELS.flatMap((f) => [...rest.matchAll(new RegExp(f.re.source, 'g'))].map((m) => [m.index, m.index + m[0].length]))
   for (const h of scanJapanese(rest)) {
     const end = h.index + h.word.length
-    if (h.excess && !feels.some(([a, b]) => h.index < b && end > a)) mild.push(original.slice(h.index, end + negationLength(text, end)))
-    cover(h.index, end + (h.negated ? negationLength(text, end) : 0))
+    // 「あんまり暗くしたくない」は、「あんまり」まで1つの言葉として見せる
+    const soft = h.excess ? MILDLY.exec(text.slice(Math.max(0, h.index - 8), h.index))?.[0].length ?? 0 : 0
+    if (h.excess && !feels.some(([a, b]) => h.index < b && end > a)) mild.push(original.slice(h.index - soft, end + negationLength(text, end)))
+    cover(h.index - soft, end + (h.negated ? negationLength(text, end) : 0))
   }
   // 「高すぎない声」。高い・低いは中身の薄い言葉として飛ばすので、ここで拾わないと黙って消える
   for (const m of rest.matchAll(/(?:高|低|大き|小さ|長|短|強|弱|若|太|細)(?:す|過)ぎ(?:ない|ず)/g)) {
@@ -133,6 +135,8 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
   // 英語は、語ごとに空白へ置き替わるので、印に直す
   for (const re of [GENRE_EN, MOOD_EN, OTHER_MOOD_EN, INSTRUMENT_EN, VOICE_EN]) rest = takeWords(rest, re).rest
   rest = rest.replace(ENGLISH_FUNC, (w) => ' '.repeat(w.length))
+  // 「演歌とEDMを混ぜた」の EDM のように、英語を使ったあとの空きは区切り。前後の「と」「を混ぜた」を、1つの言葉としてつなげない
+  rest = rest.replace(/ {2,}/g, (w) => MARK.repeat(w.length))
 
   const words: string[] = []
   const likes = [...names]
@@ -172,7 +176,7 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
   if (mild.length > 0) {
     out.push({
       kind: 'word', items: [...new Set(mild)],
-      reason: '「〜すぎない」は、少しならよいという意味にも読めるので、スタイル欄にも、入れない音にも入れていません。ほしい雰囲気のほうを、「落ち着いた」「控えめに切ない」のように書いてください。',
+      reason: '「〜すぎない」「あまり〜ない」は、少しならよいという意味にも読めるので、スタイル欄にも、入れない音にも入れていません。ほしい雰囲気のほうを、「落ち着いた」「控えめに切ない」のように書いてください。',
     })
   }
   if (words.length > 0) {

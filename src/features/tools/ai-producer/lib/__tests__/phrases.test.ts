@@ -282,3 +282,46 @@ describe('困りごとの札', () => {
     expect(JSON.stringify(TROUBLES)).not.toMatch(/必ず直|確実に|絶対に|直ります/)
   })
 })
+
+describe('G. 「〜したくない」「あまり〜ない」を、逆に読まない', () => {
+  it.each([
+    ['暗くしたくないR&B', 'dark'], ['暗いのは嫌だけど、しっとりしたバラード', 'dark'], ['激しくしたくないロック', 'energetic'],
+    ['悲しい感じにはしたくない卒業ソング', 'melancholic'], ['静かにしたくない夜の曲', 'peaceful'],
+  ])('%s → %s は入れない音へ', (aim, tag) => {
+    const r = make(aim)
+    expect(style(r)).not.toContain(tag)
+    expect(r.sheet?.exclude ?? '').toContain(tag)
+  })
+  it.each([
+    ['おしゃれなR&B。あんまり暗くしたくない', 'dark', 'あんまり暗くしたくない'], ['あまり暗くしたくないバラード', 'dark', 'あまり暗くしたくない'],
+    ['おしゃれにしすぎたくないシティポップ', 'sleek', 'おしゃれにしすぎたくない'], ['切なくなりすぎてほしくない別れの歌', 'bittersweet', '切なくなりすぎてほしくない'],
+  ])('%s → 少しならよいので、どちらの欄にも入れず、見せる', (aim, tag, shown) => {
+    const r = make(aim)
+    expect(style(r)).not.toContain(tag)
+    expect(r.sheet?.exclude ?? '').not.toContain(tag)
+    expect(left(r)).toContain(shown)
+  })
+  it('激しくしたくないロックに、driving や high-energy を足さない', () => {
+    expect(style(make('激しくしたくないロック'))).not.toMatch(/driving|high-energy|fast/)
+  })
+  it('「〜のが好き」を、恋の曲と読まない', () => {
+    expect(style(make('激しいのが好き。ロックで'))).not.toContain('romantic')
+    expect(style(make('君のことが好きで、眠れない夜の歌'))).toContain('romantic')
+  })
+  it('言葉の切れはしを見せない', () => {
+    expect(left(make('ゲームのラスボス戦みたいな激しい曲。オーケストラとメタルを混ぜて'))).toBe('')
+    expect(left(make('演歌とEDMを混ぜた変な曲が作りたい'))).toBe('')
+    expect(style(make('高速ボカロ曲。早口で'))).toContain('rapid-fire vocals')
+    expect(style(make('しっとりしたバラード'))).toContain('mellow')
+  })
+  it.each([
+    ['サビに入る前に勝手に終わっちゃう', ['too-short']], ['声が途中で別の人に変わる', ['second-half']], ['もっとプロっぽい音にしたい', ['cheap']],
+    ['3分で終わらせたいのに5分になる', ['too-long']], ['曲が長すぎるので短くしたい', ['too-long']], ['短くまとめたい', ['too-long']],
+    ['YouTubeに上げたら音が小さかった', ['quiet']], ['他の人の曲より小さく聞こえる', ['quiet']],
+    ['ギターの音が小さい', ['balance']], ['歌声の音量が小さい', ['balance']], ['歌がない部分が長い', ['long-break']], ['もっと長くしたい', ['too-short']],
+  ])('困りごと：%s', (note, ids) => {
+    const r = readNote(note)
+    expect(r.ids).toEqual(ids)
+    expect(r.unread).toEqual([])
+  })
+})

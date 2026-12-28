@@ -322,6 +322,9 @@ function join(tokens: StyleToken[]): string {
 }
 
 /** 外したいと書かれた音だけを指している単語か（「drums and piano」のように、ほかの楽器も入っていれば残す） */
+/** 「激しくしたくないロック」に、ロックの決まり文句の driving や high-energy を足さない */
+const tooLively = (text: string, brief: Brief) => brief.unwanted.includes('energetic') && /high-energy|driving|fast|double-time|massive|explosive/.test(text)
+
 function onlyUnwanted(token: StyleToken, unwanted: string[]): boolean {
   if (token.kind !== 'instrument') return false
   const hit = unwanted.find((u) => sameSound(u, token.text))
@@ -447,6 +450,7 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
     const later = brief.flow.parts.filter((p) => LATER.has(p.place)).flatMap((p) => p.items.filter((i) => i.kind === 'sound').map((i) => i.add))
     const usual = pool.filter((i) => !later.some((l) => nounOf(l) === nounOf(i)))
       .filter((i) => !i.split(/\s+/).some((w) => off.has(w.replace(/s$/, ''))))
+      .filter((i) => !tooLively(i, brief))
       .filter((i) => brief.instrumental || !/vocal/.test(i))
       .filter((i) => !(/vinyl/.test(i) && troubles.some((t) => t.id === 'noise')))
       // 書かれた楽器と同じ仲間（スラップベースとベース）は、重ねて足さない
@@ -471,7 +475,7 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
     if (raw === CHORUS_LIFT && brief.flow.style.some((f) => /building to/.test(f))) continue
     if (!has(s) && !add.some((a) => a.text === s)) push('other', s, `困りごとに合わせて「${s}」を足しました。`)
   }
-  if (prompt.form === 'empty' && like && !add.some((a) => /production|mix/.test(a.text))) {
+  if (prompt.form === 'empty' && like && !tooLively(like.prod, brief) && !add.some((a) => /production|mix/.test(a.text))) {
     add.push({ kind: 'other', text: like.prod })
   }
 

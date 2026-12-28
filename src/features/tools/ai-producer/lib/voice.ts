@@ -48,7 +48,7 @@ function readQuality(text: string): string | null {
   const own: [RegExp, string][] = [
     [/こぶし|ビブラート/, 'vibrato'], [/ウィスパー|ささやくよう/, 'breathy'], [/ハスキー/, 'husky'],
     [/(ささや|つぶや|囁|呟)[くき](よう|歌|声|ボーカル)|ウィスパー/, 'breathy'], [/シャウト|絶叫|がなる|がなり|叫ぶ(よう|歌|声|ボーカル)/, 'shout'], [/デスボイス|デスボ|グロウル/, 'growl'], [/ファルセット|裏声/, 'falsetto'],
-    [/ハイトーン/, 'high'], [/イケボ/, 'low'],
+    [/ハイトーン/, 'high'], [/イケボ/, 'low'], [/早口|はやくち/, 'rapid'],
   ]
   const sure = own.find(([re]) => affirmed(text, re))
   if (sure) return sure[1]
