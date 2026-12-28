@@ -57,13 +57,15 @@ export function consultText(review: LyricsReview, input: ReviewInput, goal: Cons
     if (!c.sameCount) facts.push(`- ${base}と${other}は行数が違う（${c.baseCount}行と${c.otherCount}行）`)
     for (const d of c.diffs) facts.push(`- ${diffText(d, base, other)}`)
   }
-  for (const l of review.long) facts.push(`- ${placesOf(review, l.same)}は${l.mora}拍。${longReason(l, input.bpm, review.rap)}`)
+  for (const l of review.long) facts.push(`- ${placesOf(review, l.same)}は${l.mora}拍。${longReason(l, input, review.rap)}`)
   if (review.firstPersons.length > 1) facts.push(`- 自分を指す言葉が混ざっている（${review.firstPersons.map((p) => p.person).join('・')}）`)
   for (const r of review.repeated) facts.push(`- 「${r.word}」が${r.lines.length}行に出てくる`)
   for (const a of review.avoid) if (a.lines.length > 0) facts.push(`- 使いたくない「${a.word}」が、${placesOf(review, a.lines)}にある`)
   if (!review.structure.explicit && review.sections.length > 1) facts.push('- 見出しが無いので、構成は空行からの推定')
 
-  const readings = [...new Set(openMisreads(review, confirmed).map((m) => `${m.surface}＝${m.current}`))]
+  const open = openMisreads(review, confirmed)
+  const readings = [...new Set(open.filter((m) => m.current).map((m) => `${m.surface}＝${m.current}${m.reason === 'guess' ? '（推定）' : ''}`))]
+  const unread = [...new Set(open.filter((m) => m.reason === 'unknown').map((m) => `「${m.surface}」`))]
   const keep = splitPhrases(input.keepPhrases)
   const avoid = splitPhrases(input.avoidWords)
 
@@ -80,6 +82,7 @@ export function consultText(review: LyricsReview, input: ReviewInput, goal: Cons
     '', '# 数えて分かったこと',
     ...(facts.length > 0 ? listed(facts) : ['- 拍数の大きなずれや、長すぎる行は見つかっていない']),
     ...(readings.length > 0 ? [`- 読みはこう数えている：${readings.slice(0, 15).join('、')}`] : []),
+    ...(unread.length > 0 ? [`- 読みが分からず、1字2拍の仮の数で数えた語：${unread.slice(0, 15).join('')}`] : []),
     '', '# 歌詞（行の頭の数字は拍数）',
     ...review.lines.map((l) => (l.number > 0 ? `${l.mora}　${l.text.trim()}` : l.text.trim())),
   ].join('\n').trimEnd()

@@ -6,6 +6,8 @@ export interface ReviewInput {
   title: string
   genre: string
   bpm: string
+  /** 1行を何小節で歌うか。''（おまかせ）・'2'・'4' */
+  bars: string
   /** 残したい表現（改行・読点区切り）。ふくむ行には、直す候補を出さない */
   keepPhrases: string
   /** 使いたくない表現（改行・読点区切り）。どこにあるかを知らせる */
@@ -19,6 +21,8 @@ export interface ReviewDraft extends ReviewInput {
   work: ReviewWork | null
   /** 「この読みで合っている」と答えた語 */
   confirmed: string[]
+  /** 行を書き直している途中の文。見出しは pendingKey で作る。反映を押すまでは、歌詞には入らない */
+  pending: Record<string, string>
 }
 
 export interface ReviewWork {
@@ -28,9 +32,31 @@ export interface ReviewWork {
 
 export function createEmptyDraft(): ReviewDraft {
   return {
-    lyrics: '', title: '', genre: '', bpm: '', keepPhrases: '', avoidWords: '',
-    songId: null, work: null, confirmed: [],
+    lyrics: '', title: '', genre: '', bpm: '', bars: '', keepPhrases: '', avoidWords: '',
+    songId: null, work: null, confirmed: [], pending: {},
   }
+}
+
+/**
+ * 曲一覧から曲を読み込んだときに、入れ替える項目。
+ * 別の曲なら、速さ・残したい表現などの条件も空にする。前の曲の条件が、たたんだ欄の中に残って結果を変えていたため。
+ * 同じ曲の読み直しや、まだ歌詞を入れずに条件だけ書いていたときは、条件を残す。
+ */
+export function loadSong(draft: ReviewDraft, song: { id: string; title: string; genre: string; lyrics: string }): Partial<ReviewDraft> {
+  const fresh = createEmptyDraft()
+  const keep = song.id === draft.songId || (draft.songId === null && draft.lyrics.trim() === '' && !draft.work)
+  return {
+    lyrics: song.lyrics.replace(/\r\n?/g, '\n'), title: song.title, genre: song.genre, songId: song.id, work: null, pending: {},
+    ...(keep ? {} : { bpm: fresh.bpm, bars: fresh.bars, keepPhrases: fresh.keepPhrases, avoidWords: fresh.avoidWords, confirmed: fresh.confirmed }),
+  }
+}
+
+/** たたんだ欄に入っている条件。閉じたままでも、何が効いているか分かるように見出しに出す */
+export function activeConditions(draft: ReviewInput): string[] {
+  return [
+    draft.title.trim() && '曲名', draft.genre.trim() && 'ジャンル', draft.bpm.trim() && `BPM${draft.bpm.trim()}`,
+    draft.keepPhrases.trim() && '残したい表現', draft.avoidWords.trim() && '使いたくない表現',
+  ].filter((v): v is string => Boolean(v))
 }
 
 /**

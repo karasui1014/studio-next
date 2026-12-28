@@ -5,7 +5,7 @@ import { groupRhymes, readLine, type LineReading, type ReadingOverrides } from '
 import { planSplit, type SplitPlan } from './split'
 import { parseLyricsStructure, type LineType, type ParsedSection, type ParsedStructure } from './structure'
 import { structureNotes, type StructureNote } from './tags'
-import { isRapGenre, lineLimit, parseBpm } from './tempo'
+import { barsPerLine, isRapGenre, lineLimit, parseBpm } from './tempo'
 import { splitPhrases, type ReviewInput } from './types'
 import {
   findFirstPersons, findRepeatedWords, findSecondPersons, type PersonUse, type RepeatedWord, type WordLine,
@@ -94,6 +94,8 @@ export interface LyricsReview {
   notes: StructureNote[]
   sungCount: number
   guessCount: number
+  /** 読みが分からず、仮の拍数で数えた語の数 */
+  unknownCount: number
 }
 
 const median = (values: readonly number[]): number => {
@@ -157,7 +159,7 @@ export function reviewLyrics(work: readonly WorkLine[], input: ReviewInput, over
   const long: LongLine[] = []
   for (const line of sung) {
     const section = sections[line.section]
-    const limit = lineLimit(input.bpm, rapGenre || section.rap)
+    const limit = lineLimit(input.bpm, rapGenre || section.rap, input.bars)
     const others = section.lines.filter((i) => i !== line.index).map((i) => lines[i].mora)
     const usual = others.length >= 2 ? median(others) : 0
     const why = line.mora > limit ? 'limit' : usual > 0 && line.mora >= usual * 1.6 && line.mora >= usual + 6 ? 'stands-out' : null
@@ -183,7 +185,7 @@ export function reviewLyrics(work: readonly WorkLine[], input: ReviewInput, over
     structure, lines, sections, comparisons,
     diffCount: comparisons.reduce((n, c) => n + c.diffs.length, 0),
     misreads, long,
-    limit: lineLimit(input.bpm, rapGenre), rap: rapGenre,
+    limit: lineLimit(input.bpm, rapGenre, input.bars), rap: rapGenre,
     repeated: findRepeatedWords(words).filter((r) => !keep.some((k) => k.includes(r.word))).slice(0, 5),
     firstPersons: findFirstPersons(words),
     secondPersons: findSecondPersons(words),
@@ -191,7 +193,8 @@ export function reviewLyrics(work: readonly WorkLine[], input: ReviewInput, over
     title: title ? { word: title, lines: titleLines, inChorus: titleLines.some((i) => sections[lines[i].section].kind === 'chorus') } : null,
     notes: structureNotes(structure),
     sungCount: sung.length,
-    guessCount: sung.reduce((n, l) => n + l.reading!.tokens.filter((t) => t.source === 'guess' && t.kind !== 'english').length, 0),
+    guessCount: sung.reduce((n, l) => n + l.reading!.tokens.filter((t) => t.source === 'guess' && !t.unknown && t.kind !== 'english').length, 0),
+    unknownCount: sung.reduce((n, l) => n + l.reading!.tokens.filter((t) => t.unknown).length, 0),
   }
 }
 
@@ -215,11 +218,11 @@ export function openMisreads(review: LyricsReview, confirmed: readonly string[])
   return review.misreads.filter((m) => !m.seldom && !confirmed.includes(m.key))
 }
 
-export function longReason(line: LongLine, bpmText: string, rap: boolean): string {
+export function longReason(line: LongLine, input: Pick<ReviewInput, 'bpm' | 'bars'>, rap: boolean): string {
   if (line.why === 'stands-out') return `同じまとまりのほかの行は${line.than}拍前後です。この行だけ早口になるかもしれません。`
-  const bpm = parseBpm(bpmText)
+  const bpm = parseBpm(input.bpm)
   return bpm
-    ? `BPM${bpm}で1行を2小節に入れるときの目安は、${rap ? 'ラップで' : ''}${line.than}拍くらいです。`
+    ? `BPM${bpm}で1行を${barsPerLine(input.bpm, input.bars)}小節に入れるときの目安は、${rap ? 'ラップで' : ''}${line.than}拍くらいです。`
     : `1行の目安は${line.than}拍くらいです（テンポで変わります。BPMを入れると、曲に合わせて数え直します）。`
 }
 
@@ -252,6 +255,10 @@ export function firstStep(review: LyricsReview, confirmed: readonly string[]): F
   }
   const words = openMisreads(review, confirmed)
   if (words.length > 0 && !(widest && Math.abs(widest.d.diff) >= 3)) {
+    const unread = words.filter((w) => w.reason === 'unknown')
+    if (unread.length > 0) {
+      return { title: '読みを書きそえる', text: `${unread.slice(0, 3).map((w) => `「${w.surface}」`).join('')}${unread.length > 3 ? 'など' : ''}は、このツールでは読みが分かりません。いまの拍数は仮の数なので、読みを書いて数え直してください。`, goto: 'misread' }
+    }
     const names = [...new Set(words.map((w) => w.surface))].slice(0, 3).map((w) => `「${w}」`).join('')
     return { title: '読みを確かめる', text: `${names}${words.length > 3 ? 'など' : ''}は、音楽AIが違う読みで歌うかもしれない語です。思っている読みと合っているか見てください。`, goto: 'misread' }
   }

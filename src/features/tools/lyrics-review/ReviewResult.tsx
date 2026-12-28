@@ -8,14 +8,15 @@ import { CheckedAt, CopyButton, inputClass } from '../ui'
 import { LineList, smallButton } from './LineList'
 import { diffText } from './lib/compare'
 import { CONSULT_GOALS, consultText, type ConsultGoal } from './lib/consult'
-import { changesOf, replaceLines, revertLine, startWork, workText, type WorkLine } from './lib/document'
+import { changesOf, pendingCount, pendingKey, replaceLines, revertLine, startWork, workText, type WorkLine } from './lib/document'
 import { openTokens, type MisreadGroup } from './lib/misreadGroups'
-import type { ReadingOverrides, ReadToken } from './lib/reading'
+import { checkWritten, type ReadingOverrides, type ReadToken } from './lib/reading'
 import {
   firstStep, longReason, openMisreads, placeOf, placesOf, type LineView, type LyricsReview,
 } from './lib/review'
 import { classifyLine, parseLyricsStructure } from './lib/structure'
 import { withEstimatedHeadings } from './lib/tags'
+import { barsPerLine, parseBpm } from './lib/tempo'
 import { REVIEW_FOCUSES, type ReviewDraft, type ReviewFocus, type ReviewWork } from './lib/types'
 
 type Area = 'lines' | 'compare' | 'misread' | 'notes' | 'changes'
@@ -45,27 +46,43 @@ const panel = 'rounded-xl border border-border bg-card p-3.5'
 
 /** 読みを確かめたい語1つ */
 function MisreadCard({
-  item, review, onOpen, onConfirm,
+  item, review, onOpen, onReading, onConfirm,
 }: {
   item: MisreadGroup
   review: LyricsReview
   onOpen: (reading: string, lines: number[]) => void
+  onReading: (token: ReadToken, reading: string) => void
   onConfirm: () => void
 }) {
   const lines = [...new Set(item.at.map((a) => a.line))]
   const [chosen, setChosen] = useState<number[]>(lines)
+  // 読めない語・推定の語は、正しい読みを書いてもらうしかないので、はじめから欄を出す
+  const [writing, setWriting] = useState(item.candidates.length === 0)
+  const [text, setText] = useState('')
+  const [error, setError] = useState<string | null>(null)
   // 同じ語でも、行によって読みを変えたいことがある（「生の声」と「生と死」）
   const texts = new Set(lines.map((l) => review.lines[l].text.trim()))
+  const token = review.lines[item.at[0].line].reading!.tokens[item.at[0].token]
+
+  /** 書いた読みが使えるときだけ進む */
+  const withWritten = (then: (kana: string) => void) => {
+    const result = checkWritten(token, text)
+    if ('error' in result) { setError(result.error); return }
+    setError(null)
+    then(result.kana)
+  }
 
   return (
     <li className={panel}>
       <p className="flex flex-wrap items-baseline gap-x-2">
         <span className="text-[16px] font-bold">{item.surface}</span>
         <span className="text-[12.5px] text-muted-foreground">
-          いまは「{item.current}」と数えています{item.reason === 'guess' && '（推定）'}
+          {item.reason === 'unknown'
+            ? `読みが分かりません（仮に${token.mora}拍と数えています）`
+            : `いまは「${item.current}」と数えています${item.reason === 'guess' ? '（推定）' : ''}`}
         </span>
       </p>
-      <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{item.note}</p>
+      <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{item.note}。</p>
 
       {texts.size > 1 ? (
         <fieldset className="mt-2">
@@ -87,17 +104,46 @@ function MisreadCard({
         </p>
       )}
 
-      <p className="mt-2 text-[11.5px] text-muted-foreground">押すと、歌詞のその語がかなになります</p>
-      <div className="mt-1.5 flex flex-wrap gap-2">
-        {item.candidates.map((c) => (
-          <button
-            key={c.reading} type="button" disabled={chosen.length === 0} onClick={() => onOpen(c.reading, chosen)}
-            className={cn(smallButton, 'flex-col items-start gap-0 py-1.5 text-left', c.reading === item.current && 'border-primary/50')}
-          >
-            <span className="text-[13.5px]">{c.reading}</span>
-            <span className="text-[11px] font-normal text-muted-foreground">{c.hint}</span>
-          </button>
-        ))}
+      {item.candidates.length > 0 && (
+        <>
+          <p className="mt-2 text-[11.5px] text-muted-foreground">押すと、歌詞のその語がかなになります</p>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {item.candidates.map((c) => (
+              <button
+                key={c.reading} type="button" disabled={chosen.length === 0} onClick={() => onOpen(c.reading, chosen)}
+                className={cn(smallButton, 'flex-col items-start gap-0 py-1.5 text-left', c.reading === item.current && 'border-primary/50')}
+              >
+                <span className="text-[13.5px]">{c.reading}</span>
+                <span className="text-[11px] font-normal text-muted-foreground">{c.hint}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {writing && (
+        <div className="mt-2.5">
+          <label className="block">
+            <span className="text-[12.5px] font-semibold">「{item.surface}」の正しい読み</span>
+            <input
+              className={cn(inputClass, 'mt-1 min-h-[44px]')} value={text} placeholder="ひらがなで書く" autoCapitalize="none"
+              onChange={(e) => { setText(e.target.value); setError(null) }}
+            />
+          </label>
+          {error && <p role="alert" className="mt-1 text-[11.5px] text-destructive">{error}</p>}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={smallButton} disabled={text.trim() === ''} onClick={() => withWritten((kana) => onReading(token, kana))}>
+              拍数だけ直す
+            </button>
+            <button type="button" className={smallButton} disabled={text.trim() === '' || chosen.length === 0} onClick={() => withWritten((kana) => onOpen(kana, chosen))}>
+              歌詞もこのかなにする
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-2 flex flex-wrap gap-2">
+        {!writing && <button type="button" className={cn(smallButton, 'text-muted-foreground')} onClick={() => setWriting(true)}>ほかの読みを書く</button>}
         <button type="button" className={cn(smallButton, 'text-muted-foreground')} onClick={onConfirm}>このままでよい</button>
       </div>
     </li>
@@ -105,7 +151,7 @@ function MisreadCard({
 }
 
 export function ReviewResult({
-  headingRef, review, draft, work, readings, setWork, setDraft, setReading, removeReading, restart,
+  headingRef, review, draft, work, readings, setWork, setDraft, setReading, removeReading, inputChanged, restart,
 }: {
   headingRef: Ref<HTMLHeadingElement>
   review: LyricsReview
@@ -116,6 +162,8 @@ export function ReviewResult({
   setDraft: (patch: Partial<ReviewDraft>) => void
   setReading: (token: ReadToken, reading: string) => void
   removeReading: (key: string) => void
+  /** 入力欄に、ここには無い歌詞が書かれているか。数え直すと消えるので、先に聞く */
+  inputChanged: boolean
   /** この歌詞を入力欄に入れて、はじめから数え直す */
   restart: (lyrics: string) => void
 }) {
@@ -127,6 +175,7 @@ export function ReviewResult({
   const [showSeldom, setShowSeldom] = useState(false)
   const [addHeadings, setAddHeadings] = useState(false)
   const [askReset, setAskReset] = useState(false)
+  const [askRestart, setAskRestart] = useState(false)
   const [openSections, setOpenSections] = useState<Set<number>>(() => {
     // 長い歌を全部開くと、下のくらべる所まで届かない。はじめは2つまで、同じサビは畳んでおく
     const own = review.sections.flatMap((s, i) => (s.lines.length > 0 && !s.sameAs ? [i] : []))
@@ -177,9 +226,30 @@ export function ReviewResult({
     }
   }, [work.source])
 
-  const edit = (edits: ReadonlyMap<number, string>, area: Area, text: string) => {
+  const waiting = pendingCount(lines, draft.pending)
+  const needsAsk = inputChanged || waiting > 0
+  /** 書きかけを覚える・忘れる。行の文が変わったときは、新しい文の名前へ引っこす */
+  const keepPending = (change: (next: Record<string, string>) => void) => {
+    const next = { ...draft.pending }
+    change(next)
+    setDraft({ pending: next })
+  }
+
+  const edit = (edits: ReadonlyMap<number, string>, area: Area, text: string, written = false) => {
     setNotice({ area, text, before: lines })
     setWork(replaceLines(lines, edits))
+    if (waiting > 0) {
+      keepPending((next) => {
+        for (const [i, after] of edits) {
+          const key = pendingKey(lines[i])
+          const own = next[key]
+          if (own === undefined) continue
+          // 2行に分けたときは引っこす先が無いので、元の名前のまま残す（取り消すと戻る）
+          if (written) delete next[key]
+          else if (!after.includes('\n')) { delete next[key]; next[pendingKey({ from: lines[i].from, text: after })] = own }
+        }
+      })
+    }
     // 行を分けると番号が動くので、開いていた行は閉じる
     setOpenLine(null)
   }
@@ -193,12 +263,12 @@ export function ReviewResult({
     edit(edits, 'misread', `「${item.surface}」を「${reading}」にしました（${chosen.length}か所）。`)
   }
 
-  const openWord = (line: LineView, tokenIndex: number) => {
+  const openWord = (line: LineView, tokenIndex: number, kana: string) => {
     const token = line.reading!.tokens[tokenIndex]
     const same = review.lines.filter((l) => l.number > 0 && l.text === line.text)
     edit(
-      new Map(same.map((l) => [l.index, openTokens(l.text, l.reading!, [tokenIndex], token.reading)])),
-      'lines', `「${token.surface}」を「${token.reading}」にしました${same.length > 1 ? `（同じ行 ${same.length}か所）` : ''}。`,
+      new Map(same.map((l) => [l.index, openTokens(l.text, l.reading!, [tokenIndex], kana)])),
+      'lines', `「${token.surface}」を「${kana}」にしました${same.length > 1 ? `（同じ行 ${same.length}か所）` : ''}。`,
     )
   }
 
@@ -287,7 +357,7 @@ export function ReviewResult({
           note={focus === 'rhyme'
             ? '行の終わりの母音をくらべて、同じ響きの行に同じ色を付けています。良し悪しではなく、どこがそろっているかを見るためのものです。'
             : <>拍数は、かなで書いたときの音の数です（「きゃ」は1拍、「っ」「ん」「ー」も1拍ずつ。英語は音節の数）。行を押すと、読みを直したり書き直したりできます。
-              {review.guessCount > 0 && <><span className="font-semibold text-amber-700 underline decoration-dotted decoration-2 underline-offset-4 dark:text-amber-400">点線の読み</span>は推定です。</>}</>}
+              {review.guessCount > 0 && <><span className="font-semibold text-amber-700 underline decoration-dotted decoration-2 underline-offset-4 dark:text-amber-400">点線の読み</span>は推定です。</>}{review.unknownCount > 0 && '「？」の付いた語は読みが分からないので、1字を2拍として仮に数えています。'}</>}
         >
           {noticeFor('lines')}
           {sungSections.length > 2 && (
@@ -307,8 +377,14 @@ export function ReviewResult({
               setReading, openWord,
               rewrite: (indexes, text) => edit(
                 new Map(indexes.map((i) => [i, text.trimEnd()])), 'lines',
-                `${placesOf(review, indexes)}を書き直しました。`,
+                `${placesOf(review, indexes)}を書き直しました。`, true,
               ),
+              pendingOf: (line) => draft.pending[pendingKey(lines[line.index])],
+              setPending: (line, text) => keepPending((next) => {
+                const key = pendingKey(lines[line.index])
+                if (text === null) delete next[key]
+                else next[key] = text
+              }),
             }}
           />
         </Card>
@@ -372,7 +448,7 @@ export function ReviewResult({
             {misreads.map((m) => (
               <MisreadCard
                 key={`${m.key}|${m.at.map((a) => a.line).join()}`} item={m} review={review}
-                onOpen={(reading, chosen) => openGroup(m, reading, chosen)}
+                onOpen={(reading, chosen) => openGroup(m, reading, chosen)} onReading={setReading}
                 onConfirm={() => setDraft({ confirmed: [...draft.confirmed, m.key] })}
               />
             ))}
@@ -387,7 +463,7 @@ export function ReviewResult({
                   {seldom.map((m) => (
                     <MisreadCard
                       key={`${m.key}|${m.at.map((a) => a.line).join()}`} item={m} review={review}
-                      onOpen={(reading, chosen) => openGroup(m, reading, chosen)}
+                      onOpen={(reading, chosen) => openGroup(m, reading, chosen)} onReading={setReading}
                       onConfirm={() => setDraft({ confirmed: [...draft.confirmed, m.key] })}
                     />
                   ))}
@@ -432,14 +508,14 @@ export function ReviewResult({
               <div id={areaId('notes-length')} className={cn(panel, 'scroll-mt-20')}>
                 <p className="text-[13.5px] font-bold">長めの行</p>
                 {review.long.length === 0 && (
-                  <p className="mt-1 text-[13px] leading-relaxed">ありません。1行の目安は{review.limit}拍くらいとして見ています。</p>
+                  <p className="mt-1 text-[13px] leading-relaxed">ありません。1行の目安は{review.limit}拍くらいとして見ています{parseBpm(draft.bpm) && `（BPM${parseBpm(draft.bpm)}、1行を${barsPerLine(draft.bpm, draft.bars)}小節として）`}。</p>
                 )}
                 <ul className="divide-y divide-border">
                   {review.long.map((l) => (
                     <li key={l.index} className="py-2.5 last:pb-0">
                       <p className="break-words text-[13.5px]">{review.lines[l.index].text.trim()}</p>
                       <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
-                        {placesOf(review, l.same)}・<span className="font-semibold text-foreground">{l.mora}拍</span>。{longReason(l, draft.bpm, review.rap)}
+                        {placesOf(review, l.same)}・<span className="font-semibold text-foreground">{l.mora}拍</span>。{longReason(l, draft, review.rap)}
                       </p>
                       {l.plan ? (
                         <p className="mt-2 rounded-lg bg-muted px-3 py-2 text-[13px] leading-relaxed">
@@ -582,11 +658,15 @@ export function ReviewResult({
           <div className={panel}>
             <p className="text-[13.5px] font-bold">変えた行だけ（歌詞 {places}か所{changes.length > lyricChanges.length && '＋見出し'}）</p>
             <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
-              Suno で出来た曲があるなら、Edit Lyrics（Web版）で、変えた行だけを歌い直した新しい版を作れます。
-              {places > SUNO_EDIT_LYRICS.maxPlaces
-                ? ` ${SUNO_EDIT_LYRICS.maxPlaces}か所を超えているので、曲全体の歌い直しになるかもしれません（目安）。`
-                : ` ${SUNO_EDIT_LYRICS.maxPlaces}か所までなら、変えた所の周りだけの歌い直しで済む目安です。`}
+              Suno で出来た曲があるなら、Edit Lyrics（Web版）で、変えた歌詞の新しい版を作れます。元の曲は残り、新しい曲が2つできます。変えていない所も、少し違って聞こえることがあります。
               <CheckedAt date={SUNO_CHECKED_AT} sourceUrl={SUNO_SOURCES.editLyrics} />
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+              {places > SUNO_EDIT_LYRICS.maxPlaces
+                ? `変えた所が${SUNO_EDIT_LYRICS.maxPlaces}か所を超えているので、曲全体の歌い直しになるかもしれません。`
+                : `変えた所が${SUNO_EDIT_LYRICS.maxPlaces}か所までなら、その周りだけの歌い直しで済む目安です。`}
+              この{SUNO_EDIT_LYRICS.maxPlaces}か所は、Suno が外部のAI向けに出している説明（MCP）にある数です。Edit Lyrics の画面でも同じかは分かっていません。
+              <CheckedAt date={SUNO_CHECKED_AT} sourceUrl={SUNO_SOURCES.mcp} />
             </p>
             <ul className="mt-1 divide-y divide-border">
               {changes.map((c) => (
@@ -651,13 +731,28 @@ export function ReviewResult({
           <pre className="mt-2 max-h-[320px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2.5 font-sans text-[13px] leading-relaxed">{finalText}</pre>
           <div className="mt-2.5 flex flex-wrap items-start gap-2">
             <CopyButton text={finalText} label="全文をコピー" />
-            {finalText !== draft.lyrics && (
-              <button type="button" className={smallButton} onClick={() => restart(finalText)}>この歌詞で数え直す</button>
+            {finalText !== draft.lyrics && !askRestart && (
+              <button type="button" className={smallButton} onClick={() => (needsAsk ? setAskRestart(true) : restart(finalText))}>この全文で数え直す</button>
             )}
           </div>
-          {finalText !== draft.lyrics && (
+          {askRestart && (
+            <div role="alert" className="mt-2.5 rounded-lg bg-muted p-3">
+              <p className="text-[12.5px] leading-relaxed">
+                {inputChanged && '入力欄に、ここには無い歌詞が書かれています。数え直すと、入力欄はこの全文に置き換わります。'}
+                {waiting > 0 && `反映していない書きかけが${waiting}行あります。数え直すと消えます。`}
+              </p>
+              <div className="mt-2 flex flex-col gap-2">
+                <button type="button" className={smallButton} onClick={() => restart(finalText)}>この全文で数え直す（{inputChanged ? '入力欄に書いた分' : '書きかけ'}は消えます）</button>
+                {inputChanged && (
+                  <button type="button" className={smallButton} onClick={() => restart(draft.lyrics)}>入力欄の歌詞で数え直す（{changes.length > 0 || waiting > 0 ? '結果の画面で直した分は消えます' : '書いた分が残ります'}）</button>
+                )}
+                <button type="button" className={smallButton} onClick={() => setAskRestart(false)}>やめる</button>
+              </div>
+            </div>
+          )}
+          {finalText !== draft.lyrics && !askRestart && (
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-              「数え直す」を押すと、この歌詞が入力欄に入り、ここまでの直しが新しい出発点になります。
+              「この全文で数え直す」を押すと、この歌詞が入力欄に入り、ここまでの直しが新しい出発点になります。
             </p>
           )}
           <div className="mt-2.5"><SaveToSong songId={draft.songId} field="lyrics" value={finalText} /></div>

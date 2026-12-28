@@ -91,13 +91,24 @@ describe('1番と2番のずれ', () => {
 })
 
 describe('長めの行', () => {
-  // 25拍。BPM150（目安14拍）では長く、BPM60（目安32拍）なら収まる
+  // 25拍。BPM120（2小節で16拍）では長く、BPM60（32拍）なら収まる
   const long = '夜の街を歩きながら君のことを考えていた'
 
   it('テンポで目安が変わる', () => {
-    expect(review(long, { bpm: '150' }).long).toHaveLength(1)
+    expect(review(long, { bpm: '120' }).long).toHaveLength(1)
     expect(review(long, { bpm: '60' }).long).toHaveLength(0)
-    expect(review(long, { bpm: '１５０' }).long).toHaveLength(1)
+    expect(review(long, { bpm: '１２０' }).long).toHaveLength(1)
+  })
+
+  it('速い曲は1行を4小節として見る。小節の数は選べる', () => {
+    expect(review(long, { bpm: '150' }).long).toHaveLength(0)
+    expect(review(long, { bpm: '150', bars: '2' }).long).toHaveLength(1)
+    expect(review(long, { bpm: '120', bars: '4' }).long).toHaveLength(0)
+  })
+
+  it('BPM140・170・190でも、ふつうの長さの行を「長め」と言わない', () => {
+    const usual = '君に会いたくて走り出した\n夏の終わりの風が吹いた\n忘れたくない夜がある'
+    for (const bpm of ['140', '170', '190']) expect(review(usual, { bpm }).long, bpm).toEqual([])
   })
 
   it('ラップは目安を広げる。ローファイ・ヒップホップは広げない', () => {
@@ -125,7 +136,7 @@ describe('長めの行', () => {
 
   it('くり返しのサビは1つにまとめ、全部の場所を持つ', () => {
     const block = '[Chorus]\n夜の街を歩きながら君のことを考えていた\n歌おう\n\n'
-    const r = review(block.repeat(3), { bpm: '150' })
+    const r = review(block.repeat(3), { bpm: '120' })
     expect(r.long).toHaveLength(1)
     expect(r.long[0].same).toHaveLength(3)
   })
@@ -134,6 +145,35 @@ describe('長めの行', () => {
     const r = review('夜の高速　灯りが流れる　明日を迎えにいく途中で笑った', { keepPhrases: '夜の高速、海' })
     expect(r.long[0].plan).toBeNull()
     expect(r.misreads).toEqual([])
+  })
+})
+
+describe('読めない漢字で、語を歌詞から消さない', () => {
+  it('読めない語にはボタンを出さず、読みを書いてもらう', () => {
+    const r = review('唖然として見てた')
+    const item = r.misreads.find((m) => m.surface.includes('唖'))!
+    expect(item).toMatchObject({ reason: 'unknown', candidates: [] })
+    expect(r.unknownCount).toBe(1)
+    expect(firstStep(r, [])).toMatchObject({ goto: 'misread' })
+  })
+
+  it('空の読みや漢字まじりの読みが来ても、行は変わらない', () => {
+    const line = review('夜空に蝶が舞う').lines[0]
+    const at = line.reading!.tokens.findIndex((t) => t.surface.includes('蝶'))
+    for (const bad of ['', '　', '蝶', 'chou']) expect(openTokens(line.text, line.reading!, [at], bad)).toBe('夜空に蝶が舞う')
+  })
+
+  it('推定の読みは、ボタンにしない', () => {
+    for (const m of review('癌腫と疫癘と齟齬の街').misreads) {
+      if (m.reason === 'guess' || m.reason === 'unknown') expect(m.candidates, m.surface).toEqual([])
+    }
+  })
+
+  it('AIへの相談文では、読めない語を「こう読む」と言い切らない', () => {
+    const r = review('唖然として見てた')
+    const text = consultText(r, createEmptyDraft(), CONSULT_GOALS[0].id, [])
+    expect(text).toContain('読みが分からず')
+    expect(text).not.toContain('唖然＝')
   })
 })
 

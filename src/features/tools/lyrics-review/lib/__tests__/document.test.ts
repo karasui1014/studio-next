@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { changesOf, replaceLines, revertLine, startWork, workText } from '../document'
+import { changesOf, pendingCount, pendingKey, replaceLines, revertLine, startWork, workText } from '../document'
 import { cleanReadings, readReadings, READINGS_KEY, writeReadings } from '../readingStore'
-import { secondsText, singingSeconds } from '../tempo'
-import { createEmptyDraft, isReviewWork, splitPhrases } from '../types'
+import { barsPerLine, secondsText, singingSeconds } from '../tempo'
+import { activeConditions, createEmptyDraft, isReviewWork, loadSong, splitPhrases } from '../types'
 
 const SOURCE = '一行目\n二行目　うしろ\n三行目'
 
@@ -53,6 +53,39 @@ describe('端末から戻した途中の歌詞', () => {
   })
 })
 
+describe('行の書きかけ', () => {
+  it('ほかの行を2行に分けても、書きかけは同じ行に残る', () => {
+    const lines = startWork('一行目です\n二行目です')
+    const pending = { [pendingKey(lines[1])]: '二行目を直し中' }
+    const after = replaceLines(lines, new Map([[0, '一行\n目です']]))
+    expect(pendingCount(after, pending)).toBe(1)
+    expect(pending[pendingKey(after[2])]).toBe('二行目を直し中')
+  })
+
+  it('もう無い行の書きかけは数えない', () => {
+    expect(pendingCount(startWork('別の歌'), { '0|前の歌': '直し中' })).toBe(0)
+  })
+})
+
+describe('曲一覧から曲を読み込む', () => {
+  const song = { id: 'b', title: '次の曲', genre: 'バラード', lyrics: '一\r\n二' }
+  const before = { ...createEmptyDraft(), lyrics: '前', songId: 'a', bpm: '180', bars: '2', keepPhrases: '明日', avoidWords: '空', confirmed: ['x|y'] }
+
+  it('別の曲なら、前の曲の条件を持ちこさない', () => {
+    expect(loadSong(before, song)).toMatchObject({ lyrics: '一\n二', title: '次の曲', songId: 'b', bpm: '', bars: '', keepPhrases: '', avoidWords: '', confirmed: [], work: null, pending: {} })
+  })
+
+  it('同じ曲の読み直しや、先に条件だけ書いていたときは、条件を残す', () => {
+    expect(loadSong({ ...before, songId: 'b' }, song)).not.toHaveProperty('bpm')
+    expect(loadSong({ ...before, songId: null, lyrics: '' }, song)).not.toHaveProperty('keepPhrases')
+  })
+
+  it('いま効いている条件を、短い言葉で並べる', () => {
+    expect(activeConditions(createEmptyDraft())).toEqual([])
+    expect(activeConditions({ ...createEmptyDraft(), bpm: '180', keepPhrases: '明日' })).toEqual(['BPM180', '残したい表現'])
+  })
+})
+
 describe('直した読みの保存', () => {
   const store = () => {
     const data = new Map<string, string>()
@@ -82,6 +115,14 @@ describe('歌う長さの目安', () => {
     expect(singingSeconds([12, 12, 0], '120')).toBe(8)
     expect(singingSeconds([12, 40], '120')).toBe(16)
     expect(singingSeconds([12], '')).toBeNull()
+  })
+
+  it('速い曲と、4小節を選んだときは、4小節として数える', () => {
+    expect(barsPerLine('129')).toBe(2)
+    expect(barsPerLine('130')).toBe(4)
+    expect(barsPerLine('180', '2')).toBe(2)
+    expect(barsPerLine('')).toBe(2)
+    expect(singingSeconds([12], '120', false, '4')).toBe(8)
   })
 
   it('10秒きざみの日本語にする', () => {

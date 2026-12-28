@@ -44,12 +44,12 @@ export const DEFAULT_MAX_MORA = 24
  * BPMから「1行に無理なく収まる拍数」を求める。
  *
  * 前提: 1行 ≒ 2小節(4/4拍子で8拍ぶん)、歌として自然に発音できる速さを毎秒4拍とする。
- * 例: BPM80 → 6秒 → 24拍、BPM120 → 4秒 → 16拍。
- * ラップのような極端な詰め込みは想定しないため14〜34拍に収める。
+ * 例: BPM80 → 6秒 → 24拍、BPM120 → 4秒 → 16拍。1行を4小節で歌う曲なら、時間は2倍になる。
+ * ラップのような極端な詰め込みは想定しないため14〜34拍に収める（34拍は、ひと息で歌える長さの上限の目安でもある）。
  */
-export function maxMoraForBpm(bpmText: string): number {
+export function maxMoraForBpm(bpmText: string, bars: 2 | 4 = 2): number {
   const bpm = Number.parseFloat(bpmText.replace(/[^0-9.]/g, ''))
   if (!Number.isFinite(bpm) || bpm < 40 || bpm > 220) return DEFAULT_MAX_MORA
-  const secondsPerLine = (60 / bpm) * 8
+  const secondsPerLine = (60 / bpm) * 4 * bars
   return clamp(Math.round(secondsPerLine * 4), 14, 34)
 }

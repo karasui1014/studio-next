@@ -15,7 +15,7 @@ import { PromptCard, SectionHead, SubstackCard } from './sections'
 
 /** 制作ツールの入口 */
 const STUDIO_TOOLS = [
-  { id: 'lyrics-review', emoji: '✍️', name: '歌詞レビュー', desc: '字余り・韻・構成をチェック', to: '/tools/lyrics-review' },
+  { id: 'lyrics-review', emoji: '✍️', name: '歌詞レビュー', desc: '拍数・韻・読み違いを確かめる', to: '/tools/lyrics-review' },
   { id: 'mv-idea', emoji: '🎬', name: 'MVアイデア', desc: '絵コンテとショットリストを生成', to: '/tools/mv-idea' },
   { id: 'ai-producer', emoji: '🎛', name: 'AIプロデューサー', desc: '曲の方向性を整理して比較', to: '/tools/ai-producer' },
   { id: 'prompt-dex', emoji: '📚', name: 'プロンプト工房', desc: '使えたプロンプトを貯める', to: '/prompts' },

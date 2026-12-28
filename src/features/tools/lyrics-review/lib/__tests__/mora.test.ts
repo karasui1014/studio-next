@@ -98,6 +98,10 @@ describe('maxMoraForBpm', () => {
     expect(maxMoraForBpm('999')).toBe(DEFAULT_MAX_MORA)
   })
 
+  it('1行を4小節で歌うなら、2倍の長さが入る', () => {
+    expect(maxMoraForBpm('160', 4)).toBe(24)
+  })
+
   it('単位つきの表記も読める', () => {
     expect(maxMoraForBpm('BPM 90')).toBe(maxMoraForBpm('90'))
     expect(maxMoraForBpm('120bpm')).toBe(16)
@@ -106,5 +110,6 @@ describe('maxMoraForBpm', () => {
   it('極端なテンポでも常識的な範囲に収まる', () => {
     expect(maxMoraForBpm('200')).toBe(14)
     expect(maxMoraForBpm('45')).toBe(34)
+    expect(maxMoraForBpm('140', 4)).toBeLessThanOrEqual(34)
   })
 })

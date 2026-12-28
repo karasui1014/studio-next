@@ -10,27 +10,27 @@ import { SongBar } from '../songLink'
 import { Field, inputClass, ToolHeader, useReveal } from '../ui'
 import { smallButton } from './LineList'
 import { ReviewResult } from './ReviewResult'
-import { startWork, workText } from './lib/document'
+import { pendingCount, startWork, workText } from './lib/document'
 import { overrideFor, readLine, type ReadToken } from './lib/reading'
 import { readReadings, writeReadings } from './lib/readingStore'
 import { reviewLyrics } from './lib/review'
 import { createSampleDraft } from './lib/sample'
-import { classifyLine } from './lib/structure'
-import { isRapGenre, parseBpm, secondsText, singingSeconds } from './lib/tempo'
-import { createEmptyDraft, isReviewWork, type ReviewDraft } from './lib/types'
+import { classifyLine, classifyLines } from './lib/structure'
+import { barsPerLine, FOUR_BARS_FROM, isRapGenre, parseBpm, secondsText, singingSeconds } from './lib/tempo'
+import { activeConditions, createEmptyDraft, isReviewWork, loadSong, type ReviewDraft } from './lib/types'
 
 const plain = (text: string): string => text.replace(/\r\n?/g, '\n')
 const tallInput = cn(inputClass, 'min-h-[44px]')
 
 /** 文字数と、BPM があれば歌う長さの目安 */
-function LyricsMeter({ lyrics, bpm, genre }: { lyrics: string; bpm: string; genre: string }) {
+function LyricsMeter({ lyrics, bpm, bars, genre }: { lyrics: string; bpm: string; bars: string; genre: string }) {
   const later = useDeferredValue(lyrics)
   const count = [...later].length
   const seconds = useMemo(() => {
     if (!parseBpm(bpm)) return null
-    const moras = later.split('\n').map(classifyLine).map((l) => (l.type === 'lyric' ? readLine(l.sung).mora : 0))
-    return singingSeconds(moras, bpm, isRapGenre(genre))
-  }, [later, bpm, genre])
+    const moras = classifyLines(later.split('\n')).map((l) => (l.type === 'lyric' ? readLine(l.sung).mora : 0))
+    return singingSeconds(moras, bpm, isRapGenre(genre), bars)
+  }, [later, bpm, bars, genre])
   const over = count > SUNO_LIMITS.lyrics
   return (
     <div className={cn('mt-1 text-[11.5px] leading-relaxed text-muted-foreground', over && 'text-destructive')}>
@@ -38,7 +38,7 @@ function LyricsMeter({ lyrics, bpm, genre }: { lyrics: string; bpm: string; genr
       {over && <p>Suno に貼ると、後ろが入りきらないかもしれません。</p>}
       {seconds !== null && seconds > 0 && (
         <p>
-          歌っている所だけで約{secondsText(seconds)}（1行を2小節として。前奏や間奏は別）
+          歌っている所だけで約{secondsText(seconds)}（1行を{barsPerLine(bpm, bars)}小節として。前奏や間奏は別）
           {seconds > SUNO_LIMITS.songMinutes * 60 && `。1回で作れる長さ（最長${SUNO_LIMITS.songMinutes}分）を超えそうです`}
         </p>
       )}
@@ -63,20 +63,22 @@ export function LyricsReviewPage() {
 
   const patch = (next: Partial<ReviewDraft>) => setDraft((prev) => ({ ...prev, ...next }))
   const work = isReviewWork(draft.work) ? draft.work : null
-  const { title, genre, bpm, keepPhrases, avoidWords } = draft
+  const { title, genre, bpm, bars, keepPhrases, avoidWords } = draft
 
   const review = useMemo(
-    () => (work ? reviewLyrics(work.lines, { lyrics: '', title, genre, bpm, keepPhrases, avoidWords }, readings) : null),
-    [work, title, genre, bpm, keepPhrases, avoidWords, readings],
+    () => (work ? reviewLyrics(work.lines, { lyrics: '', title, genre, bpm, bars, keepPhrases, avoidWords }, readings) : null),
+    [work, title, genre, bpm, bars, keepPhrases, avoidWords, readings],
   )
   const edited = work ? workText(work.lines) : ''
   const hasEdits = work !== null && edited !== work.source
   const stale = work !== null && draft.lyrics !== work.source
+  /** 行の書き直しの途中で、まだ反映していない行 */
+  const waiting = work ? pendingCount(work.lines, draft.pending) : 0
 
   const start = (lyrics: string) => {
     setAsking(null)
     setEmpty(false)
-    patch({ lyrics, work: { source: lyrics, lines: startWork(lyrics) } })
+    patch({ lyrics, work: { source: lyrics, lines: startWork(lyrics) }, pending: {} })
     setRound((n) => n + 1)
     recordActivity({ id: 'lyrics-review', kind: 'tool', label: '歌詞レビュー', to: '/tools/lyrics-review', url: null })
     reveal()
@@ -88,7 +90,7 @@ export function LyricsReviewPage() {
     if (!sings) return
     // 歌詞が同じなら、直した分を残したまま結果へ戻るだけにする
     if (work && !stale) { reveal(); return }
-    if (hasEdits && draft.lyrics !== edited) { setAsking('rerun'); return }
+    if ((hasEdits && draft.lyrics !== edited) || waiting > 0) { setAsking('rerun'); return }
     start(draft.lyrics)
   }
 
@@ -106,6 +108,7 @@ export function LyricsReviewPage() {
     keepReadings(next)
   }
 
+  const conditions = activeConditions(draft)
   const hasContent = draft.lyrics.trim() !== '' || hasEdits
 
   return (
@@ -130,7 +133,7 @@ export function LyricsReviewPage() {
             onLoad={(song) => {
               setAsking(null)
               setEmpty(false)
-              patch({ lyrics: plain(song.lyrics), title: song.title, genre: song.genre, songId: song.id, work: null })
+              setDraft((prev) => ({ ...prev, ...loadSong(prev, song) }))
             }}
           />
 
@@ -165,13 +168,18 @@ export function LyricsReviewPage() {
                   placeholder={'[Verse 1]\nここに歌詞を貼ってください\n\n[Chorus]\n見出しは無くても大丈夫です'}
                   className={cn(inputClass, 'resize-y leading-relaxed')}
                 />
-                <LyricsMeter lyrics={draft.lyrics} bpm={bpm} genre={genre} />
+                <LyricsMeter lyrics={draft.lyrics} bpm={bpm} bars={bars} genre={genre} />
               </div>
 
               <details className="rounded-lg border border-border px-3">
-                <summary className="flex min-h-[44px] cursor-pointer items-center text-[12.5px] font-semibold">くわしく伝える（任意）</summary>
+                <summary className="flex min-h-[44px] cursor-pointer items-center text-[12.5px] font-semibold">
+                  <span className="min-w-0">
+                    くわしく伝える（任意）
+                    {conditions.length > 0 && <span className="ml-1.5 text-[11.5px] font-normal text-muted-foreground">いま使っている条件：{conditions.join('・')}</span>}
+                  </span>
+                </summary>
                 <div className="space-y-3 pb-3">
-                  <div className={cn('grid gap-3 sm:grid-cols-3', work && 'xl:grid-cols-1')}>
+                  <div className={cn('grid gap-3 sm:grid-cols-2', work && 'xl:grid-cols-1')}>
                     <Field label="曲名">
                       <input className={tallInput} value={title} onChange={(e) => patch({ title: e.target.value })} />
                     </Field>
@@ -180,6 +188,13 @@ export function LyricsReviewPage() {
                     </Field>
                     <Field label="BPM" hint="曲の速さ">
                       <input className={tallInput} inputMode="numeric" value={bpm} onChange={(e) => patch({ bpm: e.target.value })} placeholder="90" />
+                    </Field>
+                    <Field label="1行の長さ" hint="BPMを入れたときに使います">
+                      <select className={tallInput} value={bars} onChange={(e) => patch({ bars: e.target.value })}>
+                        <option value="">おまかせ（BPM{FOUR_BARS_FROM}から4小節）</option>
+                        <option value="2">1行を2小節で歌う</option>
+                        <option value="4">1行を4小節で歌う</option>
+                      </select>
                     </Field>
                   </div>
                   {bpm.trim() !== '' && !parseBpm(bpm) && (
@@ -202,10 +217,14 @@ export function LyricsReviewPage() {
 
               {asking === 'rerun' && (
                 <div role="alert" className="rounded-lg bg-muted p-3">
-                  <p className="text-[12.5px] leading-relaxed">結果の画面で直した内容が、まだ入力欄の歌詞に入っていません。どちらの歌詞で数えますか？</p>
+                  <p className="text-[12.5px] leading-relaxed">
+                    {hasEdits ? '結果の画面で直した内容が、まだ入力欄の歌詞に入っていません。' : ''}
+                    {waiting > 0 && `行の書きかけが${waiting}行、まだ反映されていません。残したいときは「やめる」を押して、先に反映してください。`}
+                    どちらの歌詞で数えますか？
+                  </p>
                   <div className="mt-2 flex flex-col gap-2">
-                    <button type="button" className={smallButton} onClick={() => start(draft.lyrics)}>入力欄の歌詞（直した分は消えます）</button>
-                    <button type="button" className={smallButton} onClick={() => start(edited)}>直した歌詞（入力欄と置き換わります）</button>
+                    <button type="button" className={smallButton} onClick={() => start(draft.lyrics)}>入力欄の歌詞（結果の画面で書いた分は消えます）</button>
+                    <button type="button" className={smallButton} onClick={() => start(edited)}>結果の画面の歌詞（入力欄と置き換わります）</button>
                     <button type="button" className={smallButton} onClick={() => setAsking(null)}>やめる</button>
                   </div>
                 </div>
@@ -233,7 +252,8 @@ export function LyricsReviewPage() {
             <ReviewResult
               key={round} headingRef={ref} review={review} draft={draft} work={work} readings={readings}
               setWork={(lines) => patch({ work: { ...work, lines } })} setDraft={patch}
-              setReading={setReading} removeReading={removeReading} restart={start}
+              setReading={setReading} removeReading={removeReading}
+              inputChanged={stale && draft.lyrics !== edited} restart={start}
             />
           </div>
         )}

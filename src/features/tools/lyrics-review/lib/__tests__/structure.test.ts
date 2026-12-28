@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   classifyLine,
+  classifyLines,
   findChorusSections,
   isChorusLabel,
   parseHeadingLine,
@@ -161,8 +162,54 @@ describe('Suno で使われる角かっこの書き方', () => {
   })
 })
 
+describe('AIの返事や歌詞カードから貼った見出し', () => {
+  it.each([
+    ['**[Verse 1]**', 'Verse 1'], ['**Verse 1**', 'Verse 1'], ['### サビ', 'サビ'], ['> [Chorus]', 'Chorus'], ['<サビ>', 'サビ'],
+    ['《サビ》', 'サビ'], ['■サビ', 'サビ'], ['―サビ―', 'サビ'], ['1サビ', 'サビ 1'], ['コーラス', 'Chorus'], ['プレコーラス', 'Pre-Chorus'],
+    ['（間奏 8小節）', '間奏'], ['【Aメロ】（女性ボーカル）', 'Aメロ'],
+  ])('%s は見出し', (line, label) => {
+    expect(classifyLine(line)).toMatchObject({ type: 'heading', heading: { label } })
+  })
+
+  it.each([
+    'サビで待ってる', 'コーラスが聞こえる', '《サビで待ってる》', '**光る街**', '- 雨が降る', '★ドロップ★', '【光】の街',
+    '歌を歌おう', '作詞 するのは僕だ', 'Music is my life', '#推し活', '2026',
+  ])('%s は歌詞のまま', (line) => {
+    expect(classifyLine(line).type).toBe('lyric')
+  })
+
+  it.each(['【セリフ】', '【語り】', '【男】'])('%s は歌わない指示', (line) => {
+    expect(classifyLine(line).type).toBe('direction')
+  })
+
+  it.each(['作詞：からすい', '作詞・作曲：からすい', 'Lyrics: Karasui', 'タイトル：夜の歌', '© 2026 karasui', '1.', '※くり返し'])('%s は歌わない行', (line) => {
+    expect(classifyLine(line).type).toBe('note')
+  })
+
+  it('カウントダウンの数字は歌詞。1行だけの番号は歌わない行', () => {
+    expect(classifyLines(['3', '2', '1', '飛べ']).map((l) => l.type)).toEqual(['lyric', 'lyric', 'lyric', 'lyric'])
+    expect(classifyLines(['1', '夜の街', '', '2', '朝の街']).map((l) => l.type)).toEqual(['note', 'lyric', 'blank', 'note', 'lyric'])
+  })
+})
+
 describe('構成の気づき', () => {
   const notes = (text: string) => structureNotes(parseLyricsStructure(text))
+
+  it('見出しを英語にしても、ラップ・楽器・歌い手・くり返しを落とさない', () => {
+    const heads = ['【ラップ】', '【ギターソロ】', '【女性サビ】', '【サビ（×2）】', '【Aメロ】（女性ボーカル）']
+    const style = notes(heads.map((h) => `${h}\n歌う`).join('\n')).find((n) => n.id === 'headings-style')!
+    expect(style.fix?.edits.map((e) => e.text)).toEqual(['[Rap Verse]', '[Guitar Solo]', '[Chorus: female vocal]', '[Chorus x2]', '[Verse: female vocal]'])
+  })
+
+  it('英語にすると言葉が落ちる見出しは、変えずに残して知らせる', () => {
+    const style = notes('【笛ソロ】\n\n【サビ】\n歌う').find((n) => n.id === 'headings-style')!
+    expect(style.fix?.edits.map((e) => e.index)).toEqual([2])
+    expect(style.detail).toContain('笛ソロ')
+  })
+
+  it('数えていない行を、黙って捨てずに知らせる', () => {
+    expect(notes('作詞：からすい\n\n[Verse 1]\n歌う').find((n) => n.id === 'skipped')?.lines).toEqual([0])
+  })
 
   it('英語の見出しがそろっていれば、何も言わない', () => {
     expect(notes('[Intro]\n\n[Verse 1]\n一\n\n[Chorus]\n二\n\n[Guitar Solo]\n\n[Outro]\n三')).toEqual([])
@@ -171,7 +218,7 @@ describe('構成の気づき', () => {
   it('日本語の見出しは、英語の形にそろえられる（歌詞は変えない）', () => {
     const [note] = notes('【1番Aメロ】\n一\n\nサビ\n二\n\n（間奏）\n\n落ちサビ：\n三')
     expect(note.id).toBe('headings-style')
-    expect(note.fix?.edits.map((e) => e.text)).toEqual(['[Verse 1]', '[Chorus]', '[Instrumental]', '[Chorus]'])
+    expect(note.fix?.edits.map((e) => e.text)).toEqual(['[Verse 1]', '[Chorus]', '[Instrumental]', '[Chorus: stripped-down]'])
   })
 
   it('閉じ忘れは、書いてあったかっこの形で閉じる', () => {

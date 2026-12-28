@@ -3,8 +3,7 @@ import { ChevronDown } from 'lucide-react'
 
 import { cn } from '@/core/ui/cn'
 import { inputClass } from '../ui'
-import { findAmbiguousStem, findAmbiguousWord, kanaMora, readLine, type ReadingOverrides, type ReadToken } from './lib/reading'
-import { isKanaReading } from './lib/readingStore'
+import { checkWritten, kanaMora, readingChoices, readLine, type ReadingOverrides, type ReadToken } from './lib/reading'
 import { classifyLine } from './lib/structure'
 import type { LineView, LyricsReview } from './lib/review'
 import type { ReviewFocus } from './lib/types'
@@ -21,13 +20,17 @@ export const smallButton =
 export interface LineActions {
   /** 読みだけを直す（歌詞は変えない） */
   setReading: (token: ReadToken, reading: string) => void
-  /** 歌詞の語をかなにする */
-  openWord: (line: LineView, tokenIndex: number) => void
+  /** 歌詞の語を、書いた読みのかなにする */
+  openWord: (line: LineView, tokenIndex: number, kana: string) => void
   /** 行を書き直す。lines は書き直す行の番号 */
   rewrite: (lines: number[], text: string) => void
+  /** 書き直している途中の文。無ければ undefined */
+  pendingOf: (line: LineView) => string | undefined
+  /** 途中の文を覚える。null で忘れる */
+  setPending: (line: LineView, text: string | null) => void
 }
 
-/** 読みの色分け。推定は点線と色、直した読みは色だけ */
+/** 読みの色分け。推定は点線と色、読めない語は漢字のまま「？」を付ける。直した読みは色だけ */
 function Reading({ line }: { line: LineView }) {
   if (!line.reading) return null
   return (
@@ -43,7 +46,7 @@ function Reading({ line }: { line: LineView }) {
               t.source === 'user' && 'font-semibold text-primary',
             )}
           >
-            {t.reading}
+            {t.unknown ? `${t.surface}？` : t.reading}
           </span>
         )
       })}
@@ -53,23 +56,33 @@ function Reading({ line }: { line: LineView }) {
 
 /** 語1つの読みを直す欄 */
 function TokenReading({
-  token, kept, onReading, onOpen,
-}: { token: ReadToken; kept: boolean; onReading: (reading: string) => void; onOpen: () => void }) {
-  const [text, setText] = useState(token.reading)
-  const [error, setError] = useState(false)
-  const tail = token.stem ? token.reading.slice(token.stem.reading.length) : ''
-  const known = token.stem ? findAmbiguousStem(token.stem.surface) : findAmbiguousWord(token.surface)
-  const choices = known && !known.seldom && !token.ruby
-    ? known.candidates.map((c) => c.reading + (token.stem ? tail : '')).filter((r) => r !== token.reading)
-    : []
+  line, index, onReading, onOpen,
+}: { line: LineView; index: number; onReading: (reading: string) => void; onOpen: (kana: string) => void }) {
+  const token = line.reading!.tokens[index]
+  const saved = token.unknown ? '' : token.reading
+  const [seen, setSeen] = useState(saved)
+  const [text, setText] = useState(saved)
+  const [error, setError] = useState<string | null>(null)
+  // 読みが外から変わったら、欄にも映す。欄ごと作り直すと、書いてすぐ隣のボタンを押したときに、その1回が効かなくなる
+  if (seen !== saved) {
+    setSeen(saved)
+    setText(saved)
+    setError(null)
+  }
+  const choices = (readingChoices(line.reading!, index)?.candidates ?? []).map((c) => c.reading).filter((r) => r !== token.reading)
+  const written = checkWritten(token, text)
 
   const commit = (value: string) => {
-    if (value.trim() === token.reading) { setError(false); return }
-    if (!isKanaReading(value)) { setError(true); return }
-    setError(false)
-    onReading(value)
+    if (value.trim() === saved) { setError(null); return }
+    const result = checkWritten(token, value)
+    if ('error' in result) { setError(result.error); return }
+    setError(null)
+    onReading(result.kana)
   }
-  const changed = text.trim() !== token.reading && isKanaReading(text)
+  const open = () => {
+    if ('error' in written) { setError(written.error); return }
+    onOpen(written.kana)
+  }
 
   return (
     <div className="rounded-lg border border-border bg-card p-2">
@@ -79,16 +92,17 @@ function TokenReading({
           aria-label={`「${token.surface}」の読み`}
           className={cn(inputClass, 'min-h-[44px] w-20 min-w-0 flex-1')}
           value={text}
+          placeholder={token.unknown ? '読みを書く' : undefined}
           autoCapitalize="none"
-          onChange={(e) => { setText(e.target.value); setError(false) }}
+          onChange={(e) => { setText(e.target.value); setError(null) }}
           onBlur={() => commit(text)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) commit(text) }}
         />
         <span className="text-[12px] tabular-nums text-muted-foreground">
-          {changed ? kanaMora(text) : token.mora}拍
+          {text.trim() !== saved && 'kana' in written ? kanaMora(written.kana) : token.mora}拍{token.unknown && text.trim() === '' && '（仮）'}
         </span>
-        {!kept && (
-          <button type="button" className={cn(smallButton, 'px-2.5')} onClick={onOpen} title="歌詞のこの語を、かなに書きかえます">歌詞もかなに</button>
+        {!line.kept && (
+          <button type="button" className={cn(smallButton, 'px-2.5')} onClick={open} title="歌詞のこの語を、かなに書きかえます">歌詞もかなに</button>
         )}
       </div>
       {choices.length > 0 && (
@@ -99,7 +113,7 @@ function TokenReading({
           ))}
         </div>
       )}
-      {error && <p role="alert" className="mt-1.5 text-[11.5px] text-destructive">読みは、ひらがなかカタカナで書いてください。</p>}
+      {error && <p role="alert" className="mt-1.5 text-[11.5px] text-destructive">{error}</p>}
     </div>
   )
 }
@@ -108,7 +122,8 @@ function TokenReading({
 function LineEditor({
   line, same, peer, overrides, actions,
 }: { line: LineView; same: number[]; peer: string | null; overrides: ReadingOverrides; actions: LineActions }) {
-  const [text, setText] = useState(line.text)
+  // 書きかけは親が持つ。この部品だけで持つと、別の行を開いたときに黙って消えてしまう
+  const text = actions.pendingOf(line) ?? line.text
   const [all, setAll] = useState(true)
   const tokens = line.reading!.tokens
     .map((token, index) => ({ token, index }))
@@ -124,7 +139,7 @@ function LineEditor({
           {peer && <span className="ml-1.5 text-[11.5px] text-muted-foreground">{peer}</span>}
           <textarea
             className={cn(inputClass, 'mt-1 resize-y')} rows={2} value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => actions.setPending(line, e.target.value === line.text ? null : e.target.value)}
           />
         </label>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -146,6 +161,9 @@ function LineEditor({
           >
             この行に反映する
           </button>
+          {text !== line.text && (
+            <button type="button" className={cn(smallButton, 'text-muted-foreground')} onClick={() => actions.setPending(line, null)}>書きかけをやめる</button>
+          )}
         </div>
       </div>
 
@@ -158,8 +176,8 @@ function LineEditor({
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {tokens.map(({ token, index }) => (
               <TokenReading
-                key={`${token.start}-${token.surface}-${token.reading}`} token={token} kept={line.kept}
-                onReading={(r) => actions.setReading(token, r)} onOpen={() => actions.openWord(line, index)}
+                key={`${token.start}-${token.surface}`} line={line} index={index}
+                onReading={(r) => actions.setReading(token, r)} onOpen={(kana) => actions.openWord(line, index, kana)}
               />
             ))}
           </div>
@@ -170,8 +188,8 @@ function LineEditor({
 }
 
 function Row({
-  line, max, gap, open, onToggle, focus, children,
-}: { line: LineView; max: number; gap: number; open: boolean; onToggle: () => void; focus: ReviewFocus; children: React.ReactNode }) {
+  line, max, gap, open, writing, onToggle, focus, children,
+}: { line: LineView; max: number; gap: number; open: boolean; writing: boolean; onToggle: () => void; focus: ReviewFocus; children: React.ReactNode }) {
   const showRhyme = line.rhyme && (focus === 'all' || focus === 'rhyme')
   const showReading = focus !== 'rhyme' && focus !== 'words'
   return (
@@ -185,6 +203,7 @@ function Row({
           <span className="min-w-0 flex-1">
             <span className="block break-words text-[14px] leading-snug">{line.text.trim()}</span>
             {showReading && <span className="mt-0.5 block break-words"><Reading line={line} /></span>}
+            {writing && !open && <span className="mt-1 block text-[11px] font-semibold text-primary">書きかけがあります（まだ反映していません）</span>}
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2.5">
             {showRhyme && (
@@ -284,6 +303,7 @@ export function LineList({
                     return (
                       <Row
                         key={index} line={line} max={max} gap={gaps.get(index) ?? 0} focus={focus} open={openLine === index}
+                        writing={actions.pendingOf(line) !== undefined}
                         onToggle={() => setOpenLine(openLine === index ? null : index)}
                       >
                         <LineEditor

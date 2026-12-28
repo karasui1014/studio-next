@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dictionarySize, findMisreads, groupRhymes, lineTail, openToKana, overrideFor, readLine, readLyrics } from '..'
+import { checkWritten, dictionarySize, findMisreads, groupRhymes, lineTail, openToKana, overrideFor, readingChoices, readLine, readLyrics } from '..'
 import { AMBIGUOUS_WORDS } from '../ambiguous'
 import { buildDictionary } from '../dictionary'
 import { AUDIT_CORPUS, EVAL_CORPUS, parseCorpus } from './corpus'
@@ -196,9 +196,54 @@ describe('読み違えやすい語', () => {
     }
     for (const { source } of SETS) {
       for (const item of findMisreads(parseCorpus(source).map((l) => readLine(l.text)))) {
-        expect(item.candidates.map((c) => c.reading), item.surface).toContain(item.current)
+        // 読めない語・推定の語は、候補を出さずに読みを書いてもらう
+        if (item.reason === 'guess' || item.reason === 'unknown') expect(item.candidates, item.surface).toEqual([])
+        else expect(item.candidates.map((c) => c.reading), item.surface).toContain(item.current)
       }
     }
+  })
+})
+
+describe('読めない語・合わない読みを出さない', () => {
+  it('どんな漢字1字でも、空の読みを候補に出さない', () => {
+    let unknown = 0
+    // 漢字の範囲を7字おきに。1字ずつ、前後を歌詞らしい言葉にして見る
+    for (let code = 0x4e00; code <= 0x9fa0; code += 7) {
+      const line = readLine(`夜空に${String.fromCharCode(code)}が舞う`)
+      if (line.tokens.some((t) => t.unknown)) unknown++
+      for (const item of findMisreads([line])) {
+        for (const c of item.candidates) expect(c.reading, item.surface).toMatch(/^[ぁ-ゖァ-ヺー]+$/)
+      }
+    }
+    expect(unknown).toBeGreaterThan(0)
+  })
+
+  it('読めない語は、元の漢字のまま残して印を付ける', () => {
+    const line = readLine('唖然として見てた')
+    expect(line.tokens[0]).toMatchObject({ unknown: true, reading: '' })
+    expect(line.reading).toContain('唖然')
+  })
+
+  it('熟語の中だけの読みは、候補に出さない', () => {
+    const choices = (text: string, surface: string) => {
+      const line = readLine(text)
+      return (readingChoices(line, line.tokens.findIndex((t) => t.surface === surface))?.candidates ?? []).map((c) => c.reading)
+    }
+    expect(choices('隣の家の猫', '家')).toEqual(['いえ', 'うち'])
+    expect(choices('人気の歌手', '人気')).toEqual([])
+    expect(choices('人気のない道', '人気')).toContain('ひとけ')
+  })
+
+  it('書いた読みは、かなで、送りがなに合うときだけ使う', () => {
+    const [token] = readLine('抱いて').tokens
+    expect(checkWritten(token, 'いだいて')).toEqual({ kana: 'いだいて' })
+    for (const bad of ['', '抱いて', 'daite']) expect(checkWritten(token, bad), bad).toHaveProperty('error')
+  })
+
+  it.each([
+    ['2000年生まれ', 'うまれ'], ['3列目', 'れつめ'], ['国道246', 'にーよんろく'], ['陽キャ', 'ようきゃ'], ['人気のない道', 'ひとけのない'], ['お惣菜', 'おそうざい'],
+  ])('%s は %s と読む', (text, part) => {
+    expect(readLine(text).reading).toContain(part)
   })
 })
 

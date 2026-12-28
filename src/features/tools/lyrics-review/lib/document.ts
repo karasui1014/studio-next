@@ -40,6 +40,17 @@ export function revertLine(lines: readonly WorkLine[], source: string, from: num
   })
 }
 
+/**
+ * 行の書きかけを覚えておくための名前。「元の何行目か」と「いまの文」で作る。
+ * いまの並びの番号を使うと、ほかの行を2行に分けたときに、書きかけが別の行へ移ってしまう。
+ */
+export const pendingKey = (line: WorkLine): string => `${line.from}|${line.text}`
+
+/** まだ反映していない書きかけがある行の数。もう無い行の書きかけは数えない */
+export function pendingCount(lines: readonly WorkLine[], pending: Readonly<Record<string, string>>): number {
+  return lines.filter((l) => typeof pending[pendingKey(l)] === 'string').length
+}
+
 export interface LineChange {
   /** 同じ直しをした行（元の歌詞の行番号）。くり返しのサビは1つにまとまる */
   from: number[]

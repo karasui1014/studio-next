@@ -22,7 +22,7 @@ interface ToolEntry {
 const TOOLS: ToolEntry[] = [
   {
     id: 'lyrics-review', emoji: '✍️', name: '歌詞レビュー',
-    desc: '字余り・韻・構成をチェックして、行ごとに直し方を出します', to: '/tools/lyrics-review',
+    desc: '行ごとの拍数・1番と2番のずれ・韻・読み違いしそうな語を数えて確かめます', to: '/tools/lyrics-review',
   },
   {
     id: 'mv-idea', emoji: '🎬', name: 'MVアイデア',
