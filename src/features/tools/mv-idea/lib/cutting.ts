@@ -111,6 +111,11 @@ function planSlots(blocks: Block[], tempo: Tempo, noHuman: boolean, endHasHero: 
     head.role = 'peak'
     head.human = !noHuman && peakHuman
   })
+  // 30秒ほどの曲で、サビが1カットしか無いとき。人物が続いてでも、見せ場を落とさない
+  if (!slots.some((s) => s.role === 'peak')) {
+    const only = slots.find((s) => s.block.kind === 'chorus' && s.role === 'plain')
+    if (only) { only.role = 'peak'; only.human = !noHuman && peakHuman }
+  }
   if (noHuman) return slots
   // 残りは、前後が人物でない所にだけ人物を入れる
   for (let i = 1; i < last; i++) {

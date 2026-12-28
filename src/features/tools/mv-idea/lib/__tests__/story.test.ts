@@ -197,6 +197,20 @@ describe('言葉の取り違えと、だまって捨てないこと', () => {
   })
 })
 
+describe('どの作り方でも、同じ話', () => {
+  it('ショート・静止画・低予算でも、人の出る案には見せ場がある', () => {
+    const d = '夜のダンスフロアで、探偵が怪盗を追いかける。最後は二人で踊る'
+    for (const [mode, durationText] of [['shorts', '0:30'], ['shorts', '0:15'], ['still-image', '3:20'], ['low-budget', '3:20'], ['lyric-video', '3:20']] as const) {
+      for (const seed of [0, 1, 2]) {
+        for (const p of read(d, { mode, durationText, seed }).plans) {
+          if (/抽象|歌詞/.test(p.concept.approachLabel ?? '')) continue
+          expect(p.cuts.join('\n'), `${mode} ${durationText} ${seed} ${p.concept.approachLabel}`).toContain('見せ場: 探偵が、怪盗を追いかける')
+        }
+      }
+    }
+  })
+})
+
 describe('同じ入力なら同じ答え', () => {
   it('2回読んでも変わらない', () => {
     const d = '夜のダンスフロアで、探偵が怪盗を追いかける。最後は二人で踊る'
