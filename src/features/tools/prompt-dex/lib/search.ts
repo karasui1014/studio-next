@@ -1,11 +1,14 @@
 import { BUILTIN_PROMPTS } from './data'
-import { falseFriendsOf, nearGenresOf, SYNONYM_WORDS, synonymsOf } from './synonyms'
-import { fold, hasJapanese, isLatin, similarity, squash, wordForm } from './text'
+import { hasWord, mapText, type Mapped } from './boundary'
+import { fixSabishii, readSentence, takeNames, talksOfPlace, withForms, type Aside, type AsideKind, type Vocabulary } from './sentence'
+import { nearGenresOf, SPELLINGS, SYNONYM_WORDS, synonymsOf } from './synonyms'
+import { fold, hasJapanese, isLatin, squash, wordForm } from './text'
 import {
   BPM_BANDS,
   bpmBandLabel,
   bpmToBand,
   createEmptyFilters,
+  VOCAL_OPTIONS,
   vocalLabel,
   type PromptEntry,
   type PromptFilters,
@@ -17,16 +20,19 @@ import {
 interface Field {
   /** 高いほど、その見本の中心になる言葉。並び順に使う */
   weight: number
-  ja: string
+  ja: Mapped
   en: string
 }
 
 const field = (weight: number, texts: string[]): Field => ({
   weight,
   // 項目の境目をまたいで当たらないよう、区切りを入れておく
-  ja: texts.map(squash).join('|'),
+  ja: mapText(texts.join('|')),
   en: texts.map(wordForm).join('|'),
 })
+
+/** 「no drums」の drums に当てない。無いと書いてある音で見つかると、逆の見本が出てしまう */
+const withoutNo = (prompt: string) => prompt.replace(/\b(?:no|without)\s+[\w-]+/gi, ' ')
 
 const docs = new WeakMap<PromptEntry, Field[]>()
 
@@ -43,7 +49,7 @@ function docOf(entry: PromptEntry): Field[] {
       vocalLabel(entry.vocal), bpmBandLabel(entry.bpm), entry.beginnerFriendly ? 'はじめて' : '',
     ]),
     field(3, entry.keywords ?? []),
-    field(1, [entry.description, entry.prompt, ...entry.services]),
+    field(1, [entry.description, withoutNo(entry.prompt), ...entry.services]),
   ]
   docs.set(entry, doc)
   return doc
@@ -58,6 +64,10 @@ export interface SearchTerm {
   alts: string[]
   /** 速さ（BPM）の数字として探す */
   bpm?: number
+  /** その数字から、どこまで離れてよいか */
+  bpmGap?: number
+  /** 文の中に書いてあったままの形（切なく） */
+  shown?: string
 }
 
 /**
@@ -72,8 +82,12 @@ interface WordGroup {
 export interface ParsedKeyword {
   terms: SearchTerm[]
   groups: WordGroup[]
+  /** 「〜ではない」と書いてあった言葉。当たる見本を外す */
+  excluded: SearchTerm[]
   /** 文のような入力から、知っている言葉だけを拾ったとき true（画面で「この言葉で探しました」と伝える） */
   picked: boolean
+  /** 探すのに使わなかった言葉と、その理由 */
+  asides: Aside[]
 }
 
 /** ほかに言葉があるときは、探す手がかりにならない言葉 */
@@ -89,15 +103,9 @@ function hitsLatin(en: string, word: string): boolean {
   return en.includes(` ${word}`)
 }
 
-function hitsJapanese(ja: string, word: string): boolean {
-  let text = ja
-  for (const wrong of falseFriendsOf(word)) text = text.split(wrong).join('|')
-  return text.includes(word)
-}
-
 function altHits(f: Field, alt: string): boolean {
   if (isLatin(alt)) return hitsLatin(f.en, alt)
-  return hitsJapanese(f.ja, alt)
+  return hasWord(f.ja, alt)
 }
 
 /** この言葉が当たった所の重みの最大。当たらなければ 0 */
@@ -105,7 +113,8 @@ function termScore(entry: PromptEntry, term: SearchTerm): number {
   let best = 0
   if (term.bpm !== undefined && entry.bpmNumber !== undefined) {
     const gap = Math.abs(entry.bpmNumber - term.bpm)
-    if (gap <= 5) best = 6 - gap / 5
+    const allowed = term.bpmGap ?? 5
+    if (gap <= allowed) best = 6 - gap / allowed
   }
   for (const f of docOf(entry)) {
     if (f.weight > best && term.alts.some((alt) => altHits(f, alt))) best = f.weight
@@ -121,24 +130,28 @@ function normalizeAlt(word: string): string {
 
 function toTerm(token: string): SearchTerm {
   const key = squash(token)
-  const number = /^(?:bpm)?(\d{2,3})(?:bpm|前後|くらい|クライ)?$/.exec(key)
+  const number = /^(?:bpm)?(\d{2,3})(?:bpm)?(?:前後|クライ)?$/.exec(key)
   const alts = [...new Set([normalizeAlt(token), ...synonymsOf(token).map(normalizeAlt)])].filter(Boolean)
   const bpm = number ? Number(number[1]) : undefined
-  return bpm !== undefined && bpm >= 40 && bpm <= 240 ? { label: token, alts, bpm } : { label: token, alts }
+  return bpm !== undefined && bpm >= 40 && bpm <= 240 ? { label: token, alts, bpm, bpmGap: /前後|クライ/.test(key) ? 12 : 5 } : { label: token, alts }
 }
 
-const vocabularies = new WeakMap<PromptEntry[], string[]>()
+const hitsAny = (entries: PromptEntry[], term: SearchTerm) => entries.some((e) => termScore(e, term) > 0)
 
-/** 見本の札・分野・言い換えに使っている言葉。文から言葉を拾うときの辞書 */
-function vocabularyOf(entries: PromptEntry[]): string[] {
+const vocabularies = new WeakMap<PromptEntry[], Vocabulary[]>()
+
+/** 見本の札・分野・言い換えに使っている言葉のうち、1件でも見つかるもの。文から言葉を拾うときの辞書 */
+function vocabularyOf(entries: PromptEntry[]): Vocabulary[] {
   const known = vocabularies.get(entries)
   if (known) return known
   const words = entries.flatMap((e) => [
     vocalLabel(e.vocal), bpmBandLabel(e.bpm), e.genre, e.subgenre, e.era, ...e.emotions, ...e.uses, ...e.instruments, ...e.tags, ...(e.keywords ?? []),
   ])
-  const list = [...new Set([...words.map(squash), ...SYNONYM_WORDS])]
+  const own = new Set(words.map(squash))
+  const list = withForms([...new Set([...own, ...SYNONYM_WORDS])]
     .filter((w) => w && !FILLER.has(w) && (w.length > 1 || /[一-龠]/.test(w)))
-    .sort((a, b) => b.length - a.length)
+    // 見つからない長い言葉が、中の見つかる言葉を隠さないように
+    .filter((w) => own.has(w) || hitsAny(entries, toTerm(w))))
   vocabularies.set(entries, list)
   return list
 }
@@ -152,30 +165,6 @@ function isKnownWord(token: string, entries: PromptEntry[]): boolean {
   const key = squash(token)
   return entries.some((e) =>
     [vocalLabel(e.vocal), e.genre, e.subgenre, e.era, ...e.emotions, ...e.uses, ...e.instruments, ...e.tags].some((w) => squash(w) === key))
-}
-
-/** 「疾走感のあるロック」のような続け書きから、知っている言葉を長い順に拾う */
-function pickWords(token: string, vocabulary: string[]): string[] {
-  const text = squash(token)
-  const found: string[] = []
-  let at = 0
-  while (at < text.length) {
-    const rest = text.slice(at)
-    const word = vocabulary.find((w) => {
-      if (!rest.startsWith(w)) return false
-      // 「青春」から「春」、「失恋」から「恋」を拾わない
-      if (falseFriendsOf(w).some((wrong) => {
-        const inside = wrong.indexOf(w)
-        return inside >= 0 && text.startsWith(wrong, at - inside)
-      })) return false
-      // 英語の言葉は、途中から・途中までを拾わない
-      if (!isLatin(w)) return true
-      return !/[a-z0-9]/.test(text[at - 1] ?? '') && !/[a-z0-9]/.test(rest[w.length] ?? '')
-    })
-    if (word) found.push(word)
-    at += word ? word.length : 1
-  }
-  return [...new Set(found)]
 }
 
 /** 空白・読点・カンマで区切る。「city pop」「lo fi」のように、続けて1つの言葉になるものはつなぐ */
@@ -201,14 +190,30 @@ function tokenize(keyword: string): string[] {
 /** 探す言葉の後ろに付く、手がかりにならない言葉。「バイクの曲」→「バイク」 */
 const TAIL = /(?:っぽい|みたいな|向けの|系の|風の|の|な)?(?:曲|歌|ソング|音楽|うた|BGM|感じ)$/i
 
+const parses = new WeakMap<PromptEntry[], { keyword: string; parsed: ParsedKeyword }>()
+
+/** 1回の描画で何度も呼ばれるので、直前の1つだけ覚えておく */
 export function parseKeyword(keyword: string, entries: PromptEntry[] = BUILTIN_PROMPTS): ParsedKeyword {
-  const tokens = tokenize(keyword)
-  const meaningful = tokens.filter((t) => !FILLER.has(squash(t)))
+  const last = parses.get(entries)
+  if (last?.keyword === keyword) return last.parsed
+  const parsed = parse(keyword, entries)
+  parses.set(entries, { keyword, parsed })
+  return parsed
+}
+
+function parse(keyword: string, entries: PromptEntry[]): ParsedKeyword {
   const vocabulary = vocabularyOf(entries)
-  const hits = (term: SearchTerm) => entries.some((e) => termScore(e, term) > 0)
+  const { rest, asides } = takeNames(fixSabishii(keyword), (text) => readSentence(text, vocabulary).words.length > 0)
+  const withPlace = talksOfPlace(rest)
+  const tokens = tokenize(rest)
+  const meaningful = tokens.filter((t) => !FILLER.has(squash(t)))
+  const hits = (term: SearchTerm) => hitsAny(entries, term)
   const groups: WordGroup[] = []
-  let picked = false
-  for (const token of meaningful.length > 0 ? meaningful : tokens) {
+  const excluded: SearchTerm[] = []
+  /** 読めなかった言葉。ほかに文として読めた所があれば、条件にはしないで「使わなかった」と伝える */
+  const unknown: { term: SearchTerm; asides: Aside[] }[] = []
+  let picked = asides.length > 0
+  for (const token of meaningful.length > 0 ? meaningful : asides.length > 0 ? [] : tokens) {
     const whole = toTerm(token)
     const found = hits(whole)
     // 見本の札や言い換え表にある言葉と、英語だけの言葉は、分けずにそのまま探す
@@ -216,25 +221,120 @@ export function parseKeyword(keyword: string, entries: PromptEntry[] = BUILTIN_P
       groups.push({ words: [whole] })
       continue
     }
+    // 見本が無いと分かっている分野は、中の言葉で代わりに探さない（バロック→ロック）
+    if (nearGenresOf(token).length > 0) {
+      unknown.push({ term: whole, asides: [{ kind: 'nosample', word: token }] })
+      continue
+    }
     // 説明文にそのまま入っている見本があっても、そこで止めない。
     // 以前は「楽しい曲」と書いた見本が1件あるだけで、「楽しい」の見本が全部消えていた
-    let words = pickWords(token, vocabulary.filter((w) => w !== squash(token))).map(toTerm).filter(hits)
-    if (words.length === 0) {
+    const read = readSentence(token, vocabulary.filter((v) => v.form !== squash(token)), withPlace)
+    let words = read.words.map((w): SearchTerm => ({ ...toTerm(w.word), shown: w.shown }))
+    if (words.length === 0 && read.excluded.length === 0) {
       const stem = token.replace(TAIL, '')
       const term = stem && stem !== token && !FILLER.has(squash(stem)) ? toTerm(stem) : null
-      if (term && hits(term)) words = [term]
+      if (term && hits(term) && !read.asides.some((a) => a.kind !== 'unused')) {
+        words = [term]
+        read.asides = []
+      }
     }
-    if (words.length === 0) groups.push({ words: [whole] })
-    else {
+    excluded.push(...read.excluded.map((w): SearchTerm => ({ ...toTerm(w.word), shown: w.shown })))
+    if (words.length > 0) {
       picked = true
+      asides.push(...read.asides)
       groups.push({ ...(found ? { whole } : {}), words })
-    }
+    } else if (found) groups.push({ words: [whole] })
+    else if (read.excluded.length > 0 || read.asides.some((a) => a.kind === 'anyvoice')) {
+      picked = true
+      asides.push(...read.asides)
+    } else unknown.push({ term: whole, asides: read.asides })
   }
-  return { terms: groups.flatMap((g) => g.words), groups, picked }
+
+  for (const u of unknown) {
+    // 「切ないけど、最後は温かくなる」。文なら、読めた所で探して、使わなかった所を伝える。
+    // 「ジャズ、バイク」のような言葉の並びなら、全部を条件にする
+    const said = u.asides.some((a) => a.kind !== 'unused' && a.kind !== 'nosample')
+    if ((picked || said) && (groups.length > 0 || excluded.length > 0)) picked = true
+    else groups.push({ words: [u.term] })
+    asides.push(...(u.asides.length > 0 || !picked ? u.asides : [{ kind: 'unused' as const, word: u.term.label }]))
+  }
+  if (picked && groups.length > 0) asides.push(...loosen(groups, excluded, entries))
+  for (const term of excluded) asides.push({ kind: 'excluded', word: term.shown ?? term.label })
+  // 読めた言葉が1つも無いのに全部の見本を出すと、「見つかった」ように見えてしまう
+  if (groups.length === 0 && excluded.length === 0 && asides.length > 0 && !asides.some((a) => a.kind === 'anyvoice')) {
+    groups.push({ words: [toTerm(keyword.trim())] })
+    picked = false
+  }
+  // 書いてあった順に見せる
+  const order = (a: Aside) => fold(keyword).indexOf(fold(a.word))
+  asides.sort((a, b) => order(a) - order(b))
+  const seen = new Set<string>()
+  return {
+    terms: groups.flatMap((g) => g.words), groups, excluded, picked: picked && groups.length > 0,
+    asides: asides.filter((a) => a.word && !seen.has(a.kind + squash(a.word)) && seen.add(a.kind + squash(a.word))),
+  }
+}
+
+/** 条件に入れる言葉の数がこれより多い文は、全部の組み合わせは試さない */
+const MAX_WORDS = 10
+
+/**
+ * 文で書くと言葉が増えて、全部に合う見本はすぐ無くなる（雨の日のカフェで流れるボサノバ）。
+ * いちばん多くの言葉に合う組を残し、外した言葉は「外した」と伝える。数が同じなら、分野や声に合うほうを残す。
+ */
+function loosen(groups: WordGroup[], excluded: SearchTerm[], entries: PromptEntry[]): Aside[] {
+  const pool = entries.filter((e) => !excluded.some((term) => rulesOut(e, term)))
+  if (pool.some((e) => keywordScore(e, { groups, excluded: [] }) > 0)) return []
+  const words = groups.flatMap((g) => g.words).slice(0, MAX_WORDS)
+  const table = words.map((term) => pool.map((e) => termScore(e, term)))
+  // 「ラスボス戦のBGM」の「BGM」は、どんな曲かの手がかりが少ないので、残す順番を後にする。
+  // 「BPM128のハウス」の速さも後にする。速さは見本を選んだあとで替えられるが、ジャンルは替えられない
+  const worth = table.map((row, i) => (squash(words[i].label) === 'bgm' ? 0 : words[i].bpm !== undefined ? 0.5 : Math.max(0, ...row)))
+  let best = { count: 0, score: -1, keep: 0 }
+  for (let at = 0; at < pool.length; at++) {
+    let [keep, count, score] = [0, 0, 0]
+    words.forEach((_, i) => { if (table[i][at] > 0) { keep |= 1 << i; count += 1; score += worth[i] + table[i][at] / 100 } })
+    if (count > best.count || (count === best.count && score > best.score)) best = { count, score, keep }
+  }
+  if (best.count === 0) return []
+  const kept = new Set(words.filter((_, i) => best.keep & (1 << i)))
+  const dropped = groups.flatMap((g) => g.words).filter((term) => !kept.has(term))
+  const next = groups.map((g) => ({ words: g.words.filter((term) => kept.has(term)) })).filter((g) => g.words.length > 0)
+  groups.splice(0, groups.length, ...next)
+  const voices = VOCAL_OPTIONS.map((v) => squash(v.label))
+  return dropped.map((term) => ({
+    kind: 'dropped', word: term.shown ?? term.label,
+    ...(term.bpm !== undefined || term.alts.some((alt) => voices.includes(alt)) ? { swappable: true } : {}),
+  }))
+}
+
+const quote = (words: string[]) => words.map((w) => `「${w}」`).join('')
+
+const ASIDE_TEXT: [AsideKind, (words: string) => string][] = [
+  ['excluded', (w) => `${w}に当たる見本は、外しています。`],
+  ['anyvoice', () => '声は、どちらでもよいものとして探しています。'],
+  ['dropped', (w) => `全部に合う見本は無かったので、${w}は条件から外しました。`],
+  ['nosample', (w) => `${w}の見本は、まだありません。`],
+  ['person', (w) => `${w}は、声の指定ではなく人の話として読みました。歌う声を決めるなら「女性ボーカル」「男性ボーカル」と書いてください。`],
+  ['flow', (w) => `${w}は、曲の途中で変わる話なので、見本を探す言葉には使っていません。選んだ見本の「歌詞の骨組み」に、角かっこの指示として足す部分です。`],
+  ['name', (w) => `${w}は使っていません。作品や歌手の名前なら、名前では探せないので、その曲の速さ・楽器・雰囲気を書いてください。`],
+  ['mild', (w) => `${w}は、ほしい・要らないのどちらとも決められないので、使っていません。`],
+  ['unused', (w) => `使わなかった言葉：${w}`],
+]
+
+/** 探すのに使わなかったものを、理由ごとに1行ずつにする */
+export function asideText(asides: Aside[]): string[] {
+  return ASIDE_TEXT.flatMap(([kind, text]) => {
+    const own = asides.filter((a) => a.kind === kind)
+    if (own.length === 0) return []
+    const swap = own.some((a) => a.swappable) ? '声と速さは、選んだ見本の「BPM・声・楽器を変える」で替えられることがあります。' : ''
+    return [text(quote(own.map((a) => a.word))) + swap]
+  })
 }
 
 /** 拾った言葉は内部の形（カタカナ）なので、画面にはもとの入力にある書き方で出す */
 export function displayTerm(term: SearchTerm, keyword: string): string {
+  if (term.shown) return term.shown
   const source = keyword.normalize('NFKC')
   const target = squash(term.label)
   for (let i = 0; i < source.length; i++) {
@@ -249,8 +349,17 @@ export function displayTerm(term: SearchTerm, keyword: string): string {
 /** 入力した並びのまま入っている見本を、分けて当たった見本より上に出すための点 */
 const WHOLE_BONUS = 20
 
+/** 「〜ではない」と書かれた言葉に当たる見本か。説明文に出てくるだけのものは外さないが、スタイルの英語に入っている音は外す */
+function rulesOut(entry: PromptEntry, term: SearchTerm): boolean {
+  return docOf(entry).some((f) => (f.weight > 1
+    ? term.alts.some((alt) => altHits(f, alt))
+    : term.alts.some((alt) => isLatin(alt) && hitsLatin(f.en, alt))))
+}
+
 /** 全部の言葉が当たったときの合計点。1つでも外れたら 0 */
-function keywordScore(entry: PromptEntry, groups: WordGroup[]): number {
+function keywordScore(entry: PromptEntry, { groups, excluded }: Pick<ParsedKeyword, 'groups' | 'excluded'>): number {
+  if (excluded.some((term) => rulesOut(entry, term))) return 0
+  if (groups.length === 0) return 1
   let total = 0
   for (const { whole, words } of groups) {
     const scores = words.map((term) => termScore(entry, term))
@@ -282,8 +391,7 @@ export function matchesFilters(
   if (filters.service && !entry.services.includes(filters.service)) return false
   if (filters.tag && !entry.tags.includes(filters.tag)) return false
   if (filters.keyword.trim()) {
-    const { groups } = parsed ?? parseKeyword(filters.keyword)
-    if (groups.length > 0 && keywordScore(entry, groups) === 0) return false
+    if (keywordScore(entry, parsed ?? parseKeyword(filters.keyword)) === 0) return false
   }
   return true
 }
@@ -335,7 +443,7 @@ export function filterAndSort(
     sort,
   )
   if (!parsed || sort !== 'recommended') return sorted
-  const score = new Map(sorted.map((e) => [e, keywordScore(e, parsed.groups)]))
+  const score = new Map(sorted.map((e) => [e, keywordScore(e, parsed)]))
   return sorted.sort((a, b) => score.get(b)! - score.get(a)!)
 }
 
@@ -346,8 +454,11 @@ export interface ZeroAdvice {
   relax: { label: string; patch: Partial<PromptFilters>; count: number }[]
   /** 打ち間違いのときの「もしかして」 */
   didYouMean: string[]
-  /** 近い分野 */
+  /** 見本がまだ無い分野の名前（バロック など） */
+  noSample: string[]
   genres: { name: string; count: number }[]
+  /** genres が、探した言葉に近い分野か。手がかりが無くて、間口の広い分野を並べただけなら false */
+  isNear: boolean
 }
 
 /** 絞り込みの項目の、画面での呼び名 */
@@ -374,8 +485,15 @@ export function adviseZero(
     if (n > 0) relax.push({ label: `「${FILTER_NAMES[key]}」の条件を外す`, patch, count: n })
   }
 
-  const { terms } = parseKeyword(filters.keyword, entries)
+  const { terms, asides, excluded } = parseKeyword(filters.keyword, entries)
   const labels = terms.map((t) => displayTerm(t, filters.keyword))
+  // 「ギターなしのロック」。外したせいで0件になったのなら、外さずに探せることを、いちばん先に伝える
+  if (excluded.length > 0 && labels.length > 0) {
+    const keyword = labels.join(' ')
+    const n = count({ keyword })
+    const names = excluded.map((t) => `「${displayTerm(t, filters.keyword)}」`).join('')
+    if (n > 0) relax.push({ label: `${names}が入ったものもふくめて探す`, patch: { keyword }, count: n })
+  }
   if (terms.length > 1) {
     // まず1語だけ外したもの、無ければ1語だけにしたもの
     const drops = labels.map((_, i) => labels.filter((__, j) => j !== i))
@@ -395,12 +513,15 @@ export function adviseZero(
 
   const byGenre = new Map<string, number>()
   for (const e of entries) if (e.source === 'builtin') byGenre.set(e.genre, (byGenre.get(e.genre) ?? 0) + 1)
-  const wanted = [
-    ...terms.flatMap((t) => nearGenresOf(t.label)),
+  const near = [
+    ...[...terms.map((t) => t.label), ...asides.map((a) => a.word)].flatMap(nearGenresOf),
     // 当たっている言葉があれば、その見本の分野
     ...terms.filter((t) => !unknown.includes(t)).flatMap((t) =>
       filterAndSort(entries, { ...empty, keyword: displayTerm(t, filters.keyword) }, 'recommended', isFavorite).slice(0, 4).map((e) => e.genre)),
     ...(filters.genre ? [filters.genre] : []),
+  ]
+  const wanted = [
+    ...near,
     // 手がかりが無いときの、間口の広い分野
     'J-POP', 'バラード', 'ロック', 'Lo-fi', 'EDM', 'シティポップ',
   ]
@@ -408,20 +529,51 @@ export function adviseZero(
     .filter((g) => byGenre.has(g))
     .slice(0, 6)
     .map((name) => ({ name, count: byGenre.get(name)! }))
+  const noSample = [...new Set([
+    ...unknown.filter((t) => nearGenresOf(t.label).length > 0).map((t) => displayTerm(t, filters.keyword)),
+    ...asides.filter((a) => a.kind === 'nosample').map((a) => a.word),
+  ])]
 
-  return { relax, didYouMean, genres }
+  return { relax, didYouMean, noSample, genres, isNear: near.some((g) => byGenre.has(g)) }
 }
 
-/** 書き方の近い言葉。画面に出すので、もとの表記で返す */
+/** 打ち間違えやすい違い（小さい文字・のばす棒・濁点）をならした形 */
+const SMALL: Record<string, string> = { ァ: 'ア', ィ: 'イ', ゥ: 'ウ', ェ: 'エ', ォ: 'オ', ッ: 'ツ', ャ: 'ヤ', ュ: 'ユ', ョ: 'ヨ', ヴ: 'ブ' }
+const level = (word: string) => word.replace(/[ァィゥェォッャュョヴ]/g, (c) => SMALL[c]).replace(/ー/g, '')
+
+/** 何文字直せば同じになるか（足す・消す・替える・となりと入れ替える） */
+function editsBetween(a: string, b: string): number {
+  const row = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (__, j) => i + j))
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    row[i][j] = Math.min(row[i - 1][j] + 1, row[i][j - 1] + 1, row[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[i][j] = Math.min(row[i][j], row[i - 2][j - 2] + 1)
+  }
+  return row[a.length][b.length]
+}
+
+/**
+ * 打ち間違いらしい、書き方の近い言葉。画面に出すので、もとの表記で返す。
+ *
+ * 以前は「同じ文字がどれだけ入っているか」で選んでいて、「ハンドクラップ」に「ラップ」をすすめていた。
+ * 片方がもう片方の一部なら別の言葉とみなし、短い言葉ほど厳しく見る。
+ */
 function closeWords(word: string, entries: PromptEntry[]): string[] {
-  const target = squash(word)
+  const target = squash(word.replace(TAIL, '')) || squash(word)
   if (target.length < 3) return []
   const shown = new Map<string, string>()
+  for (const w of SPELLINGS) shown.set(squash(w), w)
   for (const e of entries) for (const w of [e.genre, e.subgenre, ...e.emotions, ...e.tags, ...(e.keywords ?? [])]) shown.set(squash(w), w)
   return [...shown.entries()]
-    .map(([key, text]) => ({ text, score: similarity(target, key) }))
-    .filter((x) => x.score >= 0.5)
-    .sort((a, b) => b.score - a.score)
+    .filter(([key]) => key.length >= 3 && !key.includes(target) && !target.includes(key))
+    .map(([key, text]) => {
+      if (level(key) === level(target)) return { text, edits: 0 }
+      const size = Math.min(key.length, target.length)
+      const allowed = size >= 7 ? 2 : size >= 4 && key.slice(0, 2) === target.slice(0, 2) ? 1 : size >= 5 ? 1 : -1
+      const edits = editsBetween(key, target)
+      return { text, edits: edits <= allowed ? edits : Infinity }
+    })
+    .filter((x) => x.edits < Infinity && entries.some((e) => termScore(e, toTerm(x.text)) > 0))
+    .sort((a, b) => a.edits - b.edits)
     .slice(0, 2)
     .map((x) => x.text)
 }
