@@ -63,7 +63,7 @@ export interface Parsed {
   marks: { start: number; end: number }[]
 }
 
-const PARTICLES = /^(のために|のため(?=[、。])|の代わりに|のかわりに|として|からの|までの|への|での|との|とは|には|では|へは|からは|まで|から|だけを|だけが|だけの|だけ|しか|より|って|が|は|を|に|で|と|へ|も|の|や)/
+const PARTICLES = /^(に向かって(?=[一-龯])|のために|のため(?=[、。])|の代わりに|のかわりに|として|からの|までの|への|での|との|とは|には|では|へは|からは|まで|から|だけを|だけが|だけの|だけ|しか|より|って|が|は|を|に|で|と|へ|も|の|や)/
 const SPACE = /[\s\u3000]/
 const STOP = /[、。,.!！?？「」『』()（）\n・…―—〜~]/
 
@@ -77,7 +77,7 @@ const MARKERS: [RegExp, Marker][] = [
   [/^(やがて|ついに|とうとう|いつしか)、?/, null],
 ]
 
-const ADVERBS = /^([0-9０-９一二三四五六七八九十百千何数]+(年|日|か月|ヶ月|時間|週間)(ぶりに|ぶりの|後に|後の)|久しぶりに|ひさしぶりに|ゆっくり(と)?|そっと|ずっと|きっと|もっと|やっと|ふと|じっと|そして|それから|自分らしく|らしく|大声で|大きな声で|小声で|雨の中|雪の中|けれど|けど|でも|だけど|しかし|まるで|いつも|いつまでも|どこまでも|何度も|なんども|もう一度|もういちど|一度だけ|一度|また|もう|まだ|すぐ(に)?|突然|急に|静かに|激しく|強く|優しく|やさしく|高く|遠く(へ|に|まで)?|近く(で|に)?|大きく|小さく|楽しく|元気に|少しずつ|だんだん(と)?|どんどん|少しだけ|少し|ひとりで|一人で|ひとりきりで|一人きりで|ふたりで|二人で|２人で|2人で|ふたりきりで|二人きりで|みんなで|全員で|いっしょに|一緒に|互いに|お互いに|向かい合って|毎晩|毎日|毎朝|毎年|今日(も|は)?|今夜(も|は|だけは)?|明日(は|も)?|昨日|いつか|今も|いまも|今は|いまは|昔(は|から)?|むかし(は)?|とても|すごく|ただ|ひたすら|全力で|必死に|夢中で|こっそり(と)?|はじめて|初めて|片手に|両手に|まっすぐ(に)?|ぎゅっと|ぽつんと|ひとつずつ|一つずつ|一人ずつ(に)?|一歩ずつ|力いっぱい|思いきり|思い切り|最後まで|朝まで|夜明けまで|夜通し|一晩中|一日中|どこかで|どこかへ|どこか|誰かに|なぜか|本当は|ほんとうは|自分で|自ら|その(?=とき|後|あと)|それでも|だから)/
+const ADVERBS = /^([0-9０-９一二三四五六七八九十百千何数]+(年|日|か月|ヶ月|時間|週間)(ぶりに|ぶりの|後に|後の)|久しぶりに|ひさしぶりに|ゆっくり(と)?|そっと|ずっと|きっと|もっと|やっと|ふと|じっと|そして|それから|自分らしく|らしく|大声で|大きな声で|小声で|雨の中|雪の中|けれど|けど|でも|だけど|しかし|まるで|いつも|いつまでも|どこまでも|何度も|なんども|もう一度|もういちど|一度だけ|一度|また|もう|まだ|すぐ(に)?|突然|急に|静かに|激しく|強く|優しく|やさしく|高く|遠く(へ|に|まで)?|近く(で|に)?|大きく|小さく|楽しく|元気に|少しずつ|だんだん(と)?|どんどん|少しだけ|少し|ひとりで|一人で|ひとりきりで|一人きりで|ふたりで|二人で|二人とも|ふたりとも|２人で|2人で|ふたりきりで|二人きりで|みんなで|全員で|いっしょに|一緒に|互いに|お互いに|向かい合って|毎晩|毎日|毎朝|毎年|今日(も|は)?|今夜(も|は|だけは)?|明日(は|も)?|昨日|いつか|今も|いまも|今は|いまは|昔(は|から)?|むかし(は)?|とても|すごく|ただ|ひたすら|全力で|必死に|夢中で|こっそり(と)?|はじめて|初めて|片手に|両手に|まっすぐ(に)?|ぎゅっと|ぽつんと|ひとつずつ|一つずつ|一人ずつ(に)?|一歩ずつ|力いっぱい|思いきり|思い切り|最後まで|朝まで|夜明けまで|夜通し|一晩中|一日中|どこかで|どこかへ|どこか|誰かに|なぜか|本当は|ほんとうは|自分で|自ら|その(?=とき|後|あと)|それでも|だから)/
 
 const GREETING = /^[「『]?(行ってきます|いってきます|行ってらっしゃい|いってらっしゃい|ただいま|おかえり(なさい)?|さよなら|さようなら|またね|ありがとう|ごめんね?|おめでとう|おはよう|おやすみ|大好き|好き)[」』]?(と|って)(?=[、一-龯ァ-ヴぁ-ん])/
 
@@ -115,10 +115,12 @@ function nounKind(head: string, motif: Motif | undefined, particle: string): Nou
   // 「母の日に」。母ではなく、日にちのこと
   if (/(^|の)(日|前の日|次の日)$|記念日$|誕生日$/.test(head)) return 'time'
   if (/.(曲|歌|ソング|バラード|ポップス?|ロック|ナンバー|ワルツ|チューン)$/.test(head) || (SONG_NOUN.test(head) && !motif)) return 'song'
+  // 「女子高生三人組」
+  if (/^.{2,}[0-9０-９一二三四五六七八九十]人(組|兄弟|姉妹)?$/.test(head) && Object.hasOwn(PEOPLE_EN, head.replace(/[0-9０-９一二三四五六七八九十]人(組|兄弟|姉妹)?$/, ''))) return 'who'
   if (Object.hasOwn(PEOPLE_EN, head) || SELF.test(head) || PRONOUN.test(head) || PAIR.test(head)) return 'who'
   if (motif && motif.kind !== 'act') return motif.kind
   if (ABSTRACT_NOUN.test(head)) return 'abstract'
-  if (Object.hasOwn(THINGS_EN, head)) return PLACE_TAIL.test(head) && /^(で|に|へ|から|まで)/.test(particle) ? 'place' : 'prop'
+  if (Object.hasOwn(THINGS_EN, head)) return (PLACE_TAIL.test(head) || /(ライブ|会|式)$/.test(head)) && /^(で|に|へ|から|まで)/.test(particle) ? 'place' : 'prop'
   if (SONG_NOUN.test(head)) return 'song'
   if (PERSON_TAIL.test(head) && !NOT_PERSON.test(head) && /^(が|は|も|を|と|に|の|$)/.test(particle)) return 'who'
   if (PLACE_TAIL.test(head) && head.length >= 2) return 'place'
@@ -132,8 +134,12 @@ type Token =
   | { type: 'mark'; marker: Marker; at: number; end: number }
   | { type: 'break'; at: number }
 
+/** 「帰りたくないと君が言った」「待ってるよと叫ぶ」。話した中身は、ひとまとまりで読む */
+const QUOTE = /^「?([^、。「」\n]{2,20}?(?:ない|たい|だ|よ|ね|ぞ|な|う|く|す|つ|む|る|た|て|ろ|え))」?と(?=[^、。\n]{0,8}?(?:言[うっいわ]|叫|つぶや|呟|ささや|囁|告げ))/
+
 /** 「最初は静かで」「最後は温かくなる」。動詞ではないが、画面のようすを言っている */
 const STATES: [RegExp, string][] = [
+  [/^(気づか|気付か|知ら|見|聞こえ)ないふりを(する|して|した|し)/, '気づかないふりをする'],
   [/^(静か|しずか|穏やか|おだやか)(に始まって|に始まり|に始まる|に入って|に入り|で|に|だ|$)(?=[、。\s]|$)/, '静かになる'],
   [/^(温か|暖か|あたたか|明る|あかる|やさし|優し|幸せ|しあわせ|前向き|ポジティブ|ハッピー)(く|い|に|な)*(気持ちに)?(なる|なって|なり|終わる|終わって|終わり|おわる|晴れる|包まれる)/, '笑顔になる'],
 ]
@@ -255,10 +261,13 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
       // 助詞が無いのにひらがなが続く＝名詞ではなさそう。ただし辞書の言葉なら使う
       if (!motif && !Object.hasOwn(PEOPLE_EN, head)) return null
     }
+    // 「客に向かって歌う」
+    const toward = particle === 'に向かって' ? particle.length : 0
+    if (toward > 0) particle = 'に'
     // 「子ども向けの歌」の子どもは、聞く人のこと
     const kind = src.startsWith('向け', p) ? 'song' : particle === 'として' ? 'abstract' : nounKind(head, motif, particle)
     const text = `${mods.join('')}${head}`
-    return { text, head, mods, kind, motif: motif?.kind === 'act' ? undefined : motif, start: at, end: p + particle.length, particle, comma: STOP.test(rest) || rest === '', mates: [] }
+    return { text, head, mods, kind, motif: motif?.kind === 'act' ? undefined : motif, start: at, end: p + (toward || particle.length), particle, comma: STOP.test(rest) || rest === '', mates: [] }
   }
   /** 「の」のうしろが動詞なら、名詞をつながない */
   function readVerbOnly(at: number): boolean {
@@ -283,6 +292,18 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
     // 「行ってきますと手を振る」。あいさつは、動きのようすとして読む
     const greet = rest.match(GREETING)?.[0]
     if (greet) { out.push({ type: 'adverb', text: greet, at: i }); i += greet.length; continue }
+    const before = out[out.length - 1]
+    const quote = !before || before.type === 'break' || before.type === 'mark' || (before.type === 'noun' && /^(が|は|も|に|で)$/.test(before.noun.particle)) ? rest.match(QUOTE) : null
+    // 「少年が会いたいと言う」の「少年が」は、話した中身ではない
+    if (quote && !(startsNoun(i) && /^[一-龯ァ-ヴーぁ-ん]{1,6}(が|は|も|で)/.test(quote[1]))) {
+      out.push({ type: 'adverb', text: `「${quote[1]}」と`, at: i })
+      i += quote[0].length
+      continue
+    }
+    // 「昔の日記」。「昔」だけで切らず、つぎの名詞につなぐ
+    const front = WHOLE_MODS.find((w) => /^(昔|あの日|あのころ|あの頃)の/.test(w) && rest.startsWith(w) && startsNoun(i + w.length))
+    const whole = front ? readNoun(i) : null
+    if (whole) { out.push({ type: 'noun', noun: whole }); i = whole.end; continue }
     const adverb = rest.match(ADVERBS)?.[0]
     if (adverb) { out.push({ type: 'adverb', text: adverb, at: i }); i += adverb.length; continue }
     const state = STATES.map(([re, plain]) => ({ m: rest.match(re)?.[0], plain })).find((x) => x.m)
@@ -326,6 +347,13 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
       continue
     }
     const n = readNoun(i)
+    // 「引っ越しの荷造りをしていたら」。前に説明が付いた、名詞のできごと
+    const work = n && n.mods.length > 0 && n.particle === 'を' && n.head !== '練習' && Object.hasOwn(EVENT_NOUNS, n.head) ? readConjugation(src, n.end, 'する') : null
+    if (n && work) {
+      out.push({ type: 'verb', plain: EVENT_NOUNS[n.head], def: verbOf(EVENT_NOUNS[n.head]), reading: work, at: n.start })
+      i = work.end
+      continue
+    }
     if (n) {
       const prev = out[out.length - 1]
       // 「探偵と怪盗が」「父と娘の」。並べて書かれた名詞を1つにする

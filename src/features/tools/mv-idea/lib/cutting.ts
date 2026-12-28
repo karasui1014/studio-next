@@ -639,7 +639,7 @@ function describe(o: Described) {
   const whoEn = cast.length === 1 ? who.en : o.many ? cast.map((c) => c.en).join(' and ') : `the pair, ${cast.map((c) => c.en).join(' and ')},`
   const words: MvWords = {}
   const put = (l: Line): string => { words[l.ja] = l.en; return l.ja }
-  const quote = line.ja.startsWith('「')
+  const quote = /^「[^」]*」$/.test(line.ja)
   const bodyJa = human && !quote ? `${whoJa}が、${line.ja}` : line.ja
   const bodyEn = human && !quote ? `${whoEn} ${line.en}` : line.en
   const abstract = d.approach === 'abstract'

@@ -671,6 +671,44 @@ function leftoverIn(input: MvIdeaInput): string[] {
     .filter((t) => t.length >= 4 && !known.test(t) && (/[をがにで].*[うくすつぬむぶるぐただ]$/.test(t) || (matchMotifs(t).length === 0 && findMoods(t).length === 0)))
 }
 
+/** 曲そのものを言う言葉と、文をつなぐ言葉。画面に出なくても、「使えていない」とは言わない */
+const NOT_SEEN = new RegExp(`${SONG_WORDS}|^(歌詞|曲調|主人公|主役|途中|最後|最初|冒頭|今回|毎日|毎晩|毎朝|自分|感じ|気分|雰囲気|世界観|イメージ|イントロ|サビ|メロ|ラスト|テンポ|リズム|ビート|ギター|ピアノ|ドラム|ベース|部分|場面|様子|瞬間|全体|年後|日後|人前|本当|何度|大好|応援|格好|彼女|彼氏|相手|[0-9一二三四五六七八九十百何数]+[年日回人度]|高校最後|今日|今夜)$`)
+/** 「毎日河川敷を」「ある日同じ」。漢字が続いて、2つの言葉がくっついて見えるところを切りはなす */
+const cutKanji = (t: string) => t.replace(/毎[日朝晩夜週年]|ある[日朝夜]/g, '　')
+
+/** 3案の文と、カットの場面を、全部つないだもの */
+function shownText(k: SongKit): string {
+  const context = {} as MvIdeaSongContext
+  return generateConcepts(k.input, context).concepts
+    .map((c) => JSON.stringify(c) + expandConcept(k.input, context, c).shots.map((s) => s.scene + s.background).join('')).join('')
+}
+
+/**
+ * 話は読めたのに、企画のどこにも出てこない言葉（「無口な父」の無口、「最後の一枚は自分の笑顔」の笑顔）。
+ * 書いた人には大事な言葉かもしれないので、だまって落とさずに見せる。
+ */
+function leftoverWords(k: SongKit, unused: string[]): string[] {
+  const s = k.story
+  if (!s || s.fromLyrics) return []
+  const words = (t: string): string[] => cutKanji(t).match(/[一-龯々]{2,}|[ァ-ヴー]{2,}/g) ?? []
+  const said = [s.gist, ...s.events.flatMap((e) => [e.when, sentenceOf(e), e.said, e.thing?.ja ?? '', e.place?.ja ?? '', e.place?.word ?? '', ...e.cast.map((c) => c.ja), e.to?.ja ?? '']),
+    ...s.cast.map((c) => c.ja), ...s.sounds, ...unused, ...foundIn(k).flatMap((f) => [f.label, f.word]), ...k.places.map((p) => p.ja), k.time.ja, k.input.genre, k.input.mood].join('\n')
+  let shown: string | null = null
+  const out: string[] = []
+  for (const sentence of k.input.description.normalize('NFKC').split(/[。！!？?\n]+/).map((t) => t.trim()).filter(Boolean)) {
+    const lost = words(sentence).filter((w) => !NOT_SEEN.test(w) && !said.includes(w))
+    if (lost.length === 0) continue
+    // ミラーボールの光のように、場所の景色として出ている言葉もある。3案の文とカットを全部見る
+    shown ??= shownText(k)
+    const gone = lost.filter((w) => !shown?.includes(w))
+    if (gone.length === 0) continue
+    // 文の半分以上が使えていなければ、文ごと見せる
+    if (sentence.length <= 24 && !s.events.some((e) => sentence.includes(e.plain.slice(0, -1)))) out.push(sentence)
+    else out.push(...(gone.length === words(sentence).length ? [sentence] : gone.map((w) => `「${w}」という言葉`)))
+  }
+  return [...new Set(out)]
+}
+
 /** 読み取った話と、使えなかった部分、こちらで決めたこと */
 function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
   const s = k.story
@@ -685,8 +723,8 @@ function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
   const roleOf = (e: Story['core']): NonNullable<MvIdeaResult['story']>['steps'][number]['role'] =>
     e === s.core ? 'peak' : e === s.end ? 'end' : e.past ? 'past' : e.start < s.core.start ? 'before' : 'then'
   return {
-    story: { gist: s.gist, steps: s.events.map((e) => ({ text: sentenceOf(e), role: roleOf(e) })), sounds: s.sounds, assumed, from: s.fromLyrics ? 'lyrics' : 'description' },
-    unused: s.unused,
+    story: { gist: s.gist, steps: s.events.map((e) => ({ text: `${e.when ? `${e.when}、` : ''}${sentenceOf(e)}`, role: roleOf(e) })), sounds: s.sounds, assumed, from: s.fromLyrics ? 'lyrics' : 'description' },
+    unused: [...s.unused, ...leftoverWords(k, s.unused)],
   }
 }
 
