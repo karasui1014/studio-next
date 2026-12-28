@@ -138,6 +138,15 @@ describe('Suno に入れるもの', () => {
     }
   })
 
+  it('上限の手前まで書いてあるときは、入りきらない分を足さず、もとの言葉は残す', () => {
+    const words = Array.from({ length: 80 }, (_, i) => `texture ${i + 10}`)
+    const sunoPrompt = words.join(', ').slice(0, 985)
+    const { sheet } = make({ aim: '切ないバラード。ピアノと手拍子', sunoPrompt, bpm: '72', singer: 'female', quality: 'clear' })
+    expect(sheet!.style.length).toBeLessThanOrEqual(SUNO_LIMITS.style)
+    for (const w of sunoPrompt.split(', ')) expect(sheet!.style).toContain(w)
+    expect(sheet!.styleNotes.join()).toContain('入りきらない')
+  })
+
   it('書いてもらった英語を、一つも消したり書き換えたりしない', () => {
     const words = ['Lo-Fi Hip Hop', 'dusty 90s MPC groove', '80 BPM', 'mellow piano', 'no vocals']
     const { sheet } = make({ sunoPrompt: words.join(', ') })
