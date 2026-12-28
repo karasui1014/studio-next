@@ -1,4 +1,5 @@
 import { cn } from '@/core/ui/cn'
+import { tellsMotion } from '../lib/story/advice'
 import type { MvStory } from '../lib/types'
 import { accentText, buttonClass } from './common'
 
@@ -45,10 +46,16 @@ export function StoryNote({ story, unused, onWriteMore }: { story?: MvStory; unu
         <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-[12.5px] leading-relaxed">
           <p className="font-bold">この部分は、使えていません</p>
           <ul className="mt-1 space-y-0.5">{left.map((u) => <li key={u}>・{u}</li>)}</ul>
-          <p className="mt-1.5">
+          {left.some(tellsMotion) && (
+            <p className="mt-1.5">
+              もう動きで書いてある文は、短く1文に分けると読めることがあります。
+              たとえば「だれが、何をする。」で、いったん区切ってください。
+            </p>
+          )}
+          {left.some((u) => !tellsMotion(u)) && <p className="mt-1.5">
             「だれが、どこで、何をする」の形に書き直すと、使えるようになります。
             たとえば「さびしい」なら「女性が、空の郵便受けをのぞく」のように、目に見える動きで書いてください。
-          </p>
+          </p>}
           <button type="button" className={cn(buttonClass, 'mt-2 bg-card')} onClick={onWriteMore}>曲の説明を書き直す</button>
         </div>
       )}

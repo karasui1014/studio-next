@@ -221,7 +221,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
   const p1 = scene ?? spots[0] ?? story?.events.find((e) => e.place)?.place ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : story?.events.some((e) => /^(compete|shoot|strikeout)$/.test(e.def?.id ?? '')) ? ['schoolyard'] : told ? told : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
   // 名前が出てきただけの場所（「文化祭の前の夜」）を、2つ目の舞台にはしない
   // 話が読めた曲には、書いていない場所を足さない
-  const p2 = (staged ? null : story?.journey?.to) ?? ex.places.find((p) => p.id !== p1.id && p.score >= 0.5
+  const p2 = (staged ? null : story?.journey?.to) ?? spots.find((p) => p.id !== p1.id && p.score >= 0.5
     // 「都会へ出ていく少年を見送る」。見送る人は、都会へは行かない
     && !story?.away.some((w) => p.word === w || p.ja.includes(w))
     // 「街が見える」の街は、見えているもの。カメラを置く場所ではない
@@ -257,7 +257,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
 
   return {
     input, ex, h, seed,
-    hero, other, p1, p2, titlePlaces: fromTitle.map((p) => p.ja), places: placesOf([p1, ...ex.places, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, storyFailed, cast: story?.cast ?? [hero, ...(other ? [other] : [])],
+    hero, other, p1, p2, titlePlaces: fromTitle.map((p) => p.ja), places: placesOf([p1, ...spots, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, storyFailed, cast: story?.cast ?? [hero, ...(other ? [other] : [])],
     prop, prop2, props, mood: { ...ex.moods[0], light: lightAt(ex.moods[0].light, time.id, p1) }, mood2: ex.moods[1] ?? null,
     time, timeEnd, material, excerpt: excerptOf(input.description),
     listener: input.audience.trim() || (ex.genre.id === 'kids' ? '小さな子どもと、いっしょに見る大人' : ex.moods[0].listener),
