@@ -1120,7 +1120,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
 function nounsOf(parsed: Parsed): Story['nouns'] {
   const all = [...parsed.clauses.flatMap((c) => [...c.args, ...(c.head ? [c.head] : [])]), ...parsed.loose].flatMap((n) => [n, ...n.mates])
   return all.filter((n) => /^(who|prop|place|nature|other)$/.test(n.kind) && !SELF.test(n.head) && !PRONOUN.test(n.head) && !PAIR.test(n.head) && !ROLE.test(n.head) && !/^([0-9０-９一二三四五六七八九十]{1,2}|何)人(組)?$/.test(n.head))
-    .filter((n) => !/^(音|声|曲|歌|人々)$/.test(n.head))
+    .filter((n) => !/^(音|声|曲|歌|人々|思い出|想い出|記憶|物語|日々)$/.test(n.head))
     .map((n) => ({ head: n.head, text: n.text }))
 }
 
