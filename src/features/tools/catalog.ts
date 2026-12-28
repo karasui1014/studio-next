@@ -80,13 +80,13 @@ export const EXTERNAL_TOOLS: ExternalTool[] = [
   },
   {
     id: 'mastering', emoji: '🎚', name: 'マスタリング自動生成ツール',
-    desc: '曲を読み込んで仕上がりを選ぶだけで音を整え、WAVで保存する',
+    desc: '曲を入れて出す場所を選ぶだけで音を整え、元の曲と聴き比べてWAVで保存する',
     url: 'https://karasui1014.github.io/lofi-detective-website/mastering/',
     requires: 'premium',
   },
   {
     id: 'guitar-chord-tab', emoji: '🎸', name: 'ギターコードTAB',
-    desc: '分離したギターの音源から、コード進行とTAB譜を作る',
+    desc: '分離したギターの音源から、歌詞と押さえ方の図がついたコード譜の下書きを作る',
     url: 'https://karasui1014.github.io/guitar-chord-tab/',
     requires: 'premium',
   },
@@ -98,7 +98,7 @@ export const EXTERNAL_TOOLS: ExternalTool[] = [
   },
   {
     id: 'style-prompt', emoji: '🎵', name: 'スタイルプロンプト工房',
-    desc: 'ジャンルや楽器を選ぶだけで、Suno のスタイルプロンプトを組み立てる',
+    desc: 'ほしい曲を文で書くか選ぶだけで、Suno のスタイルプロンプトを組み立てる',
     url: 'https://karasui1014.github.io/lofi-detective-website/style-prompt-koubou/',
     requires: 'free',
   },
@@ -117,7 +117,7 @@ export const EXTERNAL_TOOLS: ExternalTool[] = [
   },
   {
     id: 'seedance-prompt-koubou', emoji: '🎥', name: 'シーダンス2.5 プロンプト工房',
-    desc: 'Seedance 用のプロンプトを、秒ごとの表で組み立てる',
+    desc: '起きることを1行ずつ書いて、Seedance 用のプロンプトを組み立てる。手持ちの文も点検する',
     url: 'https://karasui1014.github.io/lofi-detective-website/seedance-prompt-koubou/',
     requires: 'creator',
   },
