@@ -1,9 +1,13 @@
 import { create } from 'zustand'
 
+import { readJson, writeJson } from '@/core/storage/write'
+
 import { idbFiles } from './avatar'
 import {
   AVATAR_IDB_KEY,
   DEFAULT_SECRETARY_SETTINGS,
+  normalizeMilestones,
+  normalizeSettings,
   SECRETARY_KEYS,
   type SecretarySettings,
 } from './types'
@@ -19,23 +23,6 @@ import {
  * 一度しか走らないよう Promise を使い回す。
  */
 
-function readJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw ? (JSON.parse(raw) as T) : fallback
-  } catch {
-    return fallback
-  }
-}
-
-function writeJson(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    /* 保存できなくても画面は動かす */
-  }
-}
-
 interface SecretaryState {
   settings: SecretarySettings
   /** 画像のObjectURL。未設定なら null（既定のアイコンを出す） */
@@ -44,6 +31,8 @@ interface SecretaryState {
   hydrated: boolean
 
   hydrate: () => Promise<void>
+  /** データ管理で設定を戻したあとに、画面を開き直さなくても反映させる */
+  rehydrate: () => Promise<void>
   updateSettings: (patch: Partial<SecretarySettings>) => void
   setAvatar: (file: File) => Promise<void>
   removeAvatar: () => Promise<void>
@@ -61,11 +50,8 @@ export const useSecretaryStore = create<SecretaryState>((set, get) => ({
   hydrate: () => {
     if (hydratePromise) return hydratePromise
     hydratePromise = (async () => {
-      const settings = {
-        ...DEFAULT_SECRETARY_SETTINGS,
-        ...readJson<Partial<SecretarySettings>>(SECRETARY_KEYS.settings, {}),
-      }
-      const celebratedMilestones = readJson<number[]>(SECRETARY_KEYS.milestones, [])
+      const settings = normalizeSettings(readJson(SECRETARY_KEYS.settings))
+      const celebratedMilestones = normalizeMilestones(readJson(SECRETARY_KEYS.milestones))
 
       let avatarUrl: string | null = null
       try {
@@ -78,6 +64,13 @@ export const useSecretaryStore = create<SecretaryState>((set, get) => ({
       set({ settings, celebratedMilestones, avatarUrl, hydrated: true })
     })()
     return hydratePromise
+  },
+
+  rehydrate: () => {
+    const prev = get().avatarUrl
+    if (prev) URL.revokeObjectURL(prev)
+    hydratePromise = null
+    return get().hydrate()
   },
 
   updateSettings: (patch) => {

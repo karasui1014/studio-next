@@ -44,6 +44,33 @@ export const CHEER_STYLE_LABEL: Record<CheerStyle, string> = {
   stoic: '淡々と支える',
 }
 
+/**
+ * 保存してあった設定を、いまの形にそろえる。
+ * 欠けた項目は初期値で補い、文字でないものや知らない話し方は使わない
+ * （壊れた設定が1つあるだけで、ホームが開かなくなるのを防ぐ）。
+ */
+export function normalizeSettings(raw: unknown): SecretarySettings {
+  const d = DEFAULT_SECRETARY_SETTINGS
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d
+  const r = raw as Record<string, unknown>
+  const text = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback)
+  return {
+    ...r,
+    name: text(r.name, d.name),
+    firstPerson: text(r.firstPerson, d.firstPerson),
+    speakingStyle: Object.hasOwn(SPEAKING_STYLE_LABEL, String(r.speakingStyle))
+      ? (r.speakingStyle as SpeakingStyle) : d.speakingStyle,
+    personality: text(r.personality, d.personality),
+    catchphrase: text(r.catchphrase, d.catchphrase),
+    cheerStyle: Object.hasOwn(CHEER_STYLE_LABEL, String(r.cheerStyle))
+      ? (r.cheerStyle as CheerStyle) : d.cheerStyle,
+  }
+}
+
+export function normalizeMilestones(raw: unknown): number[] {
+  return Array.isArray(raw) ? raw.filter((v): v is number => typeof v === 'number') : []
+}
+
 /** 曲数の節目。一度お祝いしたら二度は言わない（しつこくしない） */
 export const SONG_MILESTONES = [10, 30, 50, 100, 200, 300, 500]
 

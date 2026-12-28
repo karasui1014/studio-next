@@ -9,6 +9,7 @@ import { cn } from '@/core/ui/cn'
 import { SecretaryCard } from '../secretary/SecretaryCard'
 import { TodayPick } from '../picks/TodayPick'
 import { CreateHero } from './CreateHero'
+import { DataSafety } from './DataSafety'
 import { DailyTipCard, pickDailyTip } from './DailyTip'
 import { ResumeSection } from './ResumeSection'
 import { PromptCard, SectionHead, SubstackCard } from './sections'
@@ -207,6 +208,9 @@ export function HomePage() {
           <SubstackCard config={substack} />
         </section>
       )}
+
+      {/* スマホからデータ管理へ行く道。毎日の邪魔にならないよう、いちばん下に1行だけ */}
+      <DataSafety />
     </div>
   )
 }

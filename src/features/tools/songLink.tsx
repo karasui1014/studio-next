@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { readSongs, saveSong, useSongs, type Song } from '@/core/storage/songs'
+import { readSongs, trySaveSong, useSongs, type Song } from '@/core/storage/songs'
 import { inputClass } from './ui'
 
 /**
@@ -150,8 +150,10 @@ export function SaveToSong({
     if (!fresh) return
     const before = fresh[field]
     const next = mode === 'append' && before.trim() ? `${before.trimEnd()}\n\n${value}` : value
-    saveSong({ ...fresh, [field]: next })
+    const { ok } = trySaveSong({ ...fresh, [field]: next })
     setAsking(false)
+    // 保存できなかったのに「保存しました」と出さない（知らせは画面の帯が出す）
+    if (!ok) return
     setSavedTo({ id: fresh.id, title: fresh.title.trim() || '無題の曲', value })
   }
 

@@ -96,6 +96,7 @@ export function Topbar() {
             role === 'free' &&
               'border-premium/30 bg-premium/10 text-premium hover:border-premium/60 hover:bg-premium/15',
             role === 'premium' && 'border-premium/35 bg-premium/15 text-premium',
+            role === 'creator' && 'border-creator/35 bg-creator/15 text-creator',
             role === 'master' && 'border-master/35 bg-master/15 text-master',
           )}
         >

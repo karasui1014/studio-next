@@ -52,10 +52,10 @@ const SECONDARY = [
 
 function greeting(): string {
   const h = new Date().getHours()
-  if (h < 5) return 'こんばんは、カラスイさん'
-  if (h < 11) return 'おはようございます、カラスイさん'
-  if (h < 18) return 'おかえりなさい、カラスイさん'
-  return 'こんばんは、カラスイさん'
+  if (h < 5) return 'こんばんは'
+  if (h < 11) return 'おはようございます'
+  if (h < 18) return 'おかえりなさい'
+  return 'こんばんは'
 }
 
 export function CreateHero() {

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Clock, ExternalLink, Music4, Sparkles, Star, Wrench } from 'lucide-react'
 
 import { useActivity, type Activity, type ActivityKind } from '@/core/storage/activity'
-import { nextStepFor, useSongs } from '@/core/storage/songs'
+import { nextStepFor, songTitle, useSongs } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
 
 const ICON: Record<ActivityKind, typeof Music4> = {
@@ -98,8 +98,12 @@ function Row({
  * 履歴がまだ無い人には何も出さない（初回は入口だけを見せたいため）。
  */
 export function ResumeSection() {
-  const { recent, favorites } = useActivity()
+  const activity = useActivity()
   const { songs } = useSongs()
+  // もう無い曲は出さない（以前の版で削除した曲が、履歴にだけ残っていることがある）
+  const alive = (a: Activity) => a.kind !== 'song' || songs.some((s) => s.id === a.id)
+  const recent = activity.recent.filter(alive)
+  const favorites = activity.favorites.filter(alive)
   const latest = songs[0]
 
   if (!latest && recent.length === 0 && favorites.length === 0) return null
@@ -118,7 +122,7 @@ export function ResumeSection() {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[11px] font-bold text-primary">制作中の曲</span>
-            <span className="block truncate text-[14px] font-bold">{latest.title}</span>
+            <span className="block truncate text-[14px] font-bold">{songTitle(latest)}</span>
             <span className="block text-[11.5px] text-muted-foreground">{nextStepFor(latest)}</span>
           </span>
           <span className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-[12.5px] font-semibold text-primary-foreground">

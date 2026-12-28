@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Music4, Plus } from 'lucide-react'
 
 import { recordActivity } from '@/core/storage/activity'
-import { createSong, nextStepFor, saveSong, SONG_STATUS, useSongs } from '@/core/storage/songs'
+import { createSong, nextStepFor, SONG_STATUS, songTitle, trySaveSong, useSongs } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
 import { inputClass } from '../tools/ui'
 
@@ -37,7 +37,9 @@ export function SongsPage() {
   const navigate = useNavigate()
 
   const add = () => {
-    const song = saveSong(createSong(title))
+    const { song, ok } = trySaveSong(createSong(title))
+    // 保存できなかったのに曲の画面へ移ると「見つかりませんでした」になる
+    if (!ok) return
     setTitle('')
     recordActivity({
       id: song.id, kind: 'song', label: song.title, to: `/songs/${song.id}`, url: null,
@@ -48,22 +50,27 @@ export function SongsPage() {
   return (
     <div className="animate-fade-in">
       <h1 className="text-xl font-bold">曲一覧</h1>
-      <p className="mt-1 text-[12.5px] text-muted-foreground">
-        制作データは端末内にのみ保存されます。いつでも書き出せます。
+      <p className="text-[12.5px] text-muted-foreground">
+        曲のデータは、この端末の中だけに保存されます。{' '}
+        <Link to="/data" className="inline-flex min-h-[44px] items-center font-semibold text-primary">
+          いつでも書き出せます →
+        </Link>
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-2 flex flex-wrap gap-2">
         <input
           className={cn(inputClass, 'max-w-md flex-1')}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') add() }}
+          // 日本語の変換を決める Enter では追加しない
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add() }}
+          aria-label="追加する曲の名前"
           placeholder="曲名を入れて追加（あとから変えられます）"
         />
         <button
           type="button"
           onClick={add}
-          className="inline-flex h-[42px] shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-[13.5px] font-bold text-primary-foreground"
+          className="inline-flex h-[44px] shrink-0 items-center gap-2 rounded-lg bg-primary px-4 text-[13.5px] font-bold text-primary-foreground"
         >
           <Plus className="h-4 w-4" />
           曲を追加
@@ -85,7 +92,7 @@ export function SongsPage() {
               key={s.id}
               to={`/songs/${s.id}`}
               onClick={() =>
-                recordActivity({ id: s.id, kind: 'song', label: s.title, to: `/songs/${s.id}`, url: null })
+                recordActivity({ id: s.id, kind: 'song', label: songTitle(s), to: `/songs/${s.id}`, url: null })
               }
               className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
             >
@@ -95,7 +102,7 @@ export function SongsPage() {
                 </span>
                 <span className="ml-auto text-[11px] text-muted-foreground">{updatedText(s.updatedAt)}</span>
               </div>
-              <p className="mt-2 line-clamp-2 text-[14.5px] font-bold leading-snug">{s.title}</p>
+              <p className="mt-2 line-clamp-2 text-[14.5px] font-bold leading-snug">{songTitle(s)}</p>
               <p className="mt-1 text-[11.5px] text-muted-foreground">{nextStepFor(s)}</p>
               {(s.genre || s.mood) && (
                 <p className="mt-2 text-[11px] text-muted-foreground">

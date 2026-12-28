@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { reportSaveFailed } from './write'
+
 /**
  * 制作ツールの「書きかけ」を自動で残す。
  *
@@ -16,12 +18,25 @@ type ReadStore = Pick<Storage, 'getItem'>
 type WriteStore = Pick<Storage, 'setItem' | 'removeItem'>
 
 const PREFIX = 'studio-next:draft:'
+const SUFFIX = ':v1'
 
 /** 書きかけが止まってから保存するまでの時間（ミリ秒） */
 const SAVE_DELAY = 400
 
 export function draftKey(toolId: string): string {
-  return `${PREFIX}${toolId}:v1`
+  return `${PREFIX}${toolId}${SUFFIX}`
+}
+
+/** 保存キーから、どのツールの書きかけかを取り出す。書きかけのキーでなければ null */
+export function draftToolId(key: string): string | null {
+  if (!key.startsWith(PREFIX) || !key.endsWith(SUFFIX)) return null
+  const id = key.slice(PREFIX.length, -SUFFIX.length)
+  return isDraftToolId(id) ? id : null
+}
+
+/** ツールの名前として使える形か。読み込んだファイルから、ほかのキーを書かせないための確認 */
+export function isDraftToolId(id: string): boolean {
+  return /^[a-z0-9][a-z0-9-]{0,39}$/.test(id)
 }
 
 function safeStorage(): Storage | null {
@@ -110,7 +125,8 @@ export function useDraft<T extends object>(toolId: string, create: () => T) {
   const flush = useCallback(() => {
     if (!dirty.current) return
     dirty.current = false
-    writeDraft(toolId, latest.current)
+    // 残せなかったことを黙っていると、続きがあると思って閉じてしまう
+    if (!writeDraft(toolId, latest.current)) reportSaveFailed()
   }, [toolId])
 
   const setValue = useCallback((next: T | ((prev: T) => T)) => {

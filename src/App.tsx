@@ -1,7 +1,8 @@
-import { lazy, Suspense } from 'react'
+import { lazy } from 'react'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 
 import { AppShell } from '@/app/AppShell'
+import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { PremiumGate } from '@/core/entitlement/PremiumGate'
 import { HomePage } from '@/features/home/HomePage'
 import { NewsPage } from '@/features/news/NewsPage'
@@ -26,11 +27,9 @@ import { PlaceholderPage } from '@/features/stub/PlaceholderPage'
  */
 export default function App() {
   return (
+    // 枠（上の帯や下のタブ）まで壊れたときの最後の受け皿。ふだんは AppShell の中で受け止める
+    <ErrorBoundary>
     <HashRouter>
-      {/* 制作ツールは開いたときに読み込む。ホームの表示を軽く保つため。 */}
-      <Suspense
-        fallback={<p className="p-8 text-center text-sm text-muted-foreground">読み込んでいます…</p>}
-      >
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
@@ -95,7 +94,7 @@ export default function App() {
           <Route path="*" element={<PlaceholderPage title="ページが見つかりません" phase="—" />} />
         </Route>
       </Routes>
-      </Suspense>
     </HashRouter>
+    </ErrorBoundary>
   )
 }
