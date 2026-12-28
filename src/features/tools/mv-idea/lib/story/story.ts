@@ -443,7 +443,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     // 「夜が明けると、相手はもういない」。つぎのできごとの「いつ」として読む（laterOf）
     if (r.form === 'cond' && c.plain === '夜が明ける') return 'skip'
     // 「星が落ちてきそうな夜」。落ちてはいない
-    if (/^(き|いき)?そうな/.test(text.slice(c.reading.end))) return 'skip'
+    if (/^(き|いき)?そうな/.test(text.slice(c.reading.end)) || (c.aside && /そうな$/.test(text.slice(c.verbAt, c.reading.end)))) return 'skip'
     // 「地球に残した娘の写真」。だれの物かの説明で、いま起きていることではない
     if (c.aside && c.plain === '残す' && c.head && c.head.kind !== 'who') return 'skip'
     // 「飛ぶように泳ぐ」。つぎの動きの、ようす
@@ -997,10 +997,12 @@ function joinEvents(main: StoryEvent[], core: StoryEvent, end: StoryEvent | null
     const both = e.cast.length > 1 && i > 0
     const already = /(ふたり|二人|2人|２人)(で|とも)/.test(e.said)
     const subject = !name || name === who || (i > 0 && e.cast[0] && who.endsWith(e.cast[0].short)) || already ? '' : both ? '二人が' : `${name}が`
+    // 「猫と一緒に泣く」。ずっと同じふたりの話なら「二人で」のまま
+    const joined = name !== who && e.cast.some((x) => x.creature)
     who = name || who
     const lead = `${e === end && i > 0 && e.marker === 'end' && !e.when ? '最後は' : ''}${i > 0 && e.when ? `${e.when}、` : ''}`
     const at = places && (e === core || e === end) ? e.where : ''
-    const body = at + (both && !already && subject === '' && e.def?.rel === false ? `二人で${e.said}` : e.said)
+    const body = at + (both && !already && subject === '' && e.def?.rel === false ? `${joined ? `${e.cast.slice(1).map((x) => x.short).join('と')}と` : '二人で'}${e.said}` : e.said)
     // 「スノードームをのぞくと、スノードームの中に」とくり返さない
     const prev = main[i - 1]
     if (prev?.trigger && prev.thing && body.startsWith(`${prev.thing.short}の中に、`)) return `${lead}${body.slice(prev.thing.short.length + 1)}`
