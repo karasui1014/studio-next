@@ -98,6 +98,84 @@ export function writeDraft(
   }
 }
 
+/**
+ * 別のタブが書いていた書きかけを、もう1つだけ取っておく場所。
+ *
+ * 書きかけの箱はツールごとに1つなので、2つのタブで別の歌詞を書くと、あとから書いたほうだけが残っていた。
+ * 名前は「ツール名--other」。書きかけの仲間なので、データの書き出しにも一緒に入る。
+ */
+export const otherDraftId = (toolId: string): string => `${toolId}--other`
+export const ownerOfDraft = (id: string): { toolId: string; other: boolean } =>
+  (id.endsWith('--other') ? { toolId: id.slice(0, -'--other'.length), other: true } : { toolId: id, other: false })
+const OTHER_CHANGED = 'studio:other-draft'
+
+/** このタブが最後に見た（読んだか書いた）中身。端末の中身がこれと違えば、別のタブが書いている */
+const seen = new Map<string, string | null>()
+
+function rawDraft(id: string): string | null {
+  try {
+    return safeStorage()?.getItem(draftKey(id)) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** 上書きする前に、別のタブが書いた分をよけておく。よけられなければ failed */
+function keepOthers(toolId: string, mine: string | null, blank: string | null): 'none' | 'kept' | 'failed' {
+  const theirs = rawDraft(toolId)
+  if (theirs === null || !seen.has(toolId) || theirs === seen.get(toolId) || theirs === mine || theirs === blank) return 'none'
+  try {
+    localStorage.setItem(draftKey(otherDraftId(toolId)), theirs)
+    return 'kept'
+  } catch {
+    return 'failed'
+  }
+}
+
+/** よけた分があることを画面へ知らせる。書き終えてから呼ぶ（先に呼ぶと、まだ同じ中身なので「無い」と見える） */
+const tellOther = (kept: string) => {
+  if (kept === 'kept') window.dispatchEvent(new Event(OTHER_CHANGED))
+}
+
+/** 別のタブで書いていた分があるか。いま開いているものと同じなら数えない */
+export function hasOtherDraft(toolId: string): boolean {
+  const other = rawDraft(otherDraftId(toolId))
+  return other !== null && other !== seen.get(toolId) && other !== rawDraft(toolId)
+}
+
+export function subscribeOtherDraft(onChange: () => void): () => void {
+  window.addEventListener(OTHER_CHANGED, onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener(OTHER_CHANGED, onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
+
+/** いまの書きかけと、別のタブの分を入れかえる。ツールの画面を閉じてから呼ぶ（開いたままだと、古い中身で書き戻すため） */
+export function swapOtherDraft(toolId: string): boolean {
+  const other = rawDraft(otherDraftId(toolId))
+  if (other === null || held.has(toolId)) return false
+  const mine = rawDraft(toolId)
+  try {
+    localStorage.setItem(draftKey(toolId), other)
+    if (mine === null) localStorage.removeItem(draftKey(otherDraftId(toolId)))
+    else localStorage.setItem(draftKey(otherDraftId(toolId)), mine)
+  } catch {
+    // 途中で止まったときは、いまの書きかけを元に戻す
+    if (mine !== null) writeDraft(toolId, JSON.parse(mine) as object)
+    return false
+  }
+  seen.set(toolId, other)
+  window.dispatchEvent(new Event(OTHER_CHANGED))
+  return true
+}
+
+export function removeOtherDraft(toolId: string): void {
+  removeDraft(otherDraftId(toolId))
+  window.dispatchEvent(new Event(OTHER_CHANGED))
+}
+
 export function removeDraft(toolId: string, storage: WriteStore | null = safeStorage()): void {
   try {
     storage?.removeItem(draftKey(toolId))
@@ -110,30 +188,42 @@ export function removeDraft(toolId: string, storage: WriteStore | null = safeSto
  * 端末に残せなかった書きかけ。ページを開いている間だけ、ここで預かる。
  * 残せないまま別の画面へ移っただけで、書いたものが消えていた。戻ってきたら続きから始める。
  */
-const held = new Map<string, object>()
+const held = new Map<string, { value: object; blank: object | null }>()
 
-/** 書きかけを残す。残せなければ預かっておき、画面全体の帯で知らせる */
-export function saveDraft(toolId: string, value: object): boolean {
-  const ok = writeDraft(toolId, value)
-  if (ok) held.delete(toolId)
-  else held.set(toolId, value)
+/**
+ * 書きかけを残す。残せなければ預かっておき、画面全体の帯で知らせる。
+ * blank は何も書いていないときの中身。別のタブが空のままなら、よけて残すまでもない。
+ */
+export function saveDraft(toolId: string, value: object, blank: object | null = null): boolean {
+  const text = JSON.stringify(value)
+  const others = keepOthers(toolId, text, blank && JSON.stringify(blank))
+  const ok = others !== 'failed' && writeDraft(toolId, value)
+  if (ok) {
+    held.delete(toolId)
+    seen.set(toolId, text)
+    tellOther(others)
+  } else held.set(toolId, { value, blank })
   return reportSave(draftKey(toolId), ok, 'input')
 }
 
 /** 預かっている書きかけがあればそれを、無ければ端末に残したものを返す */
 export function openDraft<T extends object>(toolId: string, initial: T): { value: T; restored: boolean } {
   const kept = held.get(toolId)
-  return kept ? { value: kept as T, restored: true } : readDraft(toolId, initial)
+  if (!kept) seen.set(toolId, rawDraft(toolId))
+  return kept ? { value: kept.value as T, restored: true } : readDraft(toolId, initial)
 }
 
 /** 書きかけを捨てる。預かっている分も消す */
 export function discardDraft(toolId: string): void {
+  const others = keepOthers(toolId, null, null)
   held.delete(toolId)
+  seen.set(toolId, null)
   removeDraft(toolId)
+  tellOther(others)
   reportSave(draftKey(toolId), true, 'input')
 }
 
-onRetrySave(() => held.forEach((value, toolId) => void saveDraft(toolId, value)))
+onRetrySave(() => held.forEach(({ value, blank }, toolId) => void saveDraft(toolId, value, blank)))
 
 /**
  * 入力欄の state と同じ使い方で、書きかけを自動保存する。
@@ -158,8 +248,8 @@ export function useDraft<T extends object>(toolId: string, create: () => T) {
   const flush = useCallback(() => {
     if (!dirty.current) return
     dirty.current = false
-    saveDraft(toolId, latest.current)
-  }, [toolId])
+    saveDraft(toolId, latest.current, create())
+  }, [toolId, create])
 
   const setValue = useCallback((next: T | ((prev: T) => T)) => {
     // 続けて呼ばれても取りこぼさないよう、最新の値は ref で持つ

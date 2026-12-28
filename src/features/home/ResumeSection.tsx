@@ -3,7 +3,7 @@ import { Clock, ExternalLink, Music4, Sparkles, Star, Wrench } from 'lucide-reac
 
 import type { PromptPick } from '@/core/content/types'
 import { useActivity, type Activity, type ActivityKind } from '@/core/storage/activity'
-import { nextStepFor, songTitle, useSongs } from '@/core/storage/songs'
+import { hasBrokenSongsToTell, nextStepFor, songTitle, useSongs } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
 
 import { promptLink } from './sections'
@@ -118,6 +118,16 @@ export function ResumeSection({ prompts }: { prompts: PromptPick[] }) {
   const favorites = activity.favorites.filter(alive).map((a) => withPromptLink(a, prompts))
   const latest = songs[0]
 
+  // 曲のデータが壊れて読めないとき、黙って何も出さないと、作品が消えたように見える
+  if (!latest && hasBrokenSongsToTell()) {
+    return (
+      <section role="alert" className="mt-6 rounded-2xl border border-destructive/60 bg-card px-4 py-3.5 text-[13px] leading-relaxed">
+        <p className="font-bold">前に保存した曲のデータを、読めませんでした</p>
+        <p>消してはいません。曲一覧で、読める分を戻したり、中身を書き出したりできます。</p>
+        <Link to="/songs" className="inline-flex min-h-[44px] items-center font-semibold text-primary">曲一覧を開く →</Link>
+      </section>
+    )
+  }
   if (!latest && recent.length === 0 && favorites.length === 0) return null
 
   return (

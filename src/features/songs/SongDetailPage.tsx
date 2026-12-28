@@ -61,7 +61,7 @@ export function SongDetailPage() {
         </Link>
         <span aria-live="polite" className="inline-flex items-center gap-1 text-[11.5px] font-semibold">
           {state === 'saved' && (
-            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
               <Check className="h-3.5 w-3.5" />
               保存しました
             </span>
@@ -78,13 +78,16 @@ export function SongDetailPage() {
         </button>
       </div>
 
-      <input
-        value={song.title}
-        onChange={(e) => set('title', e.target.value)}
-        className="mt-3 w-full border-0 bg-transparent p-0 text-2xl font-extrabold outline-none"
-        placeholder="曲名"
-        aria-label="曲名"
-      />
+      {/* 見出しにしておく。無いと、読み上げで画面の先頭が分からず、制作者の表示（見出しを5回押す）も出ない */}
+      <h1>
+        <input
+          value={song.title}
+          onChange={(e) => set('title', e.target.value)}
+          className="mt-3 w-full border-0 bg-transparent p-0 text-2xl font-extrabold outline-none"
+          placeholder="曲名"
+          aria-label="曲名"
+        />
+      </h1>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {SONG_STATUS.map((s) => (

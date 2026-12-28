@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { removeActivity } from './activity'
-import { readJson, writeJson } from './write'
+import { readBroken, readJson, writeJson } from './write'
 
 /**
  * 曲データ。
@@ -140,6 +140,73 @@ export function normalizeSongs(raw: unknown): Song[] {
 
 export function readSongs(): Song[] {
   return normalizeSongs(readJson(SONGS_KEY))
+}
+
+/** 読めなかった曲のデータ（控えもふくむ）。ふつうは空 */
+export function readBrokenSongs(): string[] {
+  return readBroken(SONGS_KEY, [])
+}
+
+/** 知らせを閉じたときの、控えの数。次に別のデータが壊れたら、また知らせる */
+const BROKEN_SEEN_KEY = 'studio-next:songs:unreadable-seen'
+
+/** まだ知らせていない、読めなかった曲のデータがあるか */
+export function hasBrokenSongsToTell(): boolean {
+  return readBrokenSongs().length > (Number(readJson(BROKEN_SEEN_KEY)) || 0)
+}
+
+export function closeBrokenSongsNotice(): void {
+  writeJson(BROKEN_SEEN_KEY, readBrokenSongs().length, 'record')
+  window.dispatchEvent(new Event(CHANGED))
+}
+
+/**
+ * 壊れた曲のデータから、読める曲だけを取り出す。
+ * 保存の途中で切れた一覧は、最後の1曲のほかは無事なことが多い。1曲ずつの { } を拾って読む。
+ */
+export function rescueSongs(text: string): Song[] {
+  const found: unknown[] = []
+  const starts: number[] = []
+  let inText = false
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i]
+    if (inText) {
+      if (c === '\\') i += 1
+      else if (c === '"') inText = false
+    } else if (c === '"') inText = true
+    else if (c === '{') starts.push(i)
+    else if (c === '}' && starts.length > 0) {
+      const from = starts.pop()!
+      if (starts.length === 0) found.push(parseLoose(text.slice(from, i + 1)))
+    }
+  }
+  // 途中で切れた最後の曲。書いてあった所までを読む
+  if (starts.length > 0) found.push(parseLoose(text.slice(starts[0])))
+  const seen = new Set<string>()
+  return found.map((v) => normalizeSong(v))
+    .filter((s): s is Song => s !== null && TEXT_FIELDS.some((f) => s[f].trim() !== '') && !seen.has(s.id) && Boolean(seen.add(s.id)))
+}
+
+/** 末尾が欠けていれば、閉じてから読む。それでも読めなければ null */
+function parseLoose(text: string): unknown {
+  const cut = text.replace(/\\+(?:u[0-9a-f]{0,3})?$/i, '').replace(/[,\s]+$/, '')
+  for (const end of ['', '"}', '}', '":""}', ':""}', '""}']) {
+    try {
+      return JSON.parse((end === '' ? text : cut) + end)
+    } catch {
+      /* 次の閉じ方を試す */
+    }
+  }
+  return null
+}
+
+/** 控えから、いま一覧に無い曲を戻す。戻した曲の数。保存できなければ null */
+export function restoreBrokenSongs(): number | null {
+  const now = readSongs()
+  const ids = new Set(now.map((s) => s.id))
+  const back = readBrokenSongs().flatMap(rescueSongs).filter((s) => !ids.has(s.id) && Boolean(ids.add(s.id)))
+  if (back.length === 0) return 0
+  return writeSongs([...now, ...back]) ? back.length : null
 }
 
 /** 残せていない書きかえを、曲ごとに覚えるときの名前（保存キーではない） */

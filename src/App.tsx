@@ -2,6 +2,7 @@ import { lazy } from 'react'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 
 import { AppShell } from '@/app/AppShell'
+import { DraftKeeper } from '@/app/DraftKeeper'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { NotFoundPage } from '@/app/NotFoundPage'
 import { PremiumGate } from '@/core/entitlement/PremiumGate'
@@ -62,23 +63,23 @@ export default function App() {
           <Route path="tools" element={<ToolsPage />} />
           <Route
             path="tools/lyrics-review"
-            element={<PremiumGate title="歌詞レビュー" trial="lyrics-review"><LyricsReviewPage /></PremiumGate>}
+            element={<PremiumGate title="歌詞レビュー" trial="lyrics-review"><DraftKeeper toolId="lyrics-review"><LyricsReviewPage /></DraftKeeper></PremiumGate>}
           />
           <Route
             path="tools/mv-idea"
-            element={<PremiumGate title="MVアイデア" trial="mv-idea"><MvIdeaPage /></PremiumGate>}
+            element={<PremiumGate title="MVアイデア" trial="mv-idea"><DraftKeeper toolId="mv-idea"><MvIdeaPage /></DraftKeeper></PremiumGate>}
           />
           <Route
             path="tools/ai-producer"
-            element={<PremiumGate title="AIプロデューサー" trial="ai-producer"><AiProducerPage /></PremiumGate>}
+            element={<PremiumGate title="AIプロデューサー" trial="ai-producer"><DraftKeeper toolId="ai-producer"><AiProducerPage /></DraftKeeper></PremiumGate>}
           />
           <Route
             path="prompts"
-            element={<PremiumGate title="プロンプト工房" trial="prompt-dex"><PromptDexPage /></PremiumGate>}
+            element={<PremiumGate title="プロンプト工房" trial="prompt-dex"><DraftKeeper toolId="prompt-dex"><PromptDexPage /></DraftKeeper></PremiumGate>}
           />
           <Route
             path="storyboard"
-            element={<PremiumGate title="ストーリーボード" trial="mv-idea"><MvIdeaPage /></PremiumGate>}
+            element={<PremiumGate title="ストーリーボード" trial="mv-idea"><DraftKeeper toolId="mv-idea"><MvIdeaPage /></DraftKeeper></PremiumGate>}
           />
           {/*
             AI秘書。話す内容の元になるのが曲データ（Premium以上）なので、

@@ -8,9 +8,11 @@ import {
   applyBackup, collectBackup, countStored, describeImport, findConflicts, hasConflicts, markExported,
   parseBackup, readLastExport, SAFE_CHOICES, type Conflicts, type ImportChoices, type ParsedBackup,
 } from '@/core/storage/backup'
+import { ownerOfDraft } from '@/core/storage/draft'
 import { localDay } from '@/core/entitlement/trial'
 import { cn } from '@/core/ui/cn'
 
+import { BrokenSongs } from '../songs/BrokenSongs'
 import { exportAgo } from './exportAgo'
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -42,6 +44,10 @@ const DRAFT_LABEL: Record<string, string> = {
   'mv-idea': 'MVアイデア',
   'ai-producer': 'AIプロデューサー',
   'prompt-dex': 'プロンプト工房',
+}
+function draftLabel(id: string): string {
+  const { toolId, other } = ownerOfDraft(id)
+  return `${DRAFT_LABEL[toolId] ?? 'ツール'}${other ? '（別のタブの分）' : ''}`
 }
 
 /** note は、うまくいったが読んでおいてほしいことがあるとき */
@@ -140,6 +146,8 @@ export function DataPage() {
         ここで1つのファイルに書き出しておけば、機種変更や、まちがって消えたときに戻せます。無料でずっと使えます。
       </p>
 
+      <BrokenSongs />
+
       <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
         <button type="button" onClick={() => void exportAll()} className={cardClass}>
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15">
@@ -206,7 +214,7 @@ export function DataPage() {
               ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
               : message.kind === 'note'
                 ? <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />}
+                : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />}
             <p className="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{message.text}</p>
           </div>
         )}
@@ -231,7 +239,7 @@ export function DataPage() {
 
       <section className="mt-3 rounded-xl border border-border bg-card p-4">
         <h2 className="flex items-center gap-2 text-[13.5px] font-bold">
-          <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
           知っておいてほしいこと
         </h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[12.5px] leading-relaxed text-muted-foreground">
@@ -324,7 +332,7 @@ function ConflictForm({
                 type="checkbox" checked={choices.drafts}
                 onChange={(e) => setChoices((c) => ({ ...c, drafts: e.target.checked }))}
               />
-              ツールの書きかけ（{conflicts.drafts.map((id) => DRAFT_LABEL[id] ?? 'ツール').join('・')}）
+              ツールの書きかけ（{conflicts.drafts.map((id) => draftLabel(id)).join('・')}）
             </label>
           )}
           {conflicts.lyricsReadings > 0 && (

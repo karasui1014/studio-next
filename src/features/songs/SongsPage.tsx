@@ -3,37 +3,33 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Music4, Plus } from 'lucide-react'
 
 import { recordActivity } from '@/core/storage/activity'
-import { createSong, nextStepFor, SONG_STATUS, songTitle, trySaveSong, useSongs } from '@/core/storage/songs'
+import { createSong, nextStepFor, SONG_STATUS, songTitle, trySaveSong, useSongs, type SongStatus } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
 import { inputClass } from '../tools/ui'
+import { BrokenSongs } from './BrokenSongs'
+import { statusFilters, updatedText } from './list'
 
 const STATUS_STYLE: Record<string, string> = {
   idea: 'bg-muted text-muted-foreground',
   lyrics: 'bg-primary/15 text-primary',
   suno: 'bg-suno/15 text-suno',
   mv: 'bg-mv/15 text-mv',
-  published: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+  published: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
 }
 
 function statusLabel(id: string) {
   return SONG_STATUS.find((s) => s.id === id)?.label ?? id
 }
 
-function updatedText(iso: string): string {
-  const t = Date.parse(iso)
-  if (Number.isNaN(t)) return ''
-  const day = Math.floor((Date.now() - t) / 86400000)
-  if (day === 0) return '今日'
-  if (day === 1) return '昨日'
-  if (day < 7) return `${day}日前`
-  const d = new Date(t)
-  return `${d.getMonth() + 1}月${d.getDate()}日`
-}
-
 /** 曲一覧。制作中のものが上に来る（更新が新しい順）。 */
 export function SongsPage() {
   const { songs } = useSongs()
   const [title, setTitle] = useState('')
+  const [only, setOnly] = useState<SongStatus | null>(null)
+  const filters = statusFilters(songs, SONG_STATUS)
+  // 絞っていた進み具合の曲が無くなったら、全部に戻す
+  const status = filters.some((f) => f.id === only) ? only : null
+  const shown = status ? songs.filter((s) => s.status === status) : songs
   const navigate = useNavigate()
 
   const add = () => {
@@ -56,6 +52,8 @@ export function SongsPage() {
           いつでも書き出せます →
         </Link>
       </p>
+
+      <BrokenSongs />
 
       <div className="mt-2 flex flex-wrap gap-2">
         <input
@@ -86,8 +84,27 @@ export function SongsPage() {
           </p>
         </div>
       ) : (
+        <>
+        {filters.length > 0 && (
+          <div role="group" aria-label="進み具合で絞る" className="mt-4 flex flex-wrap gap-2">
+            {[{ id: null, count: songs.length }, ...filters].map((f) => (
+              <button
+                key={f.id ?? 'all'}
+                type="button"
+                aria-pressed={status === f.id}
+                onClick={() => setOnly(f.id)}
+                className={cn(
+                  'min-h-[44px] rounded-full border px-4 text-[12.5px] font-semibold transition-colors',
+                  status === f.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {f.id ? statusLabel(f.id) : 'すべて'}<span className="ml-1.5 tabular-nums">{f.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="mt-5 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {songs.map((s) => (
+          {shown.map((s) => (
             <Link
               key={s.id}
               to={`/songs/${s.id}`}
@@ -112,6 +129,7 @@ export function SongsPage() {
             </Link>
           ))}
         </div>
+        </>
       )}
     </div>
   )
