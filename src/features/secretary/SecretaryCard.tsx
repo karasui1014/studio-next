@@ -102,10 +102,15 @@ export function SecretaryCard() {
     setStreak(currentStreak())
   }, [hydrate])
 
+  // 画面を開いた時点の「お祝いずみ」。
+  // 祝ったと記録したあとの値で文を作り直すと、お祝いが一度も見えないうちに次の話へ変わってしまう
+  const [celebratedAtOpen, setCelebratedAtOpen] = useState<number[] | null>(null)
+  if (hydrated && celebratedAtOpen === null) setCelebratedAtOpen(celebratedMilestones)
+
   const progress = useMemo(() => getProgress(songs), [songs])
   const message = useMemo(
-    () => buildSecretaryMessage({ songs, settings, streak, celebratedMilestones }),
-    [songs, settings, streak, celebratedMilestones],
+    () => buildSecretaryMessage({ songs, settings, streak, celebratedMilestones: celebratedAtOpen ?? [] }),
+    [songs, settings, streak, celebratedAtOpen],
   )
 
   const others = useMemo(
@@ -114,9 +119,10 @@ export function SecretaryCard() {
   )
 
   // 節目を祝ったら「祝った」と記録して、翌日から同じ報告をしないようにする
+  // （画面に出していない人の分まで済みにすると、有料プランになった日にお祝いが出ない）
   useEffect(() => {
-    if (message.milestone) markMilestoneCelebrated(message.milestone)
-  }, [message.milestone, markMilestoneCelebrated])
+    if (paid && hydrated && message.milestone) markMilestoneCelebrated(message.milestone)
+  }, [paid, hydrated, message.milestone, markMilestoneCelebrated])
 
   if (!paid || !hydrated) return null
 

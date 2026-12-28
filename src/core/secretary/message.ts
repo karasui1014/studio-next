@@ -309,16 +309,18 @@ export function buildSecretaryMessage(ctx: SecretaryContext): SecretaryMessage {
   const finish = (text: string) => (catchphrase ? `${text} ${catchphrase}` : text)
   const tail = say(style, pick(CHEER_TAIL[cheer] ?? CHEER_TAIL.gentle, seed))
 
-  // ① 曲数の節目。大きい方から見て、まだ祝っていないものを1つだけ
+  // ① 曲数の節目。いちばん大きいものを1つだけ。
+  // 30曲を祝ったあとに10曲を祝い直さないよう、前に祝った節目より大きいものだけを見る
   const total = songs.length
-  const m = [...SONG_MILESTONES].reverse().find((n) => total >= n && !celebratedMilestones.includes(n))
+  const done = Math.max(0, ...celebratedMilestones)
+  const m = [...SONG_MILESTONES].reverse().find((n) => total >= n && n > done)
   if (m) {
     const text = say(style, byCheer<ByStyle>(
       cheer,
       [
-        `${m}曲目ですね。かなり作品が増えました。${me}も嬉しいです。`,
-        `${m}曲目だね。作品がだいぶ増えたね。${me}も嬉しいな。`,
-        `${m}曲目。ずいぶん増えた。${me}も嬉しい。`,
+        `登録した曲が${m}曲に届きましたね。${me}も嬉しいです。`,
+        `登録した曲が${m}曲に届いたね。${me}も嬉しいな。`,
+        `登録した曲が${m}曲に届いた。${me}も嬉しい。`,
       ],
       [
         `ついに${m}曲達成です！ここまで積み上げたのは、すごいことです！`,

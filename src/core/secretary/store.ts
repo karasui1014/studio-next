@@ -41,6 +41,20 @@ interface SecretaryState {
 
 let hydratePromise: Promise<void> | null = null
 
+/** 端末の空きが足りないなどで、まだ保存できていない変更。次に保存できたときに一緒に入れる */
+let unsaved: Partial<SecretarySettings> = {}
+
+/**
+ * いま保存されている設定に、変えた項目だけを重ねる。
+ * この画面が持っている設定を丸ごと書くと、別のタブで変えた名前などを古い値へ戻してしまう。
+ */
+function latestSettings(shown: SecretarySettings): SecretarySettings {
+  const saved = readJson(SECRETARY_KEYS.settings)
+  return { ...(saved ? normalizeSettings(saved) : shown), ...unsaved }
+}
+
+let watching = false
+
 export const useSecretaryStore = create<SecretaryState>((set, get) => ({
   settings: DEFAULT_SECRETARY_SETTINGS,
   avatarUrl: null,
@@ -49,6 +63,16 @@ export const useSecretaryStore = create<SecretaryState>((set, get) => ({
 
   hydrate: () => {
     if (hydratePromise) return hydratePromise
+    if (!watching) {
+      watching = true
+      // 別のタブで変えたら、この画面の表示も合わせる
+      window.addEventListener('storage', (e) => {
+        if (e.key === null || e.key === SECRETARY_KEYS.settings) set({ settings: latestSettings(DEFAULT_SECRETARY_SETTINGS) })
+        if (e.key === null || e.key === SECRETARY_KEYS.milestones) {
+          set({ celebratedMilestones: normalizeMilestones(readJson(SECRETARY_KEYS.milestones)) })
+        }
+      })
+    }
     hydratePromise = (async () => {
       const settings = normalizeSettings(readJson(SECRETARY_KEYS.settings))
       const celebratedMilestones = normalizeMilestones(readJson(SECRETARY_KEYS.milestones))
@@ -70,13 +94,14 @@ export const useSecretaryStore = create<SecretaryState>((set, get) => ({
     const prev = get().avatarUrl
     if (prev) URL.revokeObjectURL(prev)
     hydratePromise = null
+    unsaved = {}
     return get().hydrate()
   },
 
   updateSettings: (patch) => {
-    const settings = { ...get().settings, ...patch }
+    const settings = { ...latestSettings(get().settings), ...patch }
     set({ settings })
-    writeJson(SECRETARY_KEYS.settings, settings)
+    unsaved = writeJson(SECRETARY_KEYS.settings, settings) ? {} : { ...unsaved, ...patch }
   },
 
   setAvatar: async (file) => {
@@ -94,7 +119,7 @@ export const useSecretaryStore = create<SecretaryState>((set, get) => ({
   },
 
   markMilestoneCelebrated: (milestone) => {
-    const current = get().celebratedMilestones
+    const current = [...new Set([...get().celebratedMilestones, ...normalizeMilestones(readJson(SECRETARY_KEYS.milestones))])]
     if (current.includes(milestone)) return
     const next = [...current, milestone]
     set({ celebratedMilestones: next })

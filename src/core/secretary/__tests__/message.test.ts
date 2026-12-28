@@ -49,6 +49,11 @@ describe('曲数の節目', () => {
     expect(buildSecretaryMessage(ctx({ songs })).milestone).toBe(30)
   })
 
+  it('大きい節目を祝ったあとに、小さい節目を祝い直さない', () => {
+    const songs = Array.from({ length: 35 }, (_, i) => song({ title: `曲${i}`, status: 'idea' }))
+    expect(buildSecretaryMessage(ctx({ songs, celebratedMilestones: [30] })).milestone).toBeUndefined()
+  })
+
   it('連続日数の節目より曲数の節目が優先される', () => {
     const songs = Array.from({ length: 10 }, (_, i) => song({ title: `曲${i}`, status: 'idea' }))
     expect(buildSecretaryMessage(ctx({ songs, streak: 7 })).milestone).toBe(10)
