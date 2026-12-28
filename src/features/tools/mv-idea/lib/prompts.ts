@@ -34,7 +34,7 @@ const joined = (parts: string[]) => parts.filter(Boolean).join(' ')
 const plainScene = (s: string | undefined) => String(s ?? '').replace(/^見せ場: ?/, '')
 
 /** 場面を英語で。日本語を書き直したときは古い英語を使わず、引用で渡す */
-function sceneEn(shot: PromptShot, c: MvConsistency): string {
+export function sceneEn(shot: PromptShot, c: MvConsistency): string {
   const scene = String(shot.scene ?? '').trim()
   if (scene && shot.en && Object.hasOwn(shot.en, scene)) return shot.en[scene]
   return toEnglish(plainScene(scene) || shot.subjectMove, shot.en, c.en)

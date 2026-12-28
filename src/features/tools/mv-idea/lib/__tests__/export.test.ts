@@ -71,7 +71,7 @@ describe('書き出し', () => {
       '## 9. 制作チェックリスト',
       '## 10. サムネイル案',
       '## 11. Shorts転用案',
-      '## 12. 一貫性設定',
+      '## 12. 人物・色・画風の設定',
     ]
     let cursor = -1
     for (const section of sections) {

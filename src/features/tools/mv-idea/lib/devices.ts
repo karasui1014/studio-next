@@ -127,6 +127,8 @@ export const MATERIALS: Record<Material, Line & { cuts: Line[] }> = {
     { ja: '線の束がほどけて、また1本にもどる', en: 'a bundle of lines loosens and becomes one again' }] },
 }
 const mat = (k: SongKit) => MATERIALS[k.material]
+/** 曲名はあとで決める人もいるので、空のときは「」を出さない */
+const titleOf = (k: SongKit) => (k.input.title.trim() ? `曲名の「${k.input.title.trim()}」` : '曲名')
 
 export const DEVICES: Device[] = [
   // ------------------------------------------------------------------ 物語型
@@ -485,7 +487,7 @@ export const DEVICES: Device[] = [
     line: (k) => `${k.p1.ja}の空・床・壁の空いた所に、歌詞を短い区切りごとに置いていく。文字は編集で重ね、背景の絵には文字を描かせない`,
     world: (k) => `人のいない${k.p1.ja}と${k.p2.ja}。どの背景にも、言葉を置くための広い余白がある`,
     how: () => '言葉の置き場所',
-    openTail: (k) => `広い余白に、曲名の「${k.input.title}」がそっと現れる`,
+    openTail: (k) => `広い余白に、${titleOf(k)}がそっと現れる`,
     chorusLead: () => 'サビだけ背景が明るくなり、決め言葉を余白いっぱいに置く。',
     endTail: () => '冒頭と同じ背景に、最後の一行だけが残る',
     flow: (k, b) => [
@@ -498,7 +500,7 @@ export const DEVICES: Device[] = [
     line: (k) => `ふだんの歌詞は小さく寄せておき、サビの決め言葉だけを画面いっぱいに出す。背景は${k.p1.ja}と${k.prop.ja}の2種類にしぼる`,
     world: (k) => `${k.mood.color.ja}の3色まで。${k.p1.ja}と${k.prop.short}を、平らな面に近い形で使う`,
     how: () => '文字の大きさの差',
-    openTail: (k) => `曲名の「${k.input.title}」を、拍の頭でぱっと出す`,
+    openTail: (k) => `${titleOf(k)}を、拍の頭でぱっと出す`,
     chorusLead: () => 'サビの頭で、決め言葉が画面をおおう。',
     endTail: () => '冒頭と同じ背景で、いちばん小さい文字に戻して終わる',
     flow: (k, b) => [
@@ -511,7 +513,7 @@ export const DEVICES: Device[] = [
     line: (k) => `暗い${k.p1.ja}を光がゆっくり横切り、照らされた所の歌詞だけが読める。光が止まるのは、サビの決め言葉の上だけ`,
     world: (k) => `${k.p1.ja}の暗い面と、動く光が1つ。${k.prop.short}は、影の形だけで見せる`,
     how: () => '光の動き',
-    openTail: (k) => `光が横切り、「${k.input.title}」が一瞬だけ読める`,
+    openTail: (k) => `光が横切り、${titleOf(k)}が一瞬だけ読める`,
     chorusLead: () => 'サビで光が止まり、言葉の全体が見える。',
     endTail: () => '冒頭と同じ暗さにもどり、光が画面の外へ出ていく',
     flow: (k, b) => [

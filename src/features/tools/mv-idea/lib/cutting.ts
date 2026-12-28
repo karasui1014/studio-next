@@ -168,7 +168,8 @@ function optionsWithoutPeople(k: SongKit, place: Found, d: Device, time: TimeOfD
   add(TIME_MOTIFS.filter((m) => m.time === time), 'nature', 1.2)
   for (const id of k.ex.genre.props) {
     const m = motifById(id)
-    if (m && !out.some((o) => o.motif?.id === id)) add([m], 'near', 0.3)
+    // 書いていない傘が急に映ると、雨の話に見えるので、雨の曲だけにする
+    if (m && (id !== 'umbrella' || k.ex.weather === 'rain') && !out.some((o) => o.motif?.id === id)) add([m], 'near', 0.3)
   }
   return out
 }

@@ -159,6 +159,8 @@ const USE_DICTIONARY_NAME = new Set((
 
 const GONE_BEFORE = /(飼っていた|亡くな|亡き|死ん|死別|他界|天国の|天国に|逝っ|逝き|いなくな|会えな|去っ|離れて|別れた|消えた)[^、。\n]{0,8}$/
 const GONE_AFTER = /^(たち)?(が|は|の|も)?(もう)?(いない|いなくな|いなかっ|亡くな|死ん|逝っ|他界|去っ|残し)/
+/** 「孫が亡くなった祖母を」の「亡くなった」は、孫ではなく祖母のこと */
+const GONE_IS_NEXT = /^(が|は|も)(もう)?(いない|いなくなった|亡くなった|死んだ|逝った|他界した|去った)(?!(あと|後|日|夜|朝|時|年|春|夏|秋|冬|翌|今|人生))[一-龯ぁ-んァ-ヴ]{0,6}(祖|父|母|兄|姉|弟|妹|友|恋人|夫|妻|人|犬|猫|君|彼|ばあ|じい)/
 const COUNT = /^(たち|達|[0-9０-９一二三四五六七八九十]{1,2}人組?|ふたり)/
 
 /** 「大人になった孫」「港町の灯台」の、前につく言葉を取り出す */
@@ -222,7 +224,11 @@ const ABSTRACT = new RegExp(
 const PLACE_TAIL = /(町|村|市|県|駅|店|屋|館|室|場|園|島|湖|寺|城|塔|所|堂|街|国|区|港|谷|浜|ランド|パーク|ホール|センター|タワー|ルーム|ハウス|スタジアム|アリーナ|ビル|フロア|カフェ)$/
 const HOLD_VERB = /^を(片手に)?(持|握|抱|置|拾|食|飲|着|かぶ|開|閉|投|育|磨|直|作|売|買|運|乗|弾|吹|並|飾|割|集|背負|つか|こぐ|なら|身に)/
 
-interface Guess { word: string; kind: 'place' | 'prop'; index: number }
+/** 辞書に無い仕事や立場の人（「郵便配達員が」）。上手・右手・拍手などは人ではない */
+const PERSON_TAIL = /(員|士|師|者|手|家|屋|長|娘|人|兵|職人|選手|監督|さん)$/
+const NOT_PERSON = /(上手|下手|両手|片手|右手|左手|拍手|相手|身長|成長|部屋|小屋|他人|家)$/
+
+interface Guess { word: string; kind: 'place' | 'prop' | 'who'; index: number }
 
 function guessWords(text: string, matches: MotifMatch[]): Guess[] {
   const out: Guess[] = []
@@ -232,7 +238,8 @@ function guessWords(text: string, matches: MotifMatch[]): Guess[] {
     if (ABSTRACT.test(word)) continue
     if (matches.some((x) => at < x.index + x.word.length && x.index < at + word.length)) continue
     const after = text.slice(at + word.length, at + word.length + 6)
-    if (PLACE_TAIL.test(word) && /^(で|に|へ|の|を)/.test(after)) out.push({ word, kind: 'place', index: at })
+    if (PERSON_TAIL.test(word) && (/(作|画|写真|漫画|芸術|音楽|冒険)家$/.test(word) || !NOT_PERSON.test(word)) && /^(が|は)/.test(after)) out.push({ word, kind: 'who', index: at })
+    else if (PLACE_TAIL.test(word) && /^(で|に|へ|の|を)/.test(after)) out.push({ word, kind: 'place', index: at })
     else if (HOLD_VERB.test(after)) out.push({ word, kind: 'prop', index: at })
     else if (/^[ァ-ヴー]{3,}$/.test(word) && after.startsWith('を')) out.push({ word, kind: 'prop', index: at })
   }
@@ -431,9 +438,15 @@ export function extractSong(input: MvIdeaInput): Extraction {
   const props = byKind('prop')
 
   // --- 辞書に無い言葉の推測（説明だけ。歌詞は言葉が抽象的で外れやすい） ---
+  const guessedWho: Found[] = []
   for (const g of guessWords(description, hits)) {
     if (avoid.test(g.word) || !usable(`free:${g.word}`)) continue
     if (places.some((p) => p.ja.includes(g.word)) || props.some((p) => p.ja.includes(g.word))) continue
+    if (g.kind === 'who') {
+      const f = heroFromText(g.word, 'guess')
+      if (usable(f.id)) guessedWho.push(f)
+      continue
+    }
     ;(g.kind === 'place' ? places : props).push(freeFound(g.kind, g.word, 'guess', g.index))
   }
 
@@ -445,6 +458,8 @@ export function extractSong(input: MvIdeaInput): Extraction {
     const drive = riding && a.id === 'run' ? motifById('drive') : undefined
     return drive ? { ...a, id: 'drive', ja: drive.ja, short: drive.ja, en: drive.en, motifs: [drive] } : a
   }).filter((a, i, all) => all.findIndex((b) => b.id === a.id) === i)
+    // 札で「走らせる」を外したら、元の「走る」が「走らせる」に変わって戻ってこないようにする
+    .filter((a) => usable(a.id))
   const addedWho: Found[] = []
   for (const id of input.motifOn ?? []) {
     const m = motifById(id)
@@ -457,15 +472,21 @@ export function extractSong(input: MvIdeaInput): Extraction {
   props.sort((a, b) => b.score - a.score)
 
   // --- 人物 ---
-  const { hero, others } = pickCast(input, told.hero, merged, toFound, addedWho, usable)
+  const { hero, others } = pickCast(input, told.hero, merged, toFound, addedWho, guessedWho, usable)
 
   // --- 感情・ジャンル・画風 ---
   const genreHit = findGenre(input.genre)
   const genre = genreHit.matched ? genreHit.family : findGenre(input.description).family
   const direct = findMoods(input.mood)
   const indirect = findMoods(description).filter((h) => !direct.some((d) => d.mood.id === h.mood.id))
-  const moodHits = [...direct, ...indirect].slice(0, 3)
-  const moods = moodHits.length > 0 ? moodHits.map((h) => h.mood) : [moodById(genre.mood) ?? MOODS[0]]
+  // 感情も説明も書かれていない曲（歌詞だけ貼った曲）は、歌詞の言葉から感情を読む
+  const sung = direct.length + indirect.length > 0 ? []
+    : findMoods(parsed.sections.flatMap((s) => s.lines.map((l) => l.text)).join('\n'))
+  // 感情の言葉そのものが無くても、別れや涙の歌を「楽しい」とは読まない
+  const words = parsed.sections.flatMap((s) => s.lines.map((l) => l.text)).join('\n')
+  if (direct.length + indirect.length + sung.length === 0 && /さよなら|さようなら|サヨナラ|涙|泣[いきくけ]|会えない|逢えない|戻れない|もういない|別れ/.test(words)) sung.push(...findMoods('切ない'))
+  const moodHits = [...direct, ...indirect, ...sung].slice(0, 3)
+  const moods = moodHits.length > 0 ? moodHits.map((h) => h.mood) : [moodById(genreHit.matched || genre !== findGenre('').family ? genre.mood : 'calm') ?? MOODS[0]]
   const style = findStyle(input.visualStyle) ?? STYLES[genre.style]
 
   // --- 時間と天気 ---
@@ -514,7 +535,13 @@ export function extractSong(input: MvIdeaInput): Extraction {
   if (places.length === 0) missing.push('場所が見つかりませんでした。「舞台」に入れると、その場所の企画になります')
   if (hero.source === 'fallback') missing.push('だれの話かが見つかりませんでした。「登場人物」に入れると、その人の企画になります')
   if (props.length === 0) missing.push('小道具が見つかりませんでした。説明に、曲に出てくる物を1つ足すと具体的になります')
-  if (moodHits.length === 0) missing.push(`感情の言葉が辞書に無かったので、${genre.ja}に多い「${moods[0].ja}」で組んでいます`)
+  if (moodHits.length === 0) {
+    missing.push(input.mood.trim()
+      ? `感情の言葉が辞書に無かったので、「${moods[0].ja}」で仮に組んでいます`
+      : `感情が分からなかったので、「${moods[0].ja}」で仮に組んでいます。「感情」に入れると変わります`)
+  } else if (sung.length > 0) {
+    missing.push(`感情は、歌詞の言葉から「${moods[0].ja}」と読みました。ちがうときは「感情」に入れてください`)
+  }
 
   return {
     hero, others, places, props, nature, acts, time, timeEnd, weather, moods, moodMatched: moodHits.length > 0,
@@ -572,6 +599,7 @@ function pickCast(
   merged: Map<string, { best: Hit; score: number; hits: Hit[] }>,
   toFound: (v: { best: Hit; score: number }) => Found,
   added: Found[],
+  guessed: Found[],
   usable: (id: string) => boolean,
 ): { hero: CastMember; others: CastMember[] } {
   const people = [...merged.values()].filter((v) => v.best.motif.kind === 'who').map((v) => {
@@ -582,7 +610,7 @@ function pickCast(
     const after = tail.slice(suffix.length)
     const gone = v.hits.some((h) =>
       GONE_BEFORE.test(h.text.slice(Math.max(0, h.index - 16), h.index).split(/[、。\n]/).pop() ?? '')
-      || GONE_AFTER.test(h.text.slice(h.index + h.word.length))
+      || (GONE_AFTER.test(h.text.slice(h.index + h.word.length)) && !GONE_IS_NEXT.test(h.text.slice(h.index + h.word.length)))
       || h.word.startsWith('会えない'))
     let lead = v.score
     if (/^(が|は|も)/.test(after) || /^の(お?話|物語|歌|曲|日常|一日|暮らし|人生)/.test(after)) lead += 4
@@ -611,7 +639,9 @@ function pickCast(
   else if (toldHero) hero = heroFromText(toldHero, 'description')
   else {
     const extra = added.map((f) => ({ member: toCast(f), lead: WEIGHT.added, pairWith: -1, source: 'added' as FoundSource, end: -1, index: -1 }))
-    const ranked = [...people, ...extra].sort((a, b) => b.lead - a.lead)
+    // 辞書に無い仕事の人は、「◯◯が」「◯◯は」と書かれているので主役の候補にする
+    const maybe = guessed.map((f) => ({ member: toCast(f), lead: WEIGHT.guess + 4, pairWith: -1, source: 'description' as FoundSource, end: -1, index: -1 }))
+    const ranked = [...people, ...extra, ...maybe].sort((a, b) => b.lead - a.lead)
     const top = ranked[0]
     if (top && top.lead >= 1.5) {
       hero = top.member
@@ -625,6 +655,18 @@ function pickCast(
           ...hero, ja: `${a.ja}と${b.ja}`, short: `${a.short}と${b.short}`, en: `the pair, ${a.en} and ${b.en},`,
           plural: true, look: undefined, motifs: [...hero.motifs, ...mate.member.motifs],
         }
+      }
+    }
+  }
+  // 「父と娘」のように2人だけが書かれている曲は、その2人の話とみなす
+  if (!hero) {
+    const alive = people.filter((p) => !p.member.gone && p.source === 'description').sort((a, b) => a.index - b.index)
+    const pair = alive.length === 2 && alive[1].pairWith >= 0 && alive[0].end === alive[1].index - 1
+    if (pair) {
+      const [a, b] = alive.map((p) => p.member)
+      hero = {
+        ...a, ja: `${a.ja}と${b.ja}`, short: `${a.short}と${b.short}`, en: `the pair, ${a.en} and ${b.en},`,
+        plural: true, look: undefined, motifs: [...a.motifs, ...b.motifs],
       }
     }
   }

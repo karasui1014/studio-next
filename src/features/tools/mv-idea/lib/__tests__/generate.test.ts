@@ -57,9 +57,13 @@ const ALL_MODES: MvPlanMode[] = [
 ]
 
 describe('入力チェックと尺の解析', () => {
-  it('必須6項目が空ならエラー、埋めれば通る', () => {
-    expect(validateInput(createEmptyInput())).toHaveLength(6)
+  it('必須は「曲の説明か歌詞」と長さだけ', () => {
+    expect(validateInput(createEmptyInput())).toHaveLength(2)
     expect(validateInput(sampleInput())).toHaveLength(0)
+    expect(validateInput({ ...createEmptyInput(), description: '夜の海', durationText: '3:30' })).toEqual([])
+    expect(validateInput({ ...createEmptyInput(), lyrics: '夜の海', durationText: '3分半' })).toEqual([])
+    expect(validateInput({ ...createEmptyInput(), timedLyrics: '[00:01.00]夜の海', durationText: '3:30' })).toEqual([])
+    expect(validateInput({ ...createEmptyInput(), lyrics: '夜の海', durationText: 'あいう' })).toHaveLength(1)
   })
 
   it('各種の長さ表記を秒へ変換できる', () => {

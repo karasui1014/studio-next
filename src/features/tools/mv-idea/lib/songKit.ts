@@ -121,10 +121,12 @@ export function buildKit(input: MvIdeaInput): SongKit {
   // 小道具が無いときは、まず場所のそばにありそうな物から選ぶ（駅なら時計、喫茶店ならコーヒー）
   const nearProps = p1.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')
   // 部屋の中の曲に、仮の「傘」や「自転車」を持ちこまない
-  const spare = [...nearProps, ...ex.genre.props.filter((id) => !isIndoor(p1) || !OUTDOOR_PROPS.has(id))]
+  const spare = [...nearProps, ...ex.genre.props.filter((id) => (!isIndoor(p1) || !OUTDOOR_PROPS.has(id)) && (id !== 'umbrella' || ex.weather === 'rain'))]
   const prop = ex.props[0] ?? fallbackFound(choose(spare, (h >>> 5) + seed, 'prop'))
+  // 曲の中に物が見つかっているときは、ジャンルの物を足さない。書いていない物が急に映ると、別の話に見える
+  const spare2 = ex.props.length > 0 ? [...nearProps, ...prop.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')] : spare
   const prop2 = ex.props.find((p) => p.id !== prop.id)
-    ?? fallbackFound(choose([...spare, 'clock', 'lamp'].filter((id) => id !== prop.id), (h >>> 7) + seed, 'prop'))
+    ?? fallbackFound(choose([...spare2, 'clock', 'lamp'].filter((id) => id !== prop.id), (h >>> 7) + seed, 'prop'))
 
   const other = ex.others[0] ?? null
   // 場所を仮に置いたときは、その場所に合う時間にする（ネオン街なら夜）

@@ -3,7 +3,7 @@ import { buildShotList, rerollCut } from './cutting'
 import { newId } from './deps'
 import { deviceById, keyBeats, rankDevices, withHero, type Device, type KeyBeats } from './devices'
 import { SOURCE_LABEL, quoteEn } from './extract'
-import { neutralizeInput } from './names'
+import { neutralizeInput, neutralizeStyleText } from './names'
 import { buildGenerations, buildShotPrompts, referencePrompt } from './prompts'
 import { CAMERA_MOVES, COMPOSITIONS, type Phrase } from './phrases'
 import { buildKit, type SongKit } from './songKit'
@@ -14,7 +14,7 @@ import type {
   MvIdeaSongContext, MvOrientation, MvPlanDetail, MvPlanMode, MvReference, MvShot, MvTimelineBlock, MvWords,
 } from './types'
 import {
-  MAX_DURATION_SEC, MV_IDEA_SCHEMA_VERSION, SHORTS_DEFAULT_SEC, clampDurationSec, formatSec, parseDurationSec, sanitizeInput,
+  MAX_DURATION_SEC, MV_IDEA_SCHEMA_VERSION, SHORTS_DEFAULT_SEC, clampDurationSec, formatSec, parseDurationSec, sanitizeInput, sanitizeText,
 } from './types'
 
 export { neutralizeInput, neutralizeStyleText } from './names'
@@ -229,7 +229,7 @@ function summaryFor(b: Block, i: number, blocks: Block[], flow: string[], k: Son
     case 'intro': return strip(flow[0])
     case 'verse':
       if (nth === 0) return strip(flow[1])
-      return abstract ? '最初の動きを、逆の向きから見せる' : `1回目と同じ流れを、別の角度と光で。${k.prop2.short}を加える`
+      return abstract ? '最初の動きを、逆の向きから見せる' : `1回目と同じ流れを、別の角度と光で。${k.prop2.source === 'fallback' ? `${k.p2.short}の場面` : k.prop2.short}を加える`
     case 'pre': return abstract ? '動きの間かくを、少しずつせまくする' : `サビの前。画面を少しずつ近づけ、${k.p1.short}へ向かう`
     case 'chorus':
       if (nth === 0) return strip(flow[2])
@@ -280,7 +280,7 @@ function assetFor(approach: MvApproach, s: MvShot): string {
 
 /** 必要素材(全体)を組み立てる */
 function buildRequiredAssets(input: MvIdeaInput, approach: MvApproach, detail: Pick<MvPlanDetail, 'shots' | 'references' | 'generations'>): string[] {
-  const assets = [`音源(仕上げ済みのWAV/MP3): 「${input.title}」`]
+  const assets = [`音源(仕上げ済みのWAV/MP3)${input.title.trim() ? `: 「${input.title}」` : ''}`]
   const refs = detail.references ?? []
   if (refs.length > 0) assets.push(`参照画像 ${refs.length}枚: ${refs.map((r) => r.name).join('、')}`)
   if (approach === 'still-anime') assets.push(`場面の絵 約${detail.shots.length}枚(生成または手描き)`)
@@ -298,7 +298,7 @@ function buildChecklist(input: MvIdeaInput, approach: MvApproach, detail: Pick<M
   const tool = videoModel(input.videoModelId ?? '')?.name ?? input.videoAiTool.trim()
   const refs = detail.references ?? []
   const gens = detail.generations ?? []
-  const list = ['一貫性設定(人物・色・光・画風)を決める。ここが決まると、別人になりにくくなります']
+  const list = ['「人物・色・画風の設定」を決める。ここが決まると、別人になりにくくなります']
   if (refs.length > 0) list.push(`参照画像を${refs.length}枚作る(${refs.map((r) => r.name).join('、')})。手の指は拡大して数える`)
   if (approach === 'still-anime') {
     list.push(`場面の絵を${detail.shots.length}枚作り、ショット番号を付けて保存する`)
@@ -324,7 +324,7 @@ function buildChecklist(input: MvIdeaInput, approach: MvApproach, detail: Pick<M
 function buildThumbnailIdeas(k: SongKit, d: Device, b: KeyBeats): string[] {
   const noHuman = !APPROACH_META[d.approach].hasHumanSubject
   return [
-    `サビの「${noHuman ? b.climax.ja : withHero(k, b.climax)}」を1枚にし、曲名「${k.input.title}」を大きく載せる`,
+    `サビの「${noHuman ? b.climax.ja : withHero(k, b.climax)}」を1枚にし、${k.input.title.trim() ? `曲名「${k.input.title}」` : '曲名'}を大きく載せる`,
     d.approach === 'abstract'
       ? `${k.mood.color.ja}の形を真ん中に1つだけ置き、まわりを空ける`
       : `${k.p1.ja}を広く見せ、${noHuman ? k.prop.short : k.hero.short}を小さく置く。空いた所に曲名`,
@@ -404,7 +404,7 @@ export function expandConcept(
 
   const notes = [...structure.notes]
   if (k.hero.source !== 'fallback' && !clean.characters.trim() && !k.hero.creature && APPROACH_META[approach].hasHumanSubject) {
-    notes.push(`「${k.hero.ja}」の髪型・服・年齢を一貫性設定に書くと、カットごとに別人になりにくくなります`)
+    notes.push(`「${k.hero.ja}」の髪型・服・年齢を「人物・色・画風の設定」に書くと、カットごとに別人になりにくくなります`)
   }
 
   const base: MvPlanDetail = {
@@ -428,9 +428,9 @@ export function expandConcept(
     difficulty: concept.difficulty,
     timeEstimate: concept.timeEstimate,
     budgetTier: concept.budgetTier,
-    editNotes: buildEditNotes(bpm, approach, timeline, raw),
+    editNotes: [],
     thumbnailIdeas: buildThumbnailIdeas(k, device, beats),
-    shortsIdeas: buildShortsIdeas(raw, timeline, k),
+    shortsIdeas: [],
     checklist: [],
     consistency,
     approach,
@@ -440,15 +440,7 @@ export function expandConcept(
     notes,
     mood: { ja: k.mood.ja, en: k.mood.en },
   }
-  const detail = refreshDetail(base)
-  const count = detail.generations?.length ?? 0
-  return {
-    ...detail,
-    overview: `${concept.oneLiner}。${formatSec(durationSec)}・${orientation === 'vertical' ? '縦型' : '横型'}で、カットは${detail.shots.length}、`
-      + `${count > 0 ? `動画AIで作るのは${count}回です` : `絵は${detail.shots.length}枚です(動画AIは使いません)`}。`,
-    requiredAssets: buildRequiredAssets(clean, approach, detail),
-    checklist: buildChecklist(clean, approach, detail),
-  }
+  return countedTexts(clean, k, device, concept.oneLiner, refreshDetail(base))
 }
 
 function deviceFor(k: SongKit, concept: Pick<MvConcept, 'approach' | 'deviceId'>): Device {
@@ -491,12 +483,59 @@ export function refreshDetail(
     consistency,
     modelId,
     references,
-    durationSec: shots.length > 0 ? Math.max(detail.durationSec, Math.ceil(shots[shots.length - 1].endSec)) : detail.durationSec,
+    // 曲そのものの長さ（区間の終わり）を基準にする。のばしたカットを戻したら、長さも戻る
+    durationSec: Math.max(detail.timeline[detail.timeline.length - 1]?.endSec ?? 0, Math.ceil(shots[shots.length - 1]?.endSec ?? 0)) || detail.durationSec,
     characters: consistency.characters.trim() || detail.characters,
     colorAndLight: `色: ${consistency.colors} / 光: ${consistency.light}`,
     shots: shots.map((s) => ({ ...s, genGroup: groupOf.get(s.no) })),
     generations,
   }
+}
+
+/** 企画書の文のうち、カットの数や秒数を書いている所。直したあとに古い数が残らないよう、まとめて作り直す */
+function countedTexts(input: MvIdeaInput, k: SongKit, d: Device, oneLiner: string, detail: MvPlanDetail): MvPlanDetail {
+  const count = detail.generations?.length ?? 0
+  return {
+    ...detail,
+    overview: `${oneLiner}。${formatSec(detail.durationSec)}・${detail.orientation === 'vertical' ? '縦型' : '横型'}で、カットは${detail.shots.length}、`
+      + `${d.approach !== 'still-anime' ? `動画AIで作るのは${count}回です` : `絵は${detail.shots.length}枚です(動画AIは使いません)`}。`,
+    requiredAssets: buildRequiredAssets(input, d.approach, detail),
+    checklist: buildChecklist({ ...input, videoModelId: detail.modelId ?? input.videoModelId }, d.approach, detail),
+    editNotes: buildEditNotes(readBpm(input.bpm), d.approach, detail.timeline, detail.shots),
+    shortsIdeas: detail.shots.length > 0 ? buildShortsIdeas(detail.shots, detail.timeline, k) : [],
+  }
+}
+
+/**
+ * 画面で直したあとに呼ぶ。refreshDetail に加えて、企画書の文の中の数（カット数・生成の回数・
+ * 「S12〜S15を切り出す」など）も作り直す。直した文には、ほかと同じく固有名詞の置き換えをかける。
+ */
+export function editPlan(
+  input: MvIdeaInput,
+  concept: Pick<MvConcept, 'approach' | 'deviceId' | 'oneLiner'>,
+  detail: MvPlanDetail,
+  change: { shots?: MvShot[]; consistency?: MvConsistency; modelId?: string },
+): MvPlanDetail {
+  const clean = prepare(input).input
+  const k = buildKit(clean)
+  let { shots } = change
+  let consistency = change.consistency
+  if (consistency) {
+    const before = detail.consistency
+    const next = { ...consistency }
+    for (const key of ['characters', 'ageRange', 'hair', 'outfit', 'expression', 'era', 'colors', 'light', 'lens', 'texture', 'forbidden'] as const) {
+      next[key] = neutralizeStyleText(sanitizeText(next[key], 300)).text
+    }
+    // 色は、辞書に無くても色味だけは英語で伝えられる
+    if (next.colors !== before.colors) next.en = { ...next.en, [next.colors]: next.en?.[next.colors] ?? colorEn(next.colors) }
+    // 光は1カットずつに書いてある。まとめて変えたいときのために、元の設定と同じ所だけ入れかえる
+    if (next.light !== before.light) {
+      shots = (shots ?? detail.shots).map((s) => (s.light === before.light ? { ...s, light: next.light } : s))
+    }
+    consistency = next
+  }
+  const next = refreshDetail(detail, { ...change, ...(shots ? { shots } : {}), ...(consistency ? { consistency } : {}) })
+  return countedTexts(clean, k, deviceFor(k, concept), concept.oneLiner, next)
 }
 
 /** ショット1件だけを、曲の材料から選び直す。turn を1つずつ増やすと、次の候補になる */

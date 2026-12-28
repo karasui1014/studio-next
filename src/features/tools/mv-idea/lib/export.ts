@@ -10,6 +10,22 @@ export interface MvIdeaExportMeta {
   songTitle: string
   createdAt: string
   providerName: string
+  /** 書き出した日時（日本時間）。あとで直して書き出し直したものを見分けるため */
+  exportedAt?: string
+}
+
+/** 日本時間の日時。「2026年12月28日 9:05（日本時間）」 */
+export function formatJst(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date
+  if (Number.isNaN(d.getTime())) return '日時不明'
+  // 日本に夏時間は無いので、9時間足して世界標準時として読む（端末の時計の設定に左右されない）
+  const j = new Date(d.getTime() + 9 * 3600_000)
+  return `${j.getUTCFullYear()}年${j.getUTCMonth() + 1}月${j.getUTCDate()}日 ${j.getUTCHours()}:${String(j.getUTCMinutes()).padStart(2, '0')}（日本時間）`
+}
+
+/** 機械で読む日時。日本時間の印（+09:00）を付けた ISO 形式 */
+export function isoJst(date: Date = new Date()): string {
+  return `${new Date(date.getTime() + 9 * 3600_000).toISOString().slice(0, 19)}+09:00`
 }
 
 function modeLabel(input: MvIdeaInput): string {
@@ -70,13 +86,14 @@ export function resultToMarkdown(
 ): string {
   const detail = result.detail
   const parts: string[] = []
-  parts.push(`# MV企画書: ${detail?.conceptTitle ?? input.title}`)
+  parts.push(`# MV企画書: ${detail?.conceptTitle ?? (input.title.trim() || '曲名未定')}`)
   parts.push('')
   parts.push(
     bulletList([
-      `曲名: ${input.title}`,
+      `曲名: ${input.title.trim() || '（未定）'}`,
       ...(meta.songTitle && meta.songTitle !== input.title ? [`対象曲: ${meta.songTitle}`] : []),
       `生成日時: ${meta.createdAt}`,
+      ...(meta.exportedAt ? [`書き出し日時: ${meta.exportedAt}`] : []),
       `企画モード: ${modeLabel(input)}`,
       `生成エンジン: ${meta.providerName}`,
     ]),
@@ -197,7 +214,7 @@ export function resultToMarkdown(
   parts.push('', '## 9. 制作チェックリスト', '', detail.checklist.map((c, i) => `${i + 1}. ${c}`).join('\n'))
   parts.push('', '## 10. サムネイル案', '', bulletList(detail.thumbnailIdeas))
   parts.push('', '## 11. Shorts転用案', '', bulletList(detail.shortsIdeas))
-  parts.push('', '## 12. 一貫性設定', '', consistencyBlock(detail))
+  parts.push('', '## 12. 人物・色・画風の設定', '', consistencyBlock(detail))
   parts.push('', '### 編集メモ(全体)', '', bulletList(detail.editNotes))
   parts.push('')
   return parts.join('\n')
@@ -213,7 +230,7 @@ export function resultToJson(
     {
       tool: 'mv-idea',
       version: 1,
-      exportedAt: new Date().toISOString(),
+      exportedAt: isoJst(),
       meta,
       input,
       result,

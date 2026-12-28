@@ -407,17 +407,18 @@ export function sanitizeInput(input: MvIdeaInput): MvIdeaInput {
   return sanitized
 }
 
-/** 必須項目チェック。満たしていない場合は理由の配列を返す */
+/**
+ * 必須項目チェック。満たしていない場合は理由の配列を返す。
+ * 必須は「曲の説明か歌詞のどちらか」と長さだけ。ほかは無くても、曲の言葉から組み立てられる。
+ */
 export function validateInput(input: MvIdeaInput): string[] {
   const errors: string[] = []
-  if (!input.title.trim()) errors.push('「曲名」を入力してください')
-  if (!input.description.trim()) errors.push('「曲の説明」を入力してください')
-  if (!input.genre.trim()) errors.push('「ジャンル」を入力してください')
-  if (!input.mood.trim()) errors.push('「曲の感情」を入力してください')
-  if (!input.durationText.trim()) errors.push('「曲の長さ」を入力してください')
-  if (!input.media.trim()) errors.push('「公開予定の媒体」を入力してください')
+  if (!input.description.trim() && !input.lyrics.trim() && !input.timedLyrics?.trim()) {
+    errors.push('「曲の説明」か「歌詞」の、どちらかを入れてください')
+  }
+  if (!input.durationText.trim()) errors.push('「曲の長さ」を入れてください')
   if (input.durationText.trim() && parseDurationSec(input.durationText) === null) {
-    errors.push('「曲の長さ」は 3:30・3分半・210秒 のように入力してください')
+    errors.push('「曲の長さ」が読み取れませんでした。3:30・3分半・210秒 のように入れてください')
   }
   return errors
 }
