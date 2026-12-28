@@ -1,8 +1,9 @@
 import { oldestCheckedAt, ownKind, rulesFor, SERVICE_LABEL, type ReleaseRule } from '@/core/facts/release'
 import { SUNO_CREDITS, SUNO_LIMITS } from '@/core/facts/suno'
 import { SUNO_FEATURES_CHECKED_AT } from '@/core/facts/sunoFeatures'
-import { allTroubles, buildBrief, closeMood, conflicts, describe, formatMinutes, openChoices, type Brief } from './brief'
-import { planNote, routeFor, sourcesFor, TROUBLES, type Attempt, type Trouble } from './fixRoutes'
+import { allTroubles, buildBrief, closeMood, conflicts, describe, formatMinutes, openChoices, saysMood, type Brief } from './brief'
+import { nearTroubles, planNote, routeFor, sourcesFor, TROUBLES, type Attempt, type Trouble } from './fixRoutes'
+import { hintFor } from './hints'
 import { chorusIdeas, titleIdeas } from './ideas'
 import { formatBpm, genreDefaults, uniqueBy } from './read'
 import { buildSheet, CORE_CHARS, editProse, findArtist, genreIn } from './sheet'
@@ -139,7 +140,7 @@ function styleSteps(brief: Brief, sheet: Sheet): Ranked[] {
   }
 
   // 狙いが、プロンプトに入っているか
-  const lost = brief.moods.filter((m) => !prompt.moods.some((p) => closeMood(p.id, m.id)))
+  const lost = brief.moods.filter((m) => !saysMood(prompt, m) && !prompt.moods.some((p) => closeMood(p.id, m.id)))
   const pair = prompt.form === 'tags'
     ? prompt.moods.flatMap((a, i) => prompt.moods.slice(i + 1).filter((b) => conflicts(a.id, b.id)).map((b) => [a, b] as const))[0]
     : undefined
@@ -354,6 +355,8 @@ function troubleSteps(brief: Brief, stage: Stage, troubles: Trouble[]): Ranked[]
     if (t.id === 'muffled' && brief.genre?.id === 'lofi') {
       extra.push('ローファイは、少しこもった音が持ち味のジャンルです。歌詞が聞き取れるなら、直さなくてもよいかもしれません。')
     }
+    const hint = hintFor(t, brief)
+    if (hint) extra.push(hint)
     const asked = brief.instrumental ? t.preventInst ?? '歌なしの曲では、この準備は要りません。' : t.prevent
     const sourced = (list: { label: string; url: string }[]) =>
       (list.length > 0 ? { sources: list, asOf: SUNO_FEATURES_CHECKED_AT } : {})
@@ -505,17 +508,18 @@ function pickTroubleStep(brief: Brief): Step {
 }
 
 function noteStep(brief: Brief): Step {
-  const note = brief.unmatchedNote
+  // 2つ以上あるときは、1つずつ聞く。まとめて聞くと、どれの答えか分からなくなる
+  const [note, ...others] = brief.unmatched
   return {
     id: 'note-unmatched', target: 'song', short: '気になること', detected: true,
-    title: `「${cut(note, 24)}」を、もう少し細かい言葉にする`,
-    why: `${brief.inferred.length > 0 ? '書いてもらった「気になること」のうち、ここは' : 'この言葉だけでは、'}合う直し方を決められませんでした。当てずっぽうは出さないことにしています。`,
+    title: `「${cut(note, 24)}」に近いものを選ぶ`,
+    why: `${brief.inferred.length > 0 ? '書いてもらった「気になること」のうち、ここは' : 'この言葉だけでは、'}どの直し方が合うかを決められませんでした。いちばん近いものを選んでもらえれば、直し方を出します。`,
+    near: nearTroubles(note, [...brief.troubles, ...brief.inferred].map((t) => t.id)).map((t) => ({ id: t.id, label: t.label, for: note })),
     ...(note.length > 24 ? { example: `「${note}」` } : {}),
+    ...(others.length > 0 ? { notes: [`${others.slice(0, 3).map((o) => `「${cut(o, 24)}」`).join('')}も読み取れていません。1つ選ぶと、次に出します。`] } : {}),
     how: [
-      '出だし・サビ・終わりのうち、どこでそう感じるかを1つ選びます。',
-      '次に、声・楽器・言葉・長さのうち、どれが気になるかを1つ選びます。',
-      '近いものが「困りごと」の札にあれば、選ぶと直し方が出ます。',
-      '無ければ、いちばん下の「AIに相談する文」をコピーして、ふだん使っているAIに聞いてみてください。この内容も入れてあります。',
+      '迷ったら、いちばん気になる所をもう一度聴いて、声・楽器・言葉・長さのどれの話かを考えると、選びやすくなります。',
+      '近いものが無ければ、いちばん下の「AIに相談する文」をコピーして、ふだん使っているAIに聞いてみてください。この内容も入れてあります。',
     ],
   }
 }
@@ -568,7 +572,7 @@ export function analyze(input: ProducerInput): ProducerResult {
   if (stage === 'release') {
     shownRules = input.destinations.length > 0 ? rules : rules.filter((r) => r.service === 'suno')
     ranked.push(...releaseSteps(brief, shownRules))
-    if (brief.unmatchedNote) ranked.push({ rank: 5, step: noteStep(brief) })
+    if (brief.unmatched.length > 0) ranked.push({ rank: 5, step: noteStep(brief) })
     // 公開の前に困りごとが残っているなら、出す前に直すほうが先
     ranked.push(...troubleSteps(brief, 'fix', troubles).map((r) => ({
       rank: 0.5 + r.rank / 1000,
@@ -588,7 +592,7 @@ export function analyze(input: ProducerInput): ProducerResult {
     if (stage === 'make') {
       ranked.push(...textSteps, ...troubleSteps(brief, 'make', troubles), { rank: 90, step: generateStep(brief) })
     } else {
-      if (troubles.length === 0 && !brief.unmatchedNote) ranked.push({ rank: 5, step: pickTroubleStep(brief) })
+      if (troubles.length === 0 && brief.unmatched.length === 0) ranked.push({ rank: 5, step: pickTroubleStep(brief) })
       ranked.push(...troubleSteps(brief, 'fix', troubles))
       ranked.push(...textSteps.map((r) => ({
         rank: 100 + r.rank,
@@ -596,7 +600,7 @@ export function analyze(input: ProducerInput): ProducerResult {
       })))
       ranked.push({ rank: 90, step: compareStep(brief) })
     }
-    if (brief.unmatchedNote) ranked.push({ rank: 33, step: noteStep(brief) })
+    if (brief.unmatched.length > 0) ranked.push({ rank: 33, step: noteStep(brief) })
     if (input.destinations.length > 0) {
       shownRules = rules
       // 作っても出せないおそれがあるものは、作る前に知らせる
@@ -619,7 +623,7 @@ export function analyze(input: ProducerInput): ProducerResult {
     reading: describe(brief),
     steps, know,
     rulesCheckedAt: oldestCheckedAt(shownRules),
-    sheet, choices,
+    sheet, choices, unused: brief.unused,
     good: goodPoints(brief),
     chorusIdeas: stage === 'release' ? [] : chorusIdeas(brief),
     titleIdeas: titleIdeas(brief),

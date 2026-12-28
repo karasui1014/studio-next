@@ -160,9 +160,14 @@ describe('書いたことを、黙って捨てない', () => {
 
   it('日本語のプロンプトの、英語にできなかった所と、人の名前らしい所を知らせる', () => {
     const r = make({ sunoPrompt: '太鼓と笛が鳴り響くお祭りロック、米津玄師風の男性ボーカル、サビは大合唱、BPM150' })
-    expect(r.sheet!.untranslated).toEqual(['笛', 'お祭り', 'サビは大合唱（場所の指定）'])
+    // 笛とお祭りは英語にできるようになり、「サビは大合唱」は見出しの指示に回るようになった
+    expect(r.sheet!.untranslated).toEqual([])
+    expect(r.sheet!.style).toContain('festive')
+    expect(r.sheet!.cues.map((c) => c.line)).toEqual(['[Chorus | big singalong vocals]'])
     expect(step(r, 'suno-artist-name')!.title).toContain('米津玄師風')
     expect(r.sheet!.style).toContain('male vocals')
+    // 読めない言葉は、今までどおり知らせる
+    expect(make({ sunoPrompt: 'ロック、提灯、男性ボーカル' }).sheet!.untranslated).toEqual(['提灯'])
   })
 
   it('「和風」「80年代風」を、人の名前と読まない', () => {

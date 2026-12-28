@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Sparkles } from 'lucide-react'
 
 import { DESTINATIONS, OWN_PARTS, SONG_VERSIONS } from '@/core/facts/release'
@@ -7,7 +7,7 @@ import type { Song } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
 import { SongBar } from '../songLink'
 import { Field, inputClass } from '../ui'
-import { TROUBLES } from './lib/fixRoutes'
+import { COMMON_TROUBLES, TROUBLES } from './lib/fixRoutes'
 import { EXAMPLES, hasWriting, inputFromSong, sameAsSong } from './lib/saved'
 import { STAGES, SUNO_PLANS, type ProducerInput, type Stage } from './lib/types'
 import { SINGERS, VOICE_QUALITIES } from './lib/vocab'
@@ -16,14 +16,20 @@ interface Option { id: string; label: string }
 
 /** 押すと付いたり消えたりする札。複数選べるもの・1つだけのものの両方に使う */
 function Chips({
-  label, hint, options, selected, onToggle,
+  label, hint, options, selected, onToggle, common, moreLabel,
 }: {
   label: string
   hint?: string
   options: readonly Option[]
   selected: readonly string[]
   onToggle: (id: string) => void
+  /** 札が多いときに、はじめから見せるもの。選んだ札は、ここに無くても見せる */
+  common?: readonly string[]
+  moreLabel?: string
 }) {
+  const [open, setOpen] = useState(false)
+  const shown = common && !open ? options.filter((o) => common.includes(o.id) || selected.includes(o.id)) : options
+  const hidden = options.length - shown.length
   return (
     <fieldset>
       <legend className="text-[12.5px] font-semibold">
@@ -31,7 +37,7 @@ function Chips({
         {hint && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">{hint}</span>}
       </legend>
       <div className="mt-1.5 flex flex-wrap gap-2">
-        {options.map((o) => {
+        {shown.map((o) => {
           const on = selected.includes(o.id)
           return (
             <button
@@ -50,6 +56,17 @@ function Chips({
             </button>
           )
         })}
+        {common && (open || hidden > 0) && (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="inline-flex min-h-[44px] items-center gap-1 px-2 text-[12.5px] font-semibold underline underline-offset-2"
+          >
+            {open ? 'よくあるものだけにする' : `${moreLabel ?? 'ほかも見る'}（${hidden}個）`}
+            <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
+          </button>
+        )}
       </div>
     </fieldset>
   )
@@ -145,6 +162,7 @@ export function InputForm({
       <Chips
         label={stage === 'make' ? '前に困ったこと' : '困りごと'} hint="いくつでも"
         options={TROUBLES} selected={input.troubles} onToggle={(id) => toggle('troubles', id)}
+        common={COMMON_TROUBLES} moreLabel="ほかの困りごとも見る"
       />
     ),
     note: (

@@ -6,6 +6,8 @@
  *
  * 2026-12-28 に確かめたこと：
  * - 料金表の「Remix songs (extend, cover, adjust speed)」は、無料をふくむ全プランで可。
+ * - Adjust Speed（曲の速さを変える）は、ヘルプで Remix の機能の1つとされ、公式の案内（https://suno.com/tools/audio-trimmer）に
+ *   「Remix can adjust its speed on any plan」とある。どこまで変えられるか・声の高さがどうなるかは、書かれていない。
  * - Personas は、料金表で「Pro の機能（personas and advanced editing）」と書かれている。
  * - Edit Lyrics・Remaster・Variety・Max Mode・Exclude は、料金表にもヘルプの記事にも、使えるプランの記載が無い。
  */
@@ -39,6 +41,10 @@ export const SUNO_FEATURES = {
   extend: {
     name: 'Extend', plain: '選んだ位置から先を作り直して、つなげる機能',
     plans: 'all', sourceUrl: 'https://help.suno.com/en/articles/13924929',
+  },
+  adjustSpeed: {
+    name: 'Adjust Speed', plain: 'できた曲の速さを変える機能（Remix の中にあります）',
+    plans: 'all', sourceUrl: 'https://help.suno.com/en/articles/5675265',
   },
   variety: {
     name: 'Variety', plain: 'スタイル欄の言葉を Suno がどれくらい変えてよいかの目盛り（0〜4）',

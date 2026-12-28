@@ -9,7 +9,7 @@ import { InputForm } from './InputForm'
 import { analyze } from './lib/analyze'
 import { compareSteps, remember } from './lib/compare'
 import { cleanInput, createEmptySaved, lastUndo, type Passed, type Undo } from './lib/saved'
-import { validateInput, type Choice, type ProducerInput, type Stage } from './lib/types'
+import { validateInput, type Choice, type ProducerInput, type Stage, type Step } from './lib/types'
 import { ResultView } from './ResultView'
 
 /**
@@ -20,7 +20,7 @@ import { ResultView } from './ResultView'
  * 結果は残さず、入力だけを残して毎回計算し直す（ルールを直したら、古い結果が残らないように）。
  */
 export function AiProducerPage() {
-  const { value: saved, setValue: setSaved, restored, clear } = useDraft('ai-producer', createEmptySaved)
+  const { value: saved, setValue: setSaved, restored, clear, saveFailed } = useDraft('ai-producer', createEmptySaved)
   const [errors, setErrors] = useState<string[]>([])
   const [asking, setAsking] = useState(false)
   const { ref: headingRef, reveal } = useReveal<HTMLHeadingElement>()
@@ -44,7 +44,9 @@ export function AiProducerPage() {
       const troubles = patch.stage && patch.stage !== now.stage && prev.seen?.stage === now.stage
         ? now.troubles.filter((id) => prev.passed[`trouble-${id}`] !== 'done')
         : now.troubles
-      return { ...prev, form: { ...now, troubles, ...patch } }
+      // 札を外したら、その札で答えた「気になること」も、もう一度読み直す
+      const noteAnswered = patch.troubles && patch.troubles.length < now.troubles.length ? '' : now.noteAnswered
+      return { ...prev, form: { ...now, troubles, noteAnswered, ...patch } }
     })
   }
 
@@ -99,6 +101,15 @@ export function AiProducerPage() {
     }
   }
 
+  /** 読めなかった「気になること」に、近い困りごとを選んでもらった。同じ文で、もう一度は聞かない */
+  const chooseNear = (near: NonNullable<Step['near']>[number]) => {
+    show({
+      ...form,
+      troubles: form.troubles.includes(near.id) ? form.troubles : [...form.troubles, near.id],
+      noteAnswered: [...form.noteAnswered.split('\n').filter(Boolean), near.for].join('\n'),
+    })
+  }
+
   const apply = (field: 'sunoPrompt' | 'lyrics', value: string) => {
     if (!result) return
     // 書いてもらったものを置き換えるので、いつでも戻せるようにしておく
@@ -138,7 +149,10 @@ export function AiProducerPage() {
       <div className="mt-5 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div ref={formRef} className="min-w-0 scroll-mt-20">
           {restored && (
-            <p className="mb-3 text-[12px] text-muted-foreground">前回の続きです。書いた内容は、この端末の中にだけ残っています。</p>
+            <p className="mb-3 text-[12px] text-muted-foreground">
+              {/* 保存できなかったことは、画面の帯が知らせる。ここでは重ねて言わず、事実と違う「残っています」だけをやめる */}
+              前回の続きです。{!saveFailed && '書いた内容は、この端末の中にだけ残っています。'}
+            </p>
           )}
           <InputForm
             input={form}
@@ -181,7 +195,7 @@ export function AiProducerPage() {
               headingRef={headingRef}
               input={seen} result={result} progress={progress} passed={saved.passed} stale={stale}
               undo={undo && !stale ? {
-                label: undo.field === 'sunoPrompt' ? 'Sunoプロンプトを、直したものに入れ替えました。元の文も残してあります。' : '歌詞を、見出しを足したものに入れ替えました。元の歌詞も残してあります。',
+                label: undo.field === 'sunoPrompt' ? 'Sunoプロンプトを、直したものに入れ替えました。元の文に戻せます。' : '歌詞を、見出しを足したものに入れ替えました。元の歌詞に戻せます。',
                 run: () => {
                   const back = { ...form, [undo.field]: undo.value }
                   setSaved((prev) => ({ ...prev, form: back, seen: back, before: null, undo: prev.undo.filter((u) => u !== undo) }))
@@ -190,7 +204,7 @@ export function AiProducerPage() {
               } : null}
               onPass={pass} onPick={pick}
               onUnpick={(field) => patchBoth(field === 'singer' ? { singer: '', quality: '' } : { [field]: '' })}
-              onApply={apply} onRerun={run} onEdit={goToForm} onStage={changeStage}
+              onNear={chooseNear} onApply={apply} onRerun={run} onEdit={goToForm} onStage={changeStage}
             />
           ) : (
             <div className="hidden rounded-xl border border-dashed border-border p-6 text-[12.5px] leading-relaxed text-muted-foreground xl:block">

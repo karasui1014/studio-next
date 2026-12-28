@@ -49,6 +49,7 @@ export function cleanInput(raw: unknown): ProducerInput {
   const strings = (list: unknown[]) => list.filter((x): x is string => typeof x === 'string')
   return {
     ...v,
+    noteAnswered: typeof v.noteAnswered === 'string' ? v.noteAnswered : '',
     songId: typeof v.songId === 'string' ? v.songId : null,
     stage: known(v.stage, STAGES) ? v.stage : '',
     plan: known(v.plan, SUNO_PLANS) ? v.plan : '',
