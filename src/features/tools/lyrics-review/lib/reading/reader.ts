@@ -2,7 +2,8 @@ import type { Dictionary, VerbEntry } from './dictionary'
 import { readEnglish } from './english'
 import { LETTERS } from './data/english'
 import { isDigit, isHiragana, isKana, isKanji, isKatakana, isLatin, joinOn, kanaMora, normalizeChars, toHiragana, voiced } from './kana'
-import { matchCounter, parseKanjiNumber, readCounted, readDigits, readInteger, readUncounted } from './numbers'
+import { matchCounter, parseKanjiNumber, readCounted, readDigits, readInteger, readJoinedThing, readUncounted } from './numbers'
+import { createPairGuess } from './pairGuess'
 import type { LineReading, ReadingOverrides, ReadingSource, ReadToken, TokenKind } from './types'
 
 /**
@@ -36,6 +37,19 @@ const SUFFIXES: Record<string, string> = {
 }
 /** 語の後ろに付くと濁るもの（線路沿い、ガラス越し、仕様通り、枠組み） */
 const VOICED_SUFFIXES: Record<string, string> = { 沿い: 'ぞい', 越し: 'ごし', 通り: 'どおり', 組み: 'ぐみ', 張り: 'ばり', 構え: 'がまえ', 造り: 'づくり' }
+/**
+ * 2字以上の熟語のうしろに付いたときだけの読み（幽霊船＝せん、歩道橋＝きょう、終夜灯＝とう）。
+ * 1字の語としても歌詞によく出る字なので、SUFFIXES より条件をきびしくする。
+ */
+const COMPOUND_SUFFIXES: Record<string, string> = {
+  船: 'せん', 車: 'しゃ', 街: 'がい', 魚: 'ぎょ', 鏡: 'きょう', 品: 'ひん', 文: 'ぶん', 橋: 'きょう', 球: 'きゅう', 灯: 'とう', 歌: 'か', 音: 'おん', 数: 'すう', 証: 'しょう', 弾: 'だん', 帳: 'ちょう', 箱: 'ばこ', 家: 'か',
+}
+/** 前の語と1つの言葉になると、頭が濁る語（屋根裏部屋、懐中時計、冬支度） */
+const VOICED_WORDS: Record<string, string> = {
+  部屋: 'べや', 時計: 'どけい', 小屋: 'ごや', 支度: 'じたく', 細工: 'ざいく', 菓子: 'がし', 太鼓: 'だいこ', 布団: 'ぶとん',
+}
+/** うしろに名詞が来ても、1つの言葉にはならない語。「毎日船に乗る」は ふね、「一人部屋で泣く」は へや のまま */
+const STANDS_APART = /(?:[今君僕俺私皆誰何又只唯昔]|[今昨毎][日夜晩朝年]|明日|[今来先毎]週|[去来]年|(?:真?夜|日|一日|一晩)中|深夜|早朝|夕方|午[前後]|休日|週末|最[近後初]|全[部員然]|突然|時々|結局|本当|一[緒生番度人]|[二三四五]人|自分|二度|何[度回]|大[抵体勢]|普段|絶対|多分|当然|偶然|沢山|両手|片手|途中|[〇一二三四五六七八九十百千万\d][^\s])$/
 /** 「〜じゅう」と読む中（そのほかは ちゅう） */
 const WHOLE = /(世界|日本|一日|一晩|一年|街|町|国|家|体|身体|学校|部屋|夜|年|村|島|島々|世間|会場|クラス)$/
 
@@ -43,6 +57,9 @@ const A_ROW: Record<string, string> = { く: 'か', ぐ: 'が', す: 'さ', つ:
 const I_ROW: Record<string, string> = { く: 'き', ぐ: 'ぎ', す: 'し', つ: 'ち', ぬ: 'に', ぶ: 'び', む: 'み', る: 'り', う: 'い' }
 const E_ROW: Record<string, string> = { く: 'け', ぐ: 'げ', す: 'せ', つ: 'て', ぬ: 'ね', ぶ: 'べ', む: 'め', る: 'れ', う: 'え' }
 const O_ROW: Record<string, string> = { く: 'こ', ぐ: 'ご', す: 'そ', つ: 'と', ぬ: 'の', ぶ: 'ぼ', む: 'も', る: 'ろ', う: 'お' }
+
+/** 「行く」の仲間。た・て の前では、書き方にかかわらず いっ になる（往った・逝って） */
+const IKU = new Set(['行', '往', '逝', '征'])
 
 /** 五段動詞の送りがなとして成り立つか。1文字目だけでなく次の字も見る（「空か」は 空＋か、「空かない」は 空く） */
 function matchGodan(cls: string, stem: string, next: string, after: string): boolean {
@@ -54,7 +71,7 @@ function matchGodan(cls: string, stem: string, next: string, after: string): boo
   if (next === E_ROW[cls]) return !(stem === '経' && next === 'て' && after !== 'ば' && after !== 'な')
   if (next === A_ROW[cls]) return after !== '' && 'なせれさずぬんねばり'.includes(after)
   if (next === O_ROW[cls]) return after === 'う' || after === 'っ' || after === 'ー'
-  if (stem === '行') return cls === 'く' && next === 'っ'
+  if (IKU.has(stem) && next === 'っ') return cls === 'く'
   if (cls === 'く') return next === 'い' && after !== '' && 'てたちと'.includes(after)
   if (cls === 'ぐ') return next === 'い' && after !== '' && 'でだじど'.includes(after)
   if ('つるう'.includes(cls)) return next === 'っ' && after !== '' && 'てたちとぱ'.includes(after)
@@ -128,6 +145,14 @@ function verbEdge(text: string, end: number, entry: VerbEntry, godanExists: bool
   if (stem === '空' && /(腹|おなか|はら)[がもはの]?$/.test(text.slice(0, end - 1))) return { cost: 7, reading: 'す' }
   // 「嫁入り」「仲間入り」のように、漢字の語に付くと いり
   if (stem === '入' && next === 'り' && end > 1 && isKanji(text[end - 2])) return { cost: 8, reading: 'い' }
+  if (IKU.has(stem) && next === 'っ') return { cost: 8, reading: 'い' }
+  const before = text.slice(0, end - stem.length)
+  // 「袖を捲る」は まくる、「煙草を燻らせる」は くゆらせる
+  if (stem === '捲' && cls === 'る' && /(?:袖|裾|腕|シャツ)を?$/.test(before)) return { cost: 7, reading: 'まく' }
+  if (stem === '燻' && /(?:煙草|タバコ|葉巻|パイプ|煙管|煙|紫煙|お?香)[をがの]?$/.test(before)) return { cost: 7, reading: 'くゆ' }
+  // 楽器や音のことなら ひずむ（「弦を歪ませて」）。そのほかは ゆがむ
+  if (stem === '歪' && /(?:音|弦|ギター|ベース|アンプ|リフ|コード|エフェクター)[をがのも]?$/.test(text.slice(0, end - 1))) return { cost: 7, reading: 'ひず' }
+  if (stem === '歪' && /^ませ[たる]?(?:音|弦|ギター|ベース|リフ|コード)/.test(text.slice(end))) return { cost: 7, reading: 'ひず' }
   // 「学校に通った」は かよった、「道を通った」は とおった
   if (stem === '通' && cls === 'う' && next === 'っ' && text[end - 2] !== 'に') return null
   return { cost: stem === '通' && cls === 'う' ? 7 : 8, reading: entry.reading }
@@ -161,6 +186,20 @@ function contextReading(text: string, at: number, surface: string, fallback: str
     case '怒り':
       // 名詞なら いかり、「怒りたい」「怒ります」は おこり
       return /^(?:た|ます|ません|ました|だ[しす]|なが|そう|すぎ)/.test(rest) ? 'おこり' : fallback
+    case '罰':
+      return /^[がも]?(?:当|あた)/.test(rest) ? 'ばち' : fallback
+    case '頭':
+      return /^を(?:垂|た[れら])/.test(rest) ? 'こうべ' : fallback
+    case '額':
+      return /(?:絵|写真|賞状|ポスター)[のをが]?$/.test(text.slice(0, at)) || /^に(?:入|飾|収|納)/.test(rest) ? 'がく' : fallback
+    case '仇':
+      return /^(?:で返|と?に?な[るっり]|をなす)/.test(rest) ? 'あだ' : fallback
+    case '風車':
+      // 丘や海辺に建つものは ふうしゃ、手に持って吹くものは かざぐるま。決め手が無ければ かざぐるま にして、画面で確かめてもらう
+      return /丘|小屋|オランダ|草原|平原|牧場|麦|粉|水車|発電|巨大|大きな|羽根|並ぶ|建[つてっ]/.test(text) && !/縁日|祭|屋台|手に|持っ|吹[いくけ]|息|折り紙|赤い|子供|子ども|挿し/.test(text) ? 'ふうしゃ' : fallback
+    case '瞬き':
+      // 「星の瞬き」は またたき、目を閉じるのは まばたき
+      return /(?:星|光|[灯明]かり|灯り|灯|ネオン|街|銀河|蛍)[の々たちが]*$/.test(text.slice(0, at)) ? 'またたき' : fallback
     case '組':
       // 3年B組・赤組
       return /[A-Za-z]/.test(prev) || (prev !== '' && isKanji(prev)) ? 'ぐみ' : fallback
@@ -208,6 +247,7 @@ export interface Reader {
 
 export function createReader(dictionary: Dictionary): Reader {
   const { words, verbs, kanji } = dictionary
+  const kunPair = createPairGuess(words, kanji)
 
   /** 「誰かの読み」を引く。1字が立っているとき */
   const singleKun = (ch: string): string => kanji.get(ch)?.kun || kanji.get(ch)?.on || ''
@@ -331,6 +371,16 @@ export function createReader(dictionary: Dictionary): Reader {
       const joined = VOICED_SUFFIXES[text.slice(at, at + 2)]
       if (joined) edges.push({ end: at + 2, cost: 8, reading: joined, source: 'dict', kind: 'word' })
     }
+    // 「DTM部屋」「ゲーム部屋」
+    if ((isLatin(prev) || isKatakana(prev)) && text.startsWith('部屋', at)) edges.push({ end: at + 2, cost: 8, reading: 'べや', source: 'dict', kind: 'word' })
+    if (prevKanji && !STANDS_APART.test(text.slice(Math.max(0, at - 3), at))) {
+      const voicedWord = VOICED_WORDS[text.slice(at, at + 2)]
+      if (voicedWord) edges.push({ end: at + 2, cost: 8, reading: voicedWord, source: 'dict', kind: 'word' })
+      const own = overrides[ch]
+      if (COMPOUND_SUFFIXES[ch] && at > 1 && isKanji(text[at - 2]) && !isKanji(text[at + 1] ?? '')) {
+        edges.push({ end: at + 1, cost: 9, reading: own === undefined ? COMPOUND_SUFFIXES[ch] : toHiragana(own), source: own === undefined ? 'dict' : 'user', kind: 'word' })
+      }
+    }
     const suffix = SUFFIXES[ch]
     if (suffix && prevKanji) {
       const reading = ch === '中' && WHOLE.test(text.slice(0, at)) ? 'じゅう' : suffix
@@ -352,7 +402,10 @@ export function createReader(dictionary: Dictionary): Reader {
       const unknown = parts.some((p) => !p)
       // 「高鳴る」は 高＋鳴る。後ろの字が動詞として読めるなら、まとめて音読みにしない
       const splitsVerb = end === run && isHiragana(text[end] ?? '') && (verbs.get(text[end - 1]) ?? []).some((v) => verbEdge(text, end, v, false))
-      edges.push({ end, cost: 22 + 5 * (end - at) + (splitsVerb ? 8 : 0), reading: unknown ? '' : joinOn(parts), source: 'guess', kind: 'word', mora: guessMora(parts, joinOn(parts)), ...(unknown ? { unknown } : {}) })
+      // ほかの漢字とつながっていない2字だけは、訓でつなぐ語かどうかも見る（雪煙＝ゆきけむり）
+      const kun = !unknown && end === at + 2 && end === run && !prevKanji ? kunPair(text[at], text[at + 1]) : null
+      const joined = kun ?? joinOn(parts)
+      edges.push({ end, cost: 22 + 5 * (end - at) + (splitsVerb ? 8 : 0), reading: unknown ? '' : joined, source: 'guess', kind: 'word', mora: guessMora(parts, joined), ...(unknown ? { unknown } : {}) })
     }
     const okuri = isHiragana(text[at + 1] ?? '')
     const single = prevKanji && !okuri ? singleOn(ch) : singleKun(ch)
@@ -405,6 +458,14 @@ export function createReader(dictionary: Dictionary): Reader {
     // 数字は必ずひとかたまりで読む。漢数字は熟語（一途・千鳥）のほうを優先するので、少し高くしておく
     const base = arabic ? 5 : 10.5
     let counter = matchCounter(text, end)
+    // 「4つ打ち」「三つ編み」は、よつ・みつ。「四つ、」「三つの」は よっつ・みっつ のまま
+    const joinedThing = text[end] === 'つ' || text[end] === 'ツ' ? readJoinedThing(digits, text.slice(end + 1)) : null
+    if (joinedThing) edges.push({ end: end + 1 + joinedThing.length, cost: arabic ? 4 : 8, reading: joinedThing.reading, source: 'rule', kind: 'word' })
+    // 「四分音符」「8分休符」の分は ぶ
+    if (counter === '分' && /^分[音休]符/.test(text.slice(end))) {
+      edges.push({ end: end + 1, cost: base, reading: `${digits === '4' ? 'し' : readInteger(digits)}ぶ`, source: 'rule', kind: 'number' })
+      counter = null
+    }
     // 「三分の一」の分は ぶん
     if (counter === '分' && /^分の[\d一二三四五六七八九十]/.test(text.slice(end))) {
       edges.push({ end: end + 1, cost: base, reading: `${readInteger(digits)}ぶん`, source: 'rule', kind: 'number' })
