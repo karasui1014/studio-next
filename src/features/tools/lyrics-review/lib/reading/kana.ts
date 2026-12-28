@@ -6,7 +6,7 @@ const SMALL = new Set('ゃゅょぁぃぅぇぉゎ')
 export const isHiragana = (ch: string): boolean => /[ぁ-ゖゝゞ]/.test(ch)
 export const isKatakana = (ch: string): boolean => /[ァ-ヺヽヾ]/.test(ch)
 export const isKana = (ch: string): boolean => isHiragana(ch) || isKatakana(ch) || ch === 'ー'
-export const isKanji = (ch: string): boolean => /[㐀-䶿一-鿿豈-﫿々〆〇]/.test(ch)
+export const isKanji = (ch: string): boolean => /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff々〆〇]/.test(ch)
 export const isLatin = (ch: string): boolean => /[A-Za-zÀ-ÖØ-öø-ÿ]/.test(ch)
 export const isDigit = (ch: string): boolean => /[0-9]/.test(ch)
 
@@ -98,6 +98,22 @@ export function normalizeChars(text: string): string {
       continue
     }
     const next = text[i + 1]
+    const code = text.codePointAt(i) ?? 0
+    if (code >= 0x20000 && code < 0x40000) {
+      // 𠮷 のような2文字ぶんを使う漢字。𠮷 は 吉 と同じ字として読み、ほかは「表に無い漢字」として扱う
+      out += `${code === 0x20bb7 ? '吉' : '\u3400'}\u0000`
+      i += 1
+      continue
+    }
+    if (next === '\u3099' || next === '\u309a') {
+      // Mac のファイル名などから貼ると、「が」が「か＋濁点」の2文字に分かれていることがある
+      const joined = (ch + next).normalize('NFC')
+      if (joined.length === 1) {
+        out += `${joined}\u0000`
+        i += 1
+        continue
+      }
+    }
     // 半角カタカナの濁点（ｶﾞ）は2文字で1つの音。位置を保つため、2文字目は読まない印に置きかえる
     if (/[ｦ-ﾝ]/.test(ch) && (next === 'ﾞ' || next === 'ﾟ')) {
       const joined = (ch + next).normalize('NFKC')
@@ -110,5 +126,23 @@ export function normalizeChars(text: string): string {
     const fixed = ch.normalize('NFKC')
     out += fixed.length === 1 ? fixed : ch
   }
+  return out
+}
+
+/** 漢字の音読みをつなぐ。前の字の つ・く・ち は、続く音に合わせて詰まる（鬱＋蒼＝うっそう） */
+export function joinOn(parts: readonly string[]): string {
+  let out = ''
+  parts.forEach((part, i) => {
+    const next = parts[i + 1]?.[0] ?? ''
+    if (part.length > 1 && /[つち]$/.test(part) && 'かきくけこさしすせそたちつてとはひふへほ'.includes(next) && next) {
+      out += `${part.slice(0, -1)}っ`
+    } else if (part.length > 1 && part.endsWith('く') && next && 'かきくけこ'.includes(next)) {
+      out += `${part.slice(0, -1)}っ`
+    } else if (out.endsWith('っ') && 'はひふへほ'.includes(part[0])) {
+      out += 'ぱぴぷぺぽ'['はひふへほ'.indexOf(part[0])] + part.slice(1)
+    } else {
+      out += part
+    }
+  })
   return out
 }

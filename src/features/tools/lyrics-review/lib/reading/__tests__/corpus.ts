@@ -6,6 +6,7 @@
  *
  * 大事な約束: **辞書を書く前に作った**（2026-12-28）。辞書に合わせて正解を動かすと
  * 採点の意味が無くなるので、書きまちがいを直すとき以外は読みを変えないこと。
+ * （あとから直したのは1か所だけ。「Remember the time we had together」は 3+1+1+1+1+3 で10なのに、9と数えていた）
  */
 
 /** 点検（2026-12-28）で使った67行 */
@@ -185,7 +186,7 @@ You are my sunshine 眩しすぎるよ|<5>まぶしすぎるよ
 Dance all night 朝まで踊ろう|<3>あさまでおどろう
 I wanna be with you 今夜だけは|<6>こんやだけは
 Shake it off 嫌なことは忘れて|<3>いやなことはわすれて
-Remember the time we had together|<9>
+Remember the time we had together|<10>
 Can’t stop this feeling 止まらない|<5>とまらない
 # ボカロ・電子系
 画面越しの世界に閉じ込められた|がめんごしのせかいにとじこめられた

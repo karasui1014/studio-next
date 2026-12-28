@@ -111,8 +111,9 @@ function joinNumber(number: string, counter: string, euphony: Euphony): string {
   if (euphony === 'plain') return number + counter
   const h = euphony === 'hb' || euphony === 'p'
   const k = euphony === 'k' || euphony === 'kg'
-  if (/(さん|せん|まん)$/.test(number)) {
-    const isThree = number.endsWith('さん')
+  if (/(さん|せん|まん|なん)$/.test(number)) {
+    // 「何」は「三」と同じ濁り方をする（三本＝さんぼん、何本＝なんぼん）
+    const isThree = number.endsWith('さん') || number.endsWith('なん')
     if (euphony === 'hb') return number + (isThree || number.endsWith('せん') || number.endsWith('まん') ? toB(counter) : counter)
     if (euphony === 'p') return number + toP(counter)
     if ((euphony === 'kg' || euphony === 'sz') && isThree) return number + toB(counter)
@@ -151,6 +152,13 @@ export function readCounted(digits: string, counterKey: string): string {
   }
   if (counterKey.startsWith('年')) return (last === 4 ? swap('よん', 'よ') : base) + counter
   if ((counterKey === '歳' || counterKey === '才') && n === 20) return 'はたち'
+  if (counterKey === '色' && n === 7) return 'なないろ'
   if (counterKey === '夜' && n === 1) return 'いちや'
   return joinNumber(base, counter, euphony)
+}
+
+/** 「何回」「数本」のように、数の代わりに 何・数 が付くとき */
+export function readUncounted(head: 'なん' | 'すう', counterKey: string): string {
+  const [counter, euphony] = COUNTERS[counterKey]
+  return joinNumber(head, counter, euphony)
 }

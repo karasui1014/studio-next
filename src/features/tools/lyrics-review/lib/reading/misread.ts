@@ -30,6 +30,8 @@ export interface MisreadItem {
   /** ほかの読みも含めた候補。語の全体（送りがなまで）の読みにしてある */
   candidates: ReadingCandidate[]
   note: string
+  /** ほかの読みになることがめったに無い語。ふだんは隠しておいてよい */
+  seldom: boolean
 }
 
 const NOTES: Record<Exclude<MisreadReason, 'ambiguous'>, string> = {
@@ -39,25 +41,28 @@ const NOTES: Record<Exclude<MisreadReason, 'ambiguous'>, string> = {
   ruby: '（　）の中まで歌われることがあります。歌わせたい読みだけを書くと安心です',
 }
 
-function describe(token: ReadToken): Pick<MisreadItem, 'reason' | 'candidates' | 'note'> | null {
+function describe(token: ReadToken): Omit<MisreadItem, 'line' | 'token' | 'surface' | 'current'> | null {
   const own: ReadingCandidate = { reading: token.reading, hint: 'いまの読み' }
   if (token.source === 'user' || token.kind === 'symbol') return null
-  if (token.ruby) return { reason: 'ruby', candidates: [own], note: NOTES.ruby }
+  if (token.ruby) return { reason: 'ruby', candidates: [own], note: NOTES.ruby, seldom: false }
   if (token.kind === 'verb' && token.stem) {
     const hit = findAmbiguousStem(token.stem.surface)
-    // 「行った」「行って」は「いった」しか無い
-    if (hit && !/^行っ/.test(token.surface)) {
+    // 同じ字でも別の動詞なら、この表の候補は当てはまらない（行う＝おこなう は い／ゆ ではない）
+    const applies = hit?.candidates.some((c) => c.reading === token.stem?.reading)
+    // 「行った」は「いった」、「通る」は「とおる」しか無い
+    const fixed = /^行っ/.test(token.surface) || /^通(?!っ)/.test(token.surface)
+    if (hit && applies && !fixed) {
       const tail = token.reading.slice(token.stem.reading.length)
-      return { reason: 'ambiguous', candidates: hit.candidates.map((c) => ({ ...c, reading: c.reading + tail })), note: hit.note }
+      return { reason: 'ambiguous', candidates: hit.candidates.map((c) => ({ ...c, reading: c.reading + tail })), note: hit.note, seldom: hit.seldom }
     }
   }
   if (token.kind === 'word') {
     const hit = findAmbiguousWord(token.surface)
-    if (hit) return { reason: 'ambiguous', candidates: hit.candidates, note: hit.note }
+    if (hit) return { reason: 'ambiguous', candidates: hit.candidates, note: hit.note, seldom: hit.seldom }
   }
-  if (token.source === 'guess' && token.kind !== 'english') return { reason: 'guess', candidates: [own], note: NOTES.guess }
-  if (token.kind === 'number') return { reason: 'number', candidates: [own], note: NOTES.number }
-  if (token.kind === 'acronym') return { reason: 'acronym', candidates: [own], note: NOTES.acronym }
+  if (token.source === 'guess' && token.kind !== 'english') return { reason: 'guess', candidates: [own], note: NOTES.guess, seldom: false }
+  if (token.kind === 'number') return { reason: 'number', candidates: [own], note: NOTES.number, seldom: false }
+  if (token.kind === 'acronym') return { reason: 'acronym', candidates: [own], note: NOTES.acronym, seldom: false }
   return null
 }
 
