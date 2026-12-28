@@ -307,6 +307,8 @@ export interface MvIdeaResult {
   found?: MvEvidence[]
   /** 拾えなかったものの説明 */
   missing?: string[]
+  /** 仮に置いた場所や小道具。札と同じように、外して別のものに替えられる */
+  guesses?: MvEvidence[]
 }
 
 export function createEmptyInput(): MvIdeaInput {
@@ -445,7 +447,13 @@ export function clampDurationSec(sec: number | null | undefined): number {
 export function parseDurationSec(text: unknown): number | null {
   if (typeof text !== 'string') return null
   const t = text.normalize('NFKC').toLowerCase().replace(/\s/g, '')
-    .replace(/^(約|およそ|だいたい|大体)/, '').replace(/(くらい|ぐらい|ほど|前後|程度)$/, '')
+    .replace(/^(約|およそ|だいたい|大体)/, '')
+    // 「三分」「四分二十秒」。漢字の数は、分と秒の前にあるときだけ数として読む
+    .replace(/[一二三四五六七八九十]+(?=分|秒)/g, (n) => {
+      const at = (c: string) => '一二三四五六七八九'.indexOf(c) + 1
+      const [tens, ones] = n.includes('十') ? n.split('十') : ['', n]
+      return String((n.includes('十') ? (tens ? at(tens) : 1) * 10 : 0) + (ones ? at(ones) : 0))
+    }).replace(/(くらい|ぐらい|ほど|前後|程度)$/, '')
   if (!t) return null
   const colon = t.match(/^(\d{1,2})[:'](\d{1,2})$/)
   if (colon) {
@@ -453,6 +461,8 @@ export function parseDurationSec(text: unknown): number | null {
     if (sec > 59) return null
     return Number(colon[1]) * 60 + sec
   }
+  const point = t.match(/^(\d{1,2})\.(\d)分$/)
+  if (point) return Number(point[1]) * 60 + Number(point[2]) * 6
   const half = t.match(/^(\d{1,2})分半$/)
   if (half) return Number(half[1]) * 60 + 30
   const en = t.match(/^(\d{1,2})m(?:in)?(?:(\d{1,2})s?(?:ec)?)?$/)

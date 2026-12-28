@@ -71,6 +71,9 @@ describe('入力チェックと尺の解析', () => {
     expect(parseDurationSec('210')).toBe(210)
     expect(parseDurationSec('3分30秒')).toBe(210)
     expect(parseDurationSec('90秒')).toBe(90)
+    expect(parseDurationSec('3.5分')).toBe(210)
+    expect(parseDurationSec('三分')).toBe(180)
+    expect(parseDurationSec('四分二十秒')).toBe(260)
     expect(parseDurationSec('3')).toBe(180) // 小さい数は「分」とみなす
     expect(parseDurationSec('abc')).toBeNull()
     expect(formatSec(210)).toBe('3:30')

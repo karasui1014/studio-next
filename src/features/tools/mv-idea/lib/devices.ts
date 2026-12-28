@@ -72,6 +72,25 @@ const span = (k: SongKit) => (k.time.id === 'night' ? '一晩' : '一日')
 const isPair = (k: SongKit) => k.hero.plural && /と|ふたり|二人|2人/.test(k.hero.ja) && !k.hero.creature
 const withOther = (k: SongKit) => (k.other ? `${k.other.ja}と過ごした` : '昔ここで過ごした')
 
+/** 昼間の曲か。暗やみで見せる仕掛けを、朝や昼の曲に選ばないために見る */
+const isDay = (k: SongKit) => k.time.id === 'morning' || k.time.id === 'noon'
+
+/**
+ * 題に入れる場所の名前。
+ * 仮に置いた場所を題にすると、書いていない場所の曲に見えるので、曲から拾えた物や人で言いかえる。
+ */
+function spot(k: SongKit): string {
+  if (k.p1.source !== 'fallback') return k.p1.short
+  if (k.prop.source !== 'fallback') return `${k.prop.short}のある場所`
+  return k.hero.source !== 'fallback' ? `${k.hero.short}のいる場所` : 'いつもの場所'
+}
+/** 題に入れてよい小道具。仮に置いた物なら null */
+const thing = (k: SongKit) => (k.prop.source === 'fallback' ? null : k.prop.short)
+/** 曲の中に、はっきり出てくる2つ目の場所があるか */
+const hasSecond = (k: SongKit) => k.p2.source !== 'fallback'
+/** 同じ仕掛けの題が、どの曲でも同じ形にならないようにする */
+const vary = (k: SongKit, id: string, ...titles: string[]) => titles[hashText(`${k.h}:${id}:title`) % titles.length]
+
 export const MATERIALS: Record<Material, Line & { cuts: Line[] }> = {
   light: { ja: '光の帯', en: 'bands of light', cuts: [
     { ja: '細い光の帯が、暗い面をゆっくり横切る', en: 'a thin band of light slowly crosses a dark plane' },
@@ -135,7 +154,7 @@ export const DEVICES: Device[] = [
   {
     id: 'memory', approach: 'story', climax: 'act', endWithHero: true,
     fit: (k) => yes(k.other?.gone ?? false, 5) + yes(has(k, 'remember', 'growold', 'oldhome', 'photo'), 3) + feels(k, 'nostalgic', 'sad', 'warm', 'regret'),
-    title: (k) => `もう一度、${k.p1.short}で`,
+    title: (k) => vary(k, 'memory', `もう一度、${spot(k)}で`, `${spot(k)}に、昔の光がもどる`, `あのころの、${spot(k)}へ`),
     line: (k) => `${k.hero.ja}が${k.p1.ja}にもどり、${withOther(k)}時間を、${k.prop.ja}を手がかりにたどり直す`,
     world: (k) => `いまの${k.p1.ja}と、記憶の中の${k.p1.short}。場所と構図は同じまま、光の色だけで時間を分ける（いまは${k.mood.color.ja}、昔は夕方のような金色）`,
     how: () => '光の色の切りかえ',
@@ -150,8 +169,8 @@ export const DEVICES: Device[] = [
   },
   {
     id: 'handover', approach: 'story', climax: 'prop', endWithHero: true,
-    fit: (k) => yes(!portable(k), -20) + yes(has(k, 'give', 'light', 'letter', 'present', 'bread'), 3) + yes(k.other !== null, 1) + found(k) * 2 + feels(k, 'warm', 'thanks'),
-    title: (k) => `${k.prop.short}は、だれの手に`,
+    fit: (k) => yes(!portable(k), -20) + yes(has(k, 'give', 'light', 'letter', 'present', 'bread'), 3) + yes(k.other !== null, 1) + found(k) * 2 + feels(k, 'warm', 'thanks') - yes(!thing(k), 3),
+    title: (k) => (thing(k) ? vary(k, 'handover', `${thing(k)}は、だれの手に`, `${thing(k)}がたどり着くまで`, `手から手へ、${thing(k)}`) : '手から手へ、わたるもの'),
     line: (k) => `${k.prop.ja}が、${k.p2.ja}から${k.p1.ja}へと人の手をわたり、${k.other && !k.other.gone ? `${k.hero.ja}から${k.other.ja}のもとへ` : `最後に${k.hero.ja}のもとへ`}届くまで`,
     world: (k) => `${k.p2.ja}と${k.p1.ja}。人の顔より、${k.prop.short}と、それを受け取る手を中心に見せる`,
     how: (k) => `${k.prop.short}の行き先`,
@@ -167,7 +186,7 @@ export const DEVICES: Device[] = [
   {
     id: 'onenight', approach: 'story', climax: 'place', endWithHero: true,
     fit: (k) => yes(k.time.id === 'night' && k.time.source !== 'fallback', 3) + yes(k.ex.timeEnd !== null, 3) + yes(has(k, 'city', 'downtown', 'highway', 'konbini'), 1) + feels(k, 'lonely', 'cool', 'calm'),
-    title: (k) => `${k.p1.short}の、${k.time.ja}から${k.timeEnd.ja}まで`,
+    title: (k) => vary(k, 'onenight', `${spot(k)}の、${k.time.ja}から${k.timeEnd.ja}まで`, `${k.timeEnd.ja}が来るまでの、${spot(k)}`),
     line: (k) => `${k.p1.ja}での${k.hero.ja}の${span(k)}を、寄り道ごと、${k.time.ja}から${k.timeEnd.ja}まで順番に追う`,
     world: (k) => `${k.p1.ja}と${k.p2.ja}。空の色が${k.time.ja}から${k.timeEnd.ja}へ、曲と同じ長さをかけて変わる`,
     how: () => '空の色が変わっていく時間',
@@ -182,8 +201,8 @@ export const DEVICES: Device[] = [
   },
   {
     id: 'search', approach: 'story', climax: 'act', endWithHero: false,
-    fit: (k) => yes(!portable(k), -6) + yes(has(k, 'search', 'detective', 'thief'), 5) + yes(has(k, 'key', 'map', 'letter', 'hide', 'maze'), 2) + feels(k, 'restless', 'dreamy'),
-    title: (k) => `消えた${k.prop.short}をさがして`,
+    fit: (k) => yes(!portable(k), -6) + yes(has(k, 'search', 'detective', 'thief'), 5) + yes(has(k, 'key', 'map', 'letter', 'hide', 'maze'), 2) + feels(k, 'restless', 'dreamy') - yes(!thing(k), 4),
+    title: (k) => (thing(k) ? `消えた${thing(k)}をさがして` : 'なくしたものを、さがして'),
     line: (k) => `${k.hero.ja}が、${k.p2.ja}から${k.p1.ja}へと${k.prop.ja}をさがし歩き、最後に、さがしていたのは別のものだったと気づく`,
     world: (k) => `${k.p1.ja}と${k.p2.ja}。画面のすみに、いつも${k.prop.short}の手がかりが1つだけ映っている`,
     how: (k) => `${k.prop.short}の手がかり`,
@@ -199,7 +218,7 @@ export const DEVICES: Device[] = [
   {
     id: 'waiting', approach: 'story', climax: 'mood', onePlace: true, endWithHero: true,
     fit: (k) => yes(has(k, 'wait'), 6) + yes(has(k, 'station', 'platform', 'busstop', 'railcrossing', 'airport'), 2) + yes(k.other !== null && !k.other.gone, 1) + feels(k, 'sad', 'lonely', 'love') - yes(has(k, 'shout', 'run', 'drive', 'fight', 'dance', 'escape', 'depart'), 4),
-    title: (k) => `${k.p1.short}で、待っている`,
+    title: (k) => `${spot(k)}で、待っている`,
     line: (k) => `${k.hero.ja}は、${k.p1.ja}からほとんど動かない。変わるのは、光と天気と、まわりを通りすぎるものだけ`,
     world: (k) => `${k.p1.ja}ひとつだけ。${k.time.ja}から${k.timeEnd.ja}まで、同じ場所の光が変わっていく`,
     how: () => '動かない人と、変わっていく光の差',
@@ -215,7 +234,7 @@ export const DEVICES: Device[] = [
   {
     id: 'escape', approach: 'story', climax: 'act', endWithHero: true,
     fit: (k) => yes(has(k, 'escape', 'run', 'shout', 'depart', 'fight', 'drive', 'worker'), 3) + yes(has(k, 'rooftop', 'office', 'classroom', 'chain'), 1) + feels(k, 'hot', 'speed', 'hope', 'angry', 'emo') + genreIs(k, 'rock', 'punk', 'anison'),
-    title: (k) => `${k.p2.short.replace(/の中$/, '')}を出て、${k.p1.short}へ`,
+    title: (k) => (hasSecond(k) ? `${k.p2.short.replace(/の中$/, '')}を出て、${spot(k)}へ` : vary(k, 'escape', `ここを出て、${spot(k)}へ`, `${spot(k)}へ、走りだす`, `扉のむこうの、${spot(k)}`)),
     line: (k) => `${k.p2.ja}にいた${k.hero.short}が、${k.p1.ja}へ向かって動きだし、たどり着くまでを一気に見せる`,
     world: (k) => `せまくて暗い${k.p2.ja}と、開けた${k.p1.ja}。進むほど画面が広く、明るくなる`,
     how: () => '画面が広がっていく気持ちよさ',
@@ -263,7 +282,7 @@ export const DEVICES: Device[] = [
   {
     id: 'crossing', approach: 'story', climax: 'act', endWithHero: true,
     fit: (k) => yes(has(k, 'meet', 'couple', 'lover', 'you'), 3) + yes(isPair(k), 3) + feels(k, 'love', 'emo') - yes(k.other?.gone ?? false, 4) - yes(!isPair(k) && (!k.other || k.hero.plural), 9),
-    title: (k) => `${k.p1.short}で、すれちがう`,
+    title: (k) => `${spot(k)}で、すれちがう`,
     line: (k) => `${k.hero.plural ? k.hero.ja : `${k.hero.ja}と${k.other?.ja ?? 'もうひとり'}`}を、${k.p1.ja}と${k.p2.ja}の別々の場所で交互に見せ、最後のサビで初めて同じ画面に入れる`,
     world: (k) => `${k.p1.ja}と${k.p2.ja}。ふたつの場所に、同じ${k.prop.short}が1つずつある`,
     how: () => 'なかなか同じ画面に入らない距離',
@@ -280,7 +299,7 @@ export const DEVICES: Device[] = [
   {
     id: 'stage', approach: 'performance', climax: 'mood', onePlace: true, endWithHero: true,
     fit: (k) => yes(k.ex.genre.vocal, 0.5) + yes(has(k, 'mic', 'livehouse', 'sing', 'shout', 'band', 'idol', 'karaoke', 'guitar'), 3) + feels(k, 'sad', 'hot', 'epic', 'emo') - yes(!k.ex.genre.vocal, 4),
-    title: (k) => `客のいない、${k.p1.short}のステージ`,
+    title: (k) => (k.p1.source === 'fallback' ? `${k.hero.short}の、客のいないステージ` : vary(k, 'stage', `客のいない、${spot(k)}のステージ`.replace('ステージのステージ', 'ステージ').replace('ステージの上のステージ', 'ステージ'), `${spot(k)}に、マイクを1本`, `${spot(k)}で、歌いきる`)),
     line: (k) => `${k.p1.ja}にマイクを1本だけ立て、${k.hero.ja}がそこで最後まで歌いきる。客はいない。曲が進むほど、光だけが増えていく`,
     world: (k) => `${k.p1.ja}を、そのままステージに見立てる。飾りは足さず、${k.mood.light.ja}で見せる`,
     how: (k) => `${k.p1.short}に立つ歌声`,
@@ -295,8 +314,8 @@ export const DEVICES: Device[] = [
   },
   {
     id: 'lightup', approach: 'performance', climax: 'mood', onePlace: true, endWithHero: true,
-    fit: (k) => yes(k.time.id === 'night', 1) + yes(has(k, 'lantern', 'flame', 'candle', 'neon', 'lamp', 'stars', 'fireworks', 'light'), 4) + feels(k, 'hope', 'dreamy', 'warm', 'epic', 'dark'),
-    title: (k) => `${k.p1.short}に、光がひとつずつ`,
+    fit: (k) => yes(k.time.id === 'night', 1) + yes(has(k, 'lantern', 'flame', 'candle', 'neon', 'lamp', 'stars', 'fireworks', 'light'), 4) + feels(k, 'hope', 'dreamy', 'warm', 'epic', 'dark') - yes(isDay(k), 20),
+    title: (k) => vary(k, 'lightup', `${spot(k)}に、光がひとつずつ`, `${spot(k)}が、少しずつ見えてくる`),
     line: (k) => `真っ暗な${k.p1.ja}で、曲の区切りごとに光が1つずつ増える。サビで全部そろったとき、${k.hero.ja}と${k.prop.ja}の全体が見える`,
     world: (k) => `${k.p1.ja}の暗やみ。見えているのは、光が当たったところだけ。色は${k.mood.color.ja}`,
     how: () => '光の数',
@@ -312,7 +331,7 @@ export const DEVICES: Device[] = [
   {
     id: 'nonstop', approach: 'performance', climax: 'act', endWithHero: true,
     fit: (k) => yes(has(k, 'run', 'drive', 'motorcycle', 'car', 'bicycle', 'highway', 'trainride', 'nightbus', 'bus', 'fly', 'escape', 'depart'), 4) + feels(k, 'speed', 'hot') * 1.5 + genreIs(k, 'edm', 'rock', 'metal', 'game') - yes(has(k, 'wait'), 6) - yes(k.ex.genre.pace < 0 && !has(k, 'drive', 'car', 'motorcycle', 'trainride', 'nightbus'), 3),
-    title: (k) => `${k.p1.short}まで、止まらない`,
+    title: (k) => (k.p1.source === 'fallback' ? `${k.hero.short}は、最後まで止まらない` : `${spot(k)}まで、止まらない`),
     line: (k) => `${k.hero.ja}は、最初から最後まで一度も止まらない。${k.p2.ja}から${k.p1.ja}まで、進む向きはいつも画面の左から右`,
     world: (k) => `${k.p2.ja}と${k.p1.ja}が、流れる光でつながっている。手前の物は速く、遠くの景色はゆっくり動く`,
     how: () => '止まらない横の動き',
@@ -328,7 +347,7 @@ export const DEVICES: Device[] = [
   {
     id: 'onemove', approach: 'performance', climax: 'mood', endWithHero: true,
     fit: (k) => yes(has(k, 'dance', 'idol', 'dancer', 'club'), 4) + yes(k.hero.plural, 2) + feels(k, 'happy', 'cute', 'cool', 'sexy') + genreIs(k, 'idol', 'edm', 'hiphop', 'latin'),
-    title: (k) => `${k.hero.short}の、サビだけの合図`,
+    title: (k) => vary(k, 'onemove', `${k.hero.short}の、サビだけの合図`, `サビで、${k.hero.short}がひとつの形になる`),
     line: (k) => `${k.hero.ja}が、サビのたびに同じ動きをする。場所が${k.p2.ja}から${k.p1.ja}へ変わっても、動きと立ち位置は変えない`,
     world: (k) => `${k.p2.ja}と${k.p1.ja}。色は${k.mood.color.ja}にそろえ、場所が変わっても同じ世界に見せる`,
     how: () => 'まねしたくなる、ひとつの動き',
@@ -344,7 +363,7 @@ export const DEVICES: Device[] = [
   {
     id: 'propplay', approach: 'performance', climax: 'prop', onePlace: true, endWithHero: false,
     fit: (k) => found(k) * 3 + yes(k.ex.places.length === 0, 1) + feels(k, 'cool', 'sexy', 'jealous', 'regret'),
-    title: (k) => `${k.prop.short}ひとつで、最後まで`,
+    title: (k) => (thing(k) ? vary(k, 'propplay', `${thing(k)}ひとつで、最後まで`, `${thing(k)}だけに、光が当たる`, `${thing(k)}に、手が届くまで`, `${k.hero.short}と、${thing(k)}の距離`) : `${k.hero.short}と、ひとつだけの物`),
     line: (k) => `画面にあるのは、${k.p1.ja}と${k.hero.ja}と${k.prop.ja}だけ。${k.prop.short}との距離と光の当て方だけで、${k.mood.ja}の見え方を変えていく`,
     world: (k) => `余計な物を消した${k.p1.ja}。${k.prop.short}だけに、いちばん強い光が当たる`,
     how: (k) => `${k.prop.short}との距離`,
@@ -377,7 +396,7 @@ export const DEVICES: Device[] = [
   {
     id: 'hands', approach: 'slice-of-life', climax: 'prop', onePlace: true, endWithHero: false,
     fit: (k) => yes(has(k, 'cook', 'write', 'read', 'coffee', 'bread', 'record', 'book', 'letter', 'paint'), 3) + feels(k, 'calm', 'warm') + genreIs(k, 'lofi', 'folk') - yes(!isIndoor(k.p1), 3) - yes(k.hero.creature, 3),
-    title: (k) => `${k.prop.short}と、手だけの物語`,
+    title: (k) => (thing(k) ? vary(k, 'hands', `${thing(k)}と、手だけの物語`, `顔の見えない、${thing(k)}の時間`) : '顔の見えない、手だけの物語'),
     line: (k) => `${k.p1.ja}で過ごす${k.hero.ja}の時間を、手元と${k.prop.ja}のまわりだけで見せる。顔は最後まで映さない`,
     world: (k) => `${k.p1.ja}の、手の届く範囲だけ。${k.time.ja}の光が、手元をゆっくり動いていく`,
     how: () => '手元のしぐさ',
@@ -390,7 +409,7 @@ export const DEVICES: Device[] = [
   {
     id: 'fixed', approach: 'slice-of-life', climax: 'place', onePlace: true, endWithHero: true,
     fit: (k) => yes(k.ex.places.length === 1, 2) + yes(k.ex.weather !== null, 2) + feels(k, 'calm', 'lonely', 'nostalgic'),
-    title: (k) => `${k.p1.short}の、決まった3か所から`,
+    title: (k) => vary(k, 'fixed', `${spot(k)}の、決まった3か所から`, `${spot(k)}を、動かないカメラで`, `${spot(k)}の、小さな変化`, `じっと見ている、${spot(k)}`),
     line: (k) => `カメラは、${k.p1.ja}の決まった3か所から動かない。変わるのは、光と天気と、${k.hero.ja}のいる位置だけ`,
     world: (k) => `${k.p1.ja}の${k.time.ja}から${k.timeEnd.ja}。何も起きないようで、よく見ると少しずつ変わっている`,
     how: () => '同じ画の中の小さな変化',
@@ -416,7 +435,7 @@ export const DEVICES: Device[] = [
   {
     id: 'wayhome', leaves: true, approach: 'slice-of-life', climax: 'place', endWithHero: true,
     fit: (k) => yes(has(k, 'home', 'walk', 'road', 'station', 'city', 'student', 'worker'), 3) + feels(k, 'emo', 'weary', 'nostalgic', 'happy'),
-    title: (k) => `${k.p1.short}までの、遠まわり`,
+    title: (k) => vary(k, 'wayhome', `${spot(k)}までの、遠まわり`, `${spot(k)}へ、寄り道しながら`, `${spot(k)}に着くまでの景色`, `まっすぐには行かない、${spot(k)}`),
     line: (k) => `${k.hero.ja}が、${k.p2.ja}から${k.p1.ja}まで遠まわりして歩く。足を止めた場所だけをつないで、${k.mood.ja}の理由を見せる`,
     world: (k) => `${k.p2.ja}から${k.p1.ja}までの道。${k.time.ja}の光の中の、だれも気にとめないものが主役`,
     how: () => '足を止めた場所',
@@ -430,7 +449,7 @@ export const DEVICES: Device[] = [
   {
     id: 'pages', approach: 'still-anime', climax: 'prop', endWithHero: true,
     fit: (k) => genreIs(k, 'kids') * 2 + yes(has(k, 'book', 'forest', 'castle', 'witch', 'princess'), 2) + feels(k, 'warm', 'cute', 'dreamy'),
-    title: (k) => `めくるたびに進む、${k.p1.short}の絵本`,
+    title: (k) => `めくるたびに進む、${spot(k)}の絵本`,
     line: (k) => `絵本のように1枚ずつめくる。左のページに${k.p1.ja}、右のページに${k.hero.ja}。サビだけ、見開きいっぱいに描く`,
     world: (k) => `紙の上の${k.p1.ja}と${k.p2.ja}。余白を広く取り、1枚に描く物は3つまで`,
     how: () => 'ページをめくる間',
@@ -443,7 +462,7 @@ export const DEVICES: Device[] = [
   {
     id: 'fourlights', approach: 'still-anime', climax: 'place', onePlace: true, endWithHero: true,
     fit: (k) => yes(k.ex.places.length > 0, 2) + yes(k.ex.timeEnd !== null, 1) + feels(k, 'nostalgic', 'calm', 'sad', 'lonely', 'epic'),
-    title: (k) => `同じ${k.p1.short}を、4つの光で`,
+    title: (k) => `同じ${spot(k)}を、4つの光で`,
     line: (k) => `${k.p1.ja}の同じ構図を、光だけ変えて4枚描く。ちがうのは、空の色と、${k.hero.ja}の立つ位置`,
     world: (k) => `${k.p1.ja}ひとつ。${k.time.ja}・${k.timeEnd.ja}・記憶の金色・最後の白、の4つの光`,
     how: () => '同じ絵の、光のちがい',
@@ -456,7 +475,7 @@ export const DEVICES: Device[] = [
   {
     id: 'pullback', approach: 'still-anime', climax: 'prop', endWithHero: false,
     fit: (k) => found(k) * 3 + feels(k, 'cute', 'cool', 'jealous', 'dark', 'happy'),
-    title: (k) => `${k.prop.short}から、引いていく`,
+    title: (k) => (thing(k) ? `${thing(k)}から、引いていく` : 'いちばん小さいものから、引いていく'),
     line: (k) => `${k.prop.ja}の大写しから始め、1枚ごとに少しずつ引いていく。${k.hero.ja}が見え、最後に${k.p1.ja}の全体が見える`,
     world: (k) => `最初は${k.prop.short}しか見えない。引くたびに、そこが${k.p1.ja}だったと分かってくる`,
     how: () => '少しずつ引いていく驚き',
@@ -469,7 +488,7 @@ export const DEVICES: Device[] = [
   {
     id: 'postcards', approach: 'still-anime', climax: 'place', endWithHero: false,
     fit: (k) => yes(has(k, 'letter', 'traveler', 'depart', 'you', 'lover', 'ship', 'airport'), 3) + feels(k, 'love', 'sad', 'thanks', 'regret'),
-    title: (k) => `${k.p1.short}からの、出さなかった絵はがき`,
+    title: (k) => `${spot(k)}からの、出さなかった絵はがき`,
     line: (k) => `${k.hero.ja}が${k.p1.ja}と${k.p2.ja}から送るつもりだった絵はがきを、1枚ずつ机に並べていく`,
     world: (k) => `はがきの中の${k.p1.ja}は明るく、机の上は${k.time.ja}の光。ふたつの明るさのちがいで、距離を見せる`,
     how: () => '送れなかった1枚ずつの景色',
@@ -483,7 +502,7 @@ export const DEVICES: Device[] = [
   {
     id: 'wordsinplace', approach: 'lyric-graphic', climax: 'place', endWithHero: false,
     fit: (k) => yes(k.ex.places.length > 0, 3) + feels(k, 'sad', 'nostalgic', 'lonely', 'emo'),
-    title: (k) => `言葉が、${k.p1.short}に住んでいる`,
+    title: (k) => `言葉が、${spot(k)}に住んでいる`,
     line: (k) => `${k.p1.ja}の空・床・壁の空いた所に、歌詞を短い区切りごとに置いていく。文字は編集で重ね、背景の絵には文字を描かせない`,
     world: (k) => `人のいない${k.p1.ja}と${k.p2.ja}。どの背景にも、言葉を置くための広い余白がある`,
     how: () => '言葉の置き場所',
@@ -496,7 +515,7 @@ export const DEVICES: Device[] = [
   {
     id: 'bigword', approach: 'lyric-graphic', climax: 'mood', onePlace: true, endWithHero: false,
     fit: (k) => feels(k, 'hot', 'happy', 'speed', 'cool', 'angry', 'cute', 'comic') * 1.5 + genreIs(k, 'rock', 'idol', 'edm', 'vocaloid', 'hiphop'),
-    title: (k) => `${k.p1.short}に、サビの一語だけ大きく`,
+    title: (k) => `${spot(k)}に、サビの一語だけ大きく`,
     line: (k) => `ふだんの歌詞は小さく寄せておき、サビの決め言葉だけを画面いっぱいに出す。背景は${k.p1.ja}と${k.prop.ja}の2種類にしぼる`,
     world: (k) => `${k.mood.color.ja}の3色まで。${k.p1.ja}と${k.prop.short}を、平らな面に近い形で使う`,
     how: () => '文字の大きさの差',
@@ -508,8 +527,8 @@ export const DEVICES: Device[] = [
   },
   {
     id: 'readbylight', approach: 'lyric-graphic', climax: 'prop', onePlace: true, endWithHero: false,
-    fit: (k) => yes(k.time.id === 'night', 2) + yes(has(k, 'lighthouse', 'lantern', 'flame', 'neon', 'candle', 'lamp', 'moon', 'car'), 3) + feels(k, 'dreamy', 'calm', 'dark', 'sexy'),
-    title: (k) => `${k.p1.short}を照らす光で、歌詞を読む`,
+    fit: (k) => yes(k.time.id === 'night', 2) + yes(has(k, 'lighthouse', 'lantern', 'flame', 'neon', 'candle', 'lamp', 'moon', 'car'), 3) + feels(k, 'dreamy', 'calm', 'dark', 'sexy') - yes(isDay(k), 20),
+    title: (k) => `${spot(k)}を照らす光で、歌詞を読む`,
     line: (k) => `暗い${k.p1.ja}を光がゆっくり横切り、照らされた所の歌詞だけが読める。光が止まるのは、サビの決め言葉の上だけ`,
     world: (k) => `${k.p1.ja}の暗い面と、動く光が1つ。${k.prop.short}は、影の形だけで見せる`,
     how: () => '光の動き',
@@ -523,7 +542,7 @@ export const DEVICES: Device[] = [
   {
     id: 'material', approach: 'abstract', climax: 'mood', endWithHero: false,
     fit: (k) => yes(k.ex.places.length > 0, 2) + 1,
-    title: (k) => `${k.p1.short}を、${mat(k).ja}に変える`,
+    title: (k) => `${spot(k)}を、${mat(k).ja}に変える`,
     line: (k) => `${k.p1.ja}と${k.prop.ja}を、形のない「${mat(k).ja}」に置きかえる。人も物も出さず、動きの速さと量だけで${k.mood.ja}を見せる`,
     world: (k) => `${k.mood.color.ja}。${k.p1.short}の輪郭が、${mat(k).ja}の中に一瞬だけ見える`,
     how: (k) => `${mat(k).ja}の速さと量`,
@@ -536,7 +555,7 @@ export const DEVICES: Device[] = [
   {
     id: 'breathing', approach: 'abstract', climax: 'mood', endWithHero: false,
     fit: (k) => feels(k, 'calm', 'dreamy', 'epic', 'sad', 'warm') + genreIs(k, 'lofi', 'classical'),
-    title: (k) => `${k.p1.short}の色で息をする、${mat(k).ja}`,
+    title: (k) => `${spot(k)}の色で息をする、${mat(k).ja}`,
     line: (k) => `ひとつの形が、曲の強弱に合わせて息をするように広がって縮む。形は${k.prop.ja}から、色は${k.p1.ja}の${k.time.ja}から取る`,
     world: (k) => `${k.time.ja}の${k.p1.ja}から取った色だけの空間。中心に、${mat(k).ja}でできた形が1つある`,
     how: () => '広がって縮む、呼吸の速さ',
@@ -549,7 +568,7 @@ export const DEVICES: Device[] = [
   {
     id: 'pulse', approach: 'abstract', climax: 'mood', endWithHero: false,
     fit: (k) => feels(k, 'speed', 'hot', 'cool', 'happy', 'dark', 'angry', 'comic') * 1.5 + genreIs(k, 'edm', 'metal', 'game', 'hiphop'),
-    title: (k) => `拍で生まれる、線だけの${k.p1.short}`,
+    title: (k) => `拍で生まれる、線だけの${spot(k)}`,
     line: (k) => `1拍に1本ずつ線が増え、サビで${k.p1.ja}の形が完成する。${k.prop.ja}は、くずれる合図として一瞬だけ出す`,
     world: (k) => `黒い面と、${k.mood.color.ja}の線だけ。奥行きは、線の太さのちがいで作る`,
     how: () => '拍ごとに増える線',
@@ -563,7 +582,7 @@ export const DEVICES: Device[] = [
   {
     id: 'onescene', approach: 'loop', climax: 'place', onePlace: true, endWithHero: true,
     fit: (k) => yes(k.ex.places.length > 0, 2) + feels(k, 'calm', 'warm', 'cute') + 1,
-    title: (k) => `ずっと見ていられる、${k.p1.short}`,
+    title: (k) => `ずっと見ていられる、${spot(k)}`,
     line: (k) => `${k.p1.ja}の1場面を作りこみ、${k.hero.ja}と${k.prop.ja}のまわりだけが、小さく動き続ける`,
     world: (k) => `${k.p1.ja}の、箱庭のような1場面。動くのは、光・空気・${k.prop.short}のまわりだけ`,
     how: () => '小さく動き続けるもの',
@@ -576,7 +595,7 @@ export const DEVICES: Device[] = [
   {
     id: 'slowhours', approach: 'loop', climax: 'place', onePlace: true, endWithHero: false,
     fit: (k) => yes(k.ex.timeEnd !== null, 3) + yes(k.time.source !== 'fallback', 2) + feels(k, 'nostalgic', 'lonely', 'epic', 'sad'),
-    title: (k) => `${k.p1.short}に、${k.time.ja}から${k.timeEnd.ja}が来る`,
+    title: (k) => `${spot(k)}に、${k.time.ja}から${k.timeEnd.ja}が来る`,
     line: (k) => `構図は${k.p1.ja}の1枚だけ。曲のあいだに、${k.time.ja}から${k.timeEnd.ja}へ、光だけがゆっくり進む`,
     world: (k) => `動かない${k.p1.ja}と、進み続ける${isIndoor(k.p1) ? '窓の光' : '空'}。${k.prop.short}の影の向きで、時間が分かる`,
     how: () => '影の向きの変化',
@@ -589,7 +608,7 @@ export const DEVICES: Device[] = [
   {
     id: 'moving', approach: 'loop', climax: 'place', onePlace: true, endWithHero: false,
     fit: (k) => yes(has(k, 'highway', 'trainride', 'car', 'motorcycle', 'ship', 'spaceship', 'drive', 'bicycle'), 6) + feels(k, 'speed', 'cool') + genreIs(k, 'synthwave', 'edm'),
-    title: (k) => `${k.p1.short}を、走り続ける窓`,
+    title: (k) => `${spot(k)}を、走り続ける窓`,
     line: (k) => `外の${k.p1.ja}だけが流れ続け、手前の${k.prop.ja}は止まったまま。速さは曲と同じで、最後まで変えない`,
     world: (k) => `${k.p1.ja}と、その手前の静かな空間。流れる光の間かくが、曲の拍になっている`,
     how: () => '流れる光の間かく',
@@ -725,16 +744,44 @@ function endActs(k: SongKit, d: Device): Line[] {
 }
 
 /**
+ * 「気づく」「決める」のような心の動きは、そのままでは映せない。見て分かる動作に置きかえる。
+ * （先頭が合うものを使う。2つ目の動作は、明るい曲のとき）
+ */
+const INNER: [RegExp, Line, Line?][] = [
+  [/(気づ|気付|分か|わか|知)[^、]{0,5}$/, { ja: 'はっと顔を上げて、動きを止める', en: 'looks up with a start and goes still' },
+    { ja: 'はっと顔を上げて、うれしそうに笑う', en: 'looks up with a start and smiles with joy' }],
+  [/(決め|決意|誓|覚悟)[^、]{0,5}$/, { ja: '小さくうなずいて、まっすぐ前を見る', en: 'gives a small nod and looks straight ahead' }],
+  [/(許|受け入れ|認め)[^、]{0,6}$/, { ja: '肩の力をぬいて、ゆっくりうなずく', en: 'lets the shoulders relax and slowly nods' }],
+  [/(あきらめ|諦め)[^、]{0,5}$/, { ja: 'のばしかけた手を、ゆっくり下ろす', en: 'slowly lowers the hand that was reaching out' }],
+  [/(思う|思え|思い|感じ|願|信じ|祈)[^、]{0,4}$/, { ja: '胸に片手を当てて、静かに目を閉じる', en: 'places one hand on the chest and quietly closes the eyes' }],
+  [/(に|く)なる$/, { ja: 'ゆっくり顔を上げて、一歩前へ出る', en: 'slowly lifts the face and takes one step forward' }],
+]
+const BRIGHT = new Set(['happy', 'cute', 'comic', 'warm', 'hope', 'thanks', 'love'])
+
+/** 「刀を鞘におさめて歩き去る」のように、主語を足すだけで1カットの文になるなら、その文を返す */
+function plainAction(k: SongKit, text: string): string | null {
+  const names = ['主人公', '自分', k.hero.short, k.hero.ja].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+  const body = text.trim().replace(new RegExp(`^(${names})(が|は|も)[、,]?`), '').replace(/^(自分で|自ら)、?/, '')
+    .replace(/(ところ|場面|シーン)(で終わる|で終わり|を見せる)?$/, '')
+  // ほかの主語が入っている文（「光が消える」）に、主役の名前を足すと壊れる
+  if (body.length < 4 || body.length > 32 || /は(?=[、一-龯ァ-ヴ])|が(?![るりっんられき])/.test(body)) return null
+  return /(る|く|う|つ|ぬ|む|ぶ|す|ぐ)$/.test(body) && !/(になる|くなる|がある|である)$/.test(body) ? body : null
+}
+
+/**
  * 説明に書かれた場面（「最後に自分が灯りをともす側になる」）を1カットにする。
- * 中に辞書の動作があれば、その動きで撮り、無ければ日本語のまま引用して渡す。
+ * 書いてあることと逆の動きを見せないよう、辞書の動作は、文がほぼその動作だけのときに使う。
+ * そのほかは書かれた文を優先し、英語には訳さずに引用して渡す。
  */
 function toldLine(k: SongKit, text: string): Line {
-  const found = matchMotifs(text)
-  const act = found.find((m) => m.motif.kind === 'act' && m.motif.acts.length > 0) ?? found.find((m) => m.motif.kind === 'prop')
+  const plain = plainAction(k, text)
+  const act = matchMotifs(text).filter((m) => m.motif.kind === 'act' && m.motif.acts.length > 0 && !m.absent).pop()
   const line = act ? firstFit(act.motif.acts, k.timeEnd.id, k, 0, undefined) : null
-  if (line && act && act.motif.acts.length > 0) {
-    return { ja: line.ja, en: line.en }
-  }
+  const short = act !== undefined && plain !== null && plain.length - act.word.length <= 5
+  if (line && (short || (plain === null && !INNER.slice(0, -1).some(([re]) => re.test(text))))) return { ja: line.ja, en: line.en }
+  const inner = INNER.find(([re]) => re.test(text.trim()))
+  if (inner) return inner[2] && BRIGHT.has(k.mood.id) ? inner[2] : inner[1]
+  if (plain) return { ja: plain, en: `does exactly this: “${plain}”` }
   return { ja: `「${text}」の場面`, en: `the moment described as “${text}”` }
 }
 

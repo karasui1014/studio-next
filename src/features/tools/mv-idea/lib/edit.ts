@@ -1,5 +1,8 @@
+import { endsFor, playKind, playsFor } from './cutting'
 import { newId } from './deps'
-import type { MvShot, MvTimelineBlock } from './types'
+import { matchMotifs } from './motifs'
+import { COMPOSITIONS as C } from './phrases'
+import type { MvPlanDetail, MvShot, MvTimelineBlock } from './types'
 import { shotSeconds } from './types'
 
 /**
@@ -75,14 +78,144 @@ export function setShotSeconds(shots: MvShot[], id: string, seconds: number): Mv
 /** 利用者が書きかえられる項目 */
 export type ShotText = Pick<MvShot, 'scene' | 'composition' | 'cameraMove' | 'acting' | 'endState' | 'lyricText'>
 
-export function setShotText(shots: MvShot[], id: string, text: Partial<ShotText>): MvShot[] {
+// ---------------------------------------------------------------------------
+// だれが出るカットか
+// ---------------------------------------------------------------------------
+
+/** そのカットに出る人。hero と other は参照画像がある人、someone は通りすがりの人など */
+export type Cast = 'none' | 'hero' | 'other' | 'both' | 'someone'
+export interface CastPerson { id: 'hero' | 'other'; name: string }
+
+/** この企画に出てくる人。名前は「人物・色・画風の設定」と参照画像から取る */
+export function castOf(detail: Pick<MvPlanDetail, 'consistency' | 'references'>): CastPerson[] {
+  const hero = detail.consistency.characters.trim()
+  if (!hero || hero === '人物なし') return []
+  const other = detail.references?.find((r) => r.id === 'other')
+  return [{ id: 'hero', name: hero }, ...(other ? [{ id: 'other' as const, name: other.name }] : [])]
+}
+
+export function castOfShot(shot: Pick<MvShot, 'subject' | 'refIds'>): Cast {
+  if (shot.subject !== 'human' && shot.subject !== 'animal') return 'none'
+  const hero = shot.refIds?.includes('hero') ?? true
+  const other = shot.refIds?.includes('other') ?? false
+  return hero && other ? 'both' : hero ? 'hero' : other ? 'other' : 'someone'
+}
+
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** 「帰省した孫、20代」なら「帰省した孫」と「孫」で探す */
+function namesOf(p: CastPerson): string[] {
+  const full = p.name.split(/[、,。（(\n]/)[0].trim()
+  const tail = full.match(/[一-龯々]+$|[ァ-ヴー]+$|[^の]+$/)?.[0] ?? ''
+  return [...new Set([full, full.split('の').pop() ?? '', tail])].filter(Boolean)
+}
+
+/** 書いた文から、だれが出るかを読む。分からないときは null（いまのままにする） */
+export function readCast(scene: string, people: CastPerson[]): Cast | null {
+  const text = scene.replace(/^見せ場: ?/, '')
+  // 「孫の手紙」は物の話なので、「孫が」「孫を」のように書かれているときだけ、出る人とみなす
+  const on = (n: string) => new RegExp(`(^|[^一-龯々])${escaped(n)}(たち|さん|ちゃん|くん)?(が|は|も|を|に|と|へ|で|、|。|$)`).test(text)
+  const hero = people.some((p) => p.id === 'hero' && (namesOf(p).some(on) || on('主人公')))
+  const other = people.some((p) => p.id === 'other' && namesOf(p).some(on))
+  if (hero || other) return hero && other ? 'both' : hero ? 'hero' : 'other'
+  if (/(だれ|誰|人)も(い|映ら|写ら|出)|人影(の|が)な|無人の/.test(text)) return 'none'
+  const someone = matchMotifs(text).some((m) => m.motif.kind === 'who' && !m.absent && /^(たち|さん)?(が|は|も)/.test(text.slice(m.index + m.word.length)))
+  return someone ? 'someone' : null
+}
+
+/** 自動で入れた文か。利用者が書いた文は、勝手に変えない */
+const isAuto = (s: MvShot, v: string | undefined) => !v || (s.en !== undefined && Object.hasOwn(s.en, v))
+
+/** 出る人・場面・構図が変わったあと、参照・演技・終わりの状態を合わせ直す */
+function refit(before: MvShot, next: MvShot, cast: Cast, creature: boolean, keep: { acting: boolean; endState: boolean }): MvShot {
+  if (before.subject === 'abstract') return next
+  const human = cast !== 'none'
+  const out: MvShot = { ...next }
+  if (cast !== castOfShot(before)) {
+    const people = cast === 'both' ? ['hero', 'other'] : cast === 'hero' || cast === 'other' ? [cast] : []
+    out.refIds = [...people, ...(before.refIds ?? []).filter((x) => x !== 'hero' && x !== 'other')]
+    out.subject = !human ? 'place' : creature && cast === 'hero' ? 'animal' : 'human'
+    if (!human) out.singing = undefined
+  }
+  const action = out.subjectMove
+  const words = { ...out.en }
+  if (!keep.endState && isAuto(before, before.endState)) {
+    const ends = endsFor(action, !human ? 'none' : out.subject === 'animal' ? 'animal' : 'human', { singing: out.singing })
+    if (!ends.some((e) => e.ja === before.endState)) {
+      const end = ends[before.no % ends.length]
+      out.endState = end.ja
+      words[end.ja] = end.en
+    }
+  }
+  if (!keep.acting && isAuto(before, before.acting)) {
+    if (!human || out.subject === 'animal' || out.singing) out.acting = undefined
+    else if (!before.acting || playKind(action, out.composition) !== playKind(before.subjectMove, before.composition)) {
+      const plays = playsFor(action, out.composition)
+      const play = plays[before.no % plays.length]
+      out.acting = play.ja
+      words[play.ja] = play.en
+    }
+  }
+  out.en = words
+  return out
+}
+
+/**
+ * 文を直す。場面を書きかえたら、出る人の参照画像・演技・終わりの状態も、新しい文に合わせる。
+ * cast を渡すと、文から読まずに、その人が出るカットにする。
+ */
+export function setShotText(shots: MvShot[], id: string, text: Partial<ShotText>, people: CastPerson[] = [], cast?: Cast): MvShot[] {
+  const creature = shots.some((s) => s.subject === 'animal' && s.refIds?.includes('hero'))
   return shots.map((s) => {
     if (s.id !== id) return s
     const next = { ...s, ...text }
+    const changed = text.scene !== undefined && text.scene !== s.scene
     // 場面を書きかえたら、動きの欄（CSVに出る）も古いまま残さない
-    if (text.scene !== undefined && text.scene !== s.scene) next.subjectMove = text.scene.replace(/^見せ場: ?/, '')
-    return next
+    if (changed) next.subjectMove = next.scene.replace(/^見せ場: ?/, '')
+    const now = castOfShot(s)
+    const who = cast ?? (changed ? readCast(next.scene, people) ?? now : now)
+    if (!changed && who === now && next.composition === s.composition) return next
+    const wrote = (key: 'acting' | 'endState') => key in text && (text[key] || undefined) !== (s[key] || undefined)
+    return refit(s, next, who, creature, { acting: wrote('acting'), endState: wrote('endState') })
   })
+}
+
+// ---------------------------------------------------------------------------
+// 動画AIが1回で作れる長さ
+// ---------------------------------------------------------------------------
+
+/** 動画AIが1回で作れる長さより長いカット */
+export const tooLong = (shots: MvShot[], maxSec: number): MvShot[] => shots.filter((s) => Math.round(shotSeconds(s)) > maxSec)
+
+/**
+ * 長すぎるカットを、上限に収まる数に分ける。
+ * 同じ画が続くと切れ目が目立つので、2つ目からは構図を変える。合計の秒数は変えないので、曲とはずれない。
+ */
+export function splitShot(shots: MvShot[], id: string, maxSec: number): MvShot[] {
+  const i = shots.findIndex((s) => s.id === id)
+  if (i === -1) return shots
+  const shot = shots[i]
+  const total = Math.round(shotSeconds(shot))
+  const count = Math.max(2, Math.ceil(total / maxSec))
+  if (total < count * MIN_CUT_SEC) return shots
+  const list = (shot.subject === 'human' || shot.subject === 'animal' ? [C.bust, C.fullBody, C.profile]
+    : shot.subject === 'object' ? [C.objectMacro, C.objectFront, C.topDown]
+      : shot.subject === 'abstract' ? [C.fullTexture, C.abstractCenter, C.horizonMinimal] : [C.scenery, C.lowWide, C.throughFrame]).filter((c) => c.ja !== shot.composition)
+  const plain = shot.scene.replace(/^見せ場: ?/, '')
+  const again = `${plain}（別の角度から）`
+  const sceneEn = shot.en?.[shot.scene]
+  let at = shot.startSec
+  const parts = Array.from({ length: count }, (_, n): MvShot => {
+    const startSec = at
+    at = shot.startSec + Math.round((total * (n + 1)) / count)
+    const base: MvShot = { ...shot, startSec, endSec: at, ...(n < count - 1 ? { transition: '次へは、0.3秒だけ重ねる' } : {}) }
+    if (n === 0) return base
+    const next: MvShot = {
+      ...base, id: newId(), scene: again, composition: list[(n - 1) % list.length].ja, lyricText: undefined, editMemo: '',
+      en: { ...shot.en, ...(sceneEn ? { [again]: `${sceneEn}, seen from another angle` } : {}) },
+    }
+    return refit(shot, next, castOfShot(shot), shot.subject === 'animal', { acting: false, endState: true })
+  })
+  return relay([...shots.slice(0, i), ...parts, ...shots.slice(i + 1)])
 }
 
 /** 同じ区間のカットをまとめる */

@@ -38,15 +38,42 @@ const NEXT_TIME: Record<TimeOfDay, TimeOfDay> = {
   dawn: 'morning', morning: 'noon', noon: 'dusk', dusk: 'night', night: 'dawn',
 }
 
-const OUTSIDE = ['road', 'riverside', 'veranda', 'footbridge']
-const INSIDE = ['room', 'window', 'stairs', 'road']
+const OUTSIDE = ['road', 'riverside', 'veranda', 'footbridge', 'alley', 'park', 'bridge', 'rooftop']
+const INSIDE = ['room', 'window', 'stairs', 'road', 'kitchen', 'veranda', 'alley']
 const FANTASY = ['dreamland', 'ruins', 'stairs', 'deepforest']
 const SPACE = ['spaceship', 'moonland', 'tunnel']
 const KIDS = ['meadow', 'village', 'forest', 'park']
-const INDOOR_IDS = new Set(['bakery', 'trainride', 'spaceship', 'nightbus', 'bus', 'dorm', 'bath', 'market', 'basement', 'jail', 'schoolfest', 'schooltrip', 'room', 'kitchen', 'window', 'attic', 'hotel', 'hospital', 'office', 'classroom', 'library', 'cafe', 'bar', 'karaoke', 'theater', 'livehouse', 'club', 'agency', 'laundromat', 'musicroom', 'museum', 'lab', 'elevator', 'restaurant', 'bakery'])
+const INDOOR_IDS = new Set(['bakery', 'trainride', 'spaceship', 'nightbus', 'bus', 'dorm', 'bath', 'market', 'basement', 'jail', 'schoolfest', 'schooltrip', 'room', 'kitchen', 'window', 'attic', 'hotel', 'hospital', 'office', 'classroom', 'library', 'cafe', 'bar', 'karaoke', 'theater', 'livehouse', 'club', 'agency', 'laundromat', 'musicroom', 'museum', 'lab', 'elevator', 'restaurant', 'infirmary', 'aquarium', 'factory', 'rink', 'mansion', 'church'])
 const OUTDOOR_PROPS = new Set(['umbrella', 'bicycle', 'car', 'motorcycle', 'leaf', 'streetlamp', 'rails', 'bubble', 'waves', 'airplane', 'smallboat'])
 const SPACE_IDS = new Set(['space', 'moonland', 'mars', 'spaceship', 'futurecity', 'sunkencity', 'virtual'])
 const FANTASY_IDS = new Set(['dreamland', 'castle', 'abovecloud', 'underwater', 'deepforest', 'maze', 'mansion', 'cave'])
+
+/** 屋内とも屋外とも言える場所。小物をしぼらない */
+const BOTH_IDS = new Set(['castle', 'mansion', 'church', 'ruins', 'village', 'stairs', 'engawa', 'oldhome', 'circus', 'ship', 'garage', 'dreamland', 'virtual', 'agency', 'onsen', 'amusement', 'tunnel'])
+/** 建物や街灯の無い場所 */
+const NATURE_IDS = new Set(['bamboo', 'tropics', 'northland', 'beach', 'sea', 'breakwater', 'island', 'underwater', 'lake', 'waterfall', 'mountain', 'forest', 'deepforest', 'meadow', 'flowerfield', 'ricefield', 'desert', 'snowfield', 'cave', 'abovecloud', 'space', 'moonland', 'mars', 'battlefield', 'garden', 'lighthouse', 'shrine', 'graveyard'])
+
+const INDOOR_LINE = /机|部屋|棚|床|ベッド|テーブル|カーテン|天井|ひざ掛け|椅子|カップ|皿|鏡台|化粧台|グラス|玄関|湯のみ|台所|食器|となりの席|レジ|畳|引き出し|洗面|電球|窓辺|廊下|こたつ|ソファ|枕|壁に|壁の|壁が|フック|暖炉|レコード|ピアノ|冷蔵庫|流し台|オーブン|時計の針/
+const OUTDOOR_LINE = /波が|波の|草の|空から|砂(?!時計)|海|道の|道を|道に|地平|雪が|川の|川面|落ち葉|水たまり|土手|電線|ブランコ|自転車|信号|街灯|通りを|並木|街の|ビルの/
+const TOWN_LINE = /建物|ビル|街の|街灯|信号|ネオン|電線|看板|自動販売機|車の|車が|道路|シャッター|店の|扉|ドア|窓|部屋/
+/** 家の中だけの小物。オフィスや教室に、台所や布団を映さない */
+const HOME_LINE = /台所|食器|玄関|こたつ|畳|枕|ベッド|鏡台|冷蔵庫|流し台/
+const HOME_IDS = new Set(['room', 'kitchen', 'window', 'attic', 'dorm', 'hotel', 'bath', 'schooltrip', 'hospital', 'infirmary'])
+
+/**
+ * その文に出てくる小物が、場所に合うか。駅のホームに机、竹林に窓、のような取り合わせを外す。
+ * その場所のために書いてある文は、いつでも使ってよい。
+ */
+export function suits(line: CutLine, place: Found): boolean {
+  if (place.motifs.some((m) => m.cuts.includes(line) || m.acts.includes(line))) return true
+  const ids = place.motifs.map((m) => m.id)
+  if (ids.some((id) => BOTH_IDS.has(id))) return true
+  // 辞書に無い場所は、名前の終わりで見分ける（「美容室」「写真館」）
+  const inside = isIndoor(place) || (ids.length === 0 && /(室|屋|店|館|ルーム|スタジオ|の中)$/.test(place.ja))
+  if (inside && HOME_LINE.test(line.ja) && !ids.some((id) => HOME_IDS.has(id))) return false
+  if (inside) return !OUTDOOR_LINE.test(line.ja) || /窓/.test(line.ja)
+  return !INDOOR_LINE.test(line.ja) && !(ids.some((id) => NATURE_IDS.has(id)) && TOWN_LINE.test(line.ja))
+}
 
 /** 屋根のある場所か。場面に合わない小物（屋上の机、部屋の波）を避けるために見る */
 export const isIndoor = (p: Found): boolean => p.motifs.some((m) => INDOOR_IDS.has(m.id))
@@ -62,6 +89,7 @@ const SCENE_OF: Record<string, string[]> = {
   bury: ['garden', 'park'], confess: ['rooftop', 'riverside', 'schoolyard'], practice: ['musicroom', 'riverside', 'room'], fishing: ['breakwater', 'riverside', 'lake'],
   clean: ['room', 'stairs'], florist: ['shotengai', 'garden'], bartender: ['bar'], farmer: ['ricefield', 'meadow'], carpenter: ['factory', 'village'],
   police: ['city', 'crossing'], photographer: ['riverside', 'footbridge'], king: ['castle'], nightworker: ['downtown', 'bar'], loner: ['room', 'window'],
+  mirror: ['room', 'hotel', 'theater'], athlete: ['circuit', 'riverside', 'road'],
   lipstick: ['room', 'hotel'], calendar: ['room', 'kitchen'], icecream: ['beach', 'park', 'konbini'], snow: ['park', 'station', 'snowfield'], rain: ['busstop', 'crossing', 'alley'],
 }
 
@@ -106,17 +134,21 @@ export function buildKit(input: MvIdeaInput): SongKit {
       && !m.keys.some((k) => k.length >= 2 && ex.isAvoided(k))
   }
   const choose = (ids: string[], n: number, kind: 'place' | 'prop' = 'place'): string => {
-    const open = ids.filter(usable)
+    const all = ids.filter(usable)
+    // 昼や朝の曲に、夜の街を仮に置かない
+    const day = ex.daytime ? all.filter((id) => motifById(id)?.time !== 'night') : all
+    const open = day.length > 0 ? day : all
     // 避けたい表現が多くて何も残らないときも止まらないように、どこにでもある物を最後の控えにする
     const last = kind === 'prop' ? ['lamp', 'clock', 'letter', 'door'] : ['road', 'room', 'window']
     return at(open.length > 0 ? open : last.filter(usable).length > 0 ? last.filter(usable) : last, n)
   }
 
   // 場所が書かれていないときは、拾ったものの近くから選ぶ（桜の曲なら桜の道や公園）。それも無ければジャンルから
-  const hinted = [...ex.nature, ...ex.acts, ...ex.props, ...ex.hero.motifs.map((m) => ({ motifs: [m] }))]
+  const hinted = [...ex.props, ...ex.nature, ...ex.acts, ...ex.hero.motifs.map((m) => ({ motifs: [m] }))]
     .flatMap((f) => f.motifs).flatMap((m) => [...m.near, ...(SCENE_OF[m.id] ?? [])]).filter((id) => motifById(id)?.kind === 'place')
   const p1 = ex.places[0] ?? fallbackFound(choose(hinted.length > 0 ? hinted : ex.genre.places, h + seed))
-  const p2 = ex.places.find((p) => p.id !== p1.id)
+  // 名前が出てきただけの場所（「文化祭の前の夜」）を、2つ目の舞台にはしない
+  const p2 = ex.places.find((p) => p.id !== p1.id && p.score >= 0.5)
     ?? fallbackFound(choose(contrastPlaces(p1, ex).filter((id) => id !== p1.id), (h >>> 3) + seed))
   // 小道具が無いときは、まず場所のそばにありそうな物から選ぶ（駅なら時計、喫茶店ならコーヒー）
   const nearProps = p1.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')
@@ -126,12 +158,12 @@ export function buildKit(input: MvIdeaInput): SongKit {
   // 曲の中に物が見つかっているときは、ジャンルの物を足さない。書いていない物が急に映ると、別の話に見える
   const spare2 = ex.props.length > 0 ? [...nearProps, ...prop.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')] : spare
   const prop2 = ex.props.find((p) => p.id !== prop.id)
-    ?? fallbackFound(choose([...spare2, 'clock', 'lamp'].filter((id) => id !== prop.id), (h >>> 7) + seed, 'prop'))
+    ?? fallbackFound(choose((spare2.some((id) => id !== prop.id) ? spare2 : ['clock', 'lamp']).filter((id) => id !== prop.id), (h >>> 7) + seed, 'prop'))
 
   const other = ex.others[0] ?? null
   // 場所を仮に置いたときは、その場所に合う時間にする（ネオン街なら夜）
   const own = /終電|花火|星空|流れ星/.test(input.description) ? 'night' as const
-    : ex.places.length === 0 ? p1.motifs.find((m) => m.time)?.time : undefined
+    : ex.places.length === 0 && !ex.daytime ? p1.motifs.find((m) => m.time)?.time : undefined
   const time: TimeSetting = ex.time.source === 'fallback' && own ? { ...TIMES[own], id: own, source: 'fallback', word: '' } : ex.time
   const timeEnd: TimeSetting = ex.timeEnd
     ?? { ...TIMES[NEXT_TIME[time.id]], id: NEXT_TIME[time.id], source: 'fallback', word: '' }
@@ -169,7 +201,9 @@ export const actsOf = (motifs: Motif[]): CutLine[] => motifs.flatMap((m) => m.ac
 
 /** 使ってよい最初の文を返す。無ければ予備 */
 export function firstFit(lines: CutLine[], time: TimeOfDay, k: SongKit, skip = 0, spare?: Line): Line {
-  const ok = lines.filter((l) => fits(l, time, k))
+  const open = lines.filter((l) => fits(l, time, k))
+  const here = open.filter((l) => suits(l, k.p1))
+  const ok = here.length > 0 ? here : open
   if (ok.length === 0) return spare ?? { ja: `${k.p1.short}に、光がゆっくり差していく`, en: `light slowly moves across ${k.p1.en}` }
   return at(ok, skip)
 }

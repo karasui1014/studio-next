@@ -31,6 +31,7 @@ for (const [ja, en] of [
   ['シンプルな私服1着', 'one simple casual outfit'],
   ['自然な表情、カメラ目線なし', 'natural expression, not looking at the camera'],
   ['主人公', 'the main character'],
+  ['主人公とはっきり見分けがつく服と髪型', 'clothes and a hairstyle clearly different from the main character'],
   ['実在の人物・有名人の顔', 'faces of real people or celebrities'],
   ['実在のロゴ・商標', 'real logos or trademarks'],
   ['読めない崩れた文字', 'garbled unreadable text'],

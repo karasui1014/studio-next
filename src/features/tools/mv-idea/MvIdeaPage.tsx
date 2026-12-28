@@ -7,7 +7,7 @@ import type { Song } from '@/core/storage/songs'
 import { useDraft } from '@/core/storage/draft'
 import { cn } from '@/core/ui/cn'
 import { ToolHeader, useReveal } from '../ui'
-import { copyShot, dropShot, fitToSong, sectionDrift, setShotSeconds, setShotText, swapShot } from './lib/edit'
+import { castOf, copyShot, dropShot, fitToSong, sectionDrift, setShotSeconds, setShotText, splitShot, swapShot } from './lib/edit'
 import { editPlan, expandConcept, generateResult, rerollShot } from './lib/generate'
 import { removeNames } from './lib/names'
 import { motifLabel } from './lib/motifPick'
@@ -214,7 +214,12 @@ export function MvIdeaPage() {
       const turn = (run.turns[id] ?? 0) + 1
       edit({ detail: rerollShot(run.input, detail, conceptOf(run), id, turn) }, `${label(s)}を別の場面にしました`, { ...run.turns, [id]: turn })
     },
-    text: (id, text) => {
+    split: (ids, maxSec) => {
+      if (!detail) return
+      const names = detail.shots.filter((s) => ids.includes(s.id)).map(label)
+      edit({ shots: ids.reduce((shots, id) => splitShot(shots, id, maxSec), detail.shots) }, `${names.join('・')}を、${maxSec}秒までのカットに分けました`)
+    },
+    text: (id, text, cast) => {
       const s = detail?.shots.find((x) => x.id === id)
       if (!detail || !s) return
       // 手で書いた文からも、作家名や作品名を外す（歌詞は利用者の作品なので変えない）
@@ -225,7 +230,7 @@ export function MvIdeaPage() {
         done.names.forEach((n) => names.add(n))
         return [k, done.text]
       }))
-      edit({ shots: setShotText(detail.shots, id, safe) }, `${label(s)}の文を直しました${names.size > 0 ? `（「${[...names].join('」「')}」は、人や作品の名前なので外しました）` : ''}`)
+      edit({ shots: setShotText(detail.shots, id, safe, castOf(detail), cast) }, `${label(s)}の文を直しました${names.size > 0 ? `（「${[...names].join('」「')}」は、人や作品の名前なので外しました）` : ''}`)
     },
   }
 
@@ -347,7 +352,7 @@ export function MvIdeaPage() {
                 )}
 
                 <MotifTags
-                  found={found} missing={run.result.missing ?? []} off={offShown}
+                  found={found} missing={run.result.missing ?? []} guesses={run.result.guesses ?? []} off={offShown}
                   onRemove={removeMotif}
                   onRestore={(id) => again({ motifOff: motifOff.filter((x) => x !== id) })}
                   onAdd={(id) => again({ motifOn: [...motifOn.filter((x) => x !== id), id], motifOff: motifOff.filter((x) => x !== id) })}

@@ -111,9 +111,9 @@ export const VIDEO_MODELS: VideoModel[] = [
     name: 'DomoAI 2.6',
     minSec: 4, maxSec: 15,
     singing: 'unknown', singingNote: '歌わせるなら DomoAI の Talking Avatar（最長60秒）が合います',
-    refs: null,
-    where: 'DomoAI（Image to Video）',
-    note: '1枚の絵を動かすときの標準。音もつきます',
+    refs: 12,
+    where: 'DomoAI（Omni Reference の DomoAI 2.6 R2V・Image to Video）',
+    note: 'まとめ用のプロンプトは、Omni Reference の「DomoAI 2.6 R2V」に参照画像といっしょに渡します。Image to Video なら、絵を1枚と「画像から動画にする用」を渡します',
     sourceUrl: 'https://www.domoai.app/',
   },
   {

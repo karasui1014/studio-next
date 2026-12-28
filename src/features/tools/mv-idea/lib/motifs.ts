@@ -68,8 +68,28 @@ function standsAlone(text: string, at: number, key: string): boolean {
   return true
 }
 
+/** 別の言葉の中に、辞書の言葉がまるごと入っているもの（「短パン」は焼きたてのパンではない） */
+const OTHER_WORDS = /短パン|海パン|綿パン|バタフライピー|ラジオ体操|見舞い?|振る舞い?|仕舞い?/g
+
+/** 舞うのが自然の物なら、人の踊りではない（「雪が舞う」「桜の舞う」「舞う花びら」） */
+const FLUTTERS = '雪|桜|さくら|サクラ|花|花びら|花吹雪|葉|落ち葉|木の葉|紙|紙片|砂|羽|羽根|蝶|ちょう|ちょうちょ|ほこり|灰|火の粉|光|風|塵|綿毛|シャボン玉|鳥'
+const FLUTTER_BEFORE = new RegExp(`(${FLUTTERS})たち?$|(${FLUTTERS})$`)
+const FLUTTER_AFTER = new RegExp(`^(${FLUTTERS})`)
+function flutters(text: string, at: number, key: string): boolean {
+  if (!/^舞[ういっえ]/.test(key)) return false
+  const clause = text.slice(Math.max(0, at - 20), at).split(/[、。,.\n\s]/).pop() ?? ''
+  const subject = clause.match(/^(.*)[がはもの][^がはもの]*$/)?.[1] ?? clause
+  return FLUTTER_BEFORE.test(subject) || FLUTTER_AFTER.test(text.slice(at + key.length))
+}
+
+/** 「女騎士」「若侍」の、立場の前につく1字 */
+export const PERSON_PREFIX = /(?:^|[^一-龯々])([女男若老新])$/
+
 /** 「海のない街」のように、無いと書かれているもの */
 const ABSENT = /^(の|が|は|も)?(ない|無い|無き|なき)/
+
+/** 「教室に行けない」「故郷へ帰れない」のように、いまはいない場所だと分かる言い方 */
+export const OUT_OF_REACH = /^(の中)?(に|へ|には|へは|まで)?(は|も)?(もう|まだ)?(行け|行か|入れ|入ら|戻れ|戻ら|帰れ|帰ら|通え|通わ|いられ|いなく|出られ|たどり着け|着け|近づけ)(ない|なかった|なく|ず|ません)/
 
 export interface MotifMatch {
   motif: Motif
@@ -86,19 +106,24 @@ export function matchMotifs(text: string): MotifMatch[] {
   const lower = source.toLowerCase()
   const used = new Uint8Array(source.length)
   const out: MotifMatch[] = []
+  for (const m of source.matchAll(OTHER_WORDS)) used.fill(1, m.index, m.index + m[0].length)
   for (const { key, motif } of KEY_TABLE) {
     const needle = key.toLowerCase()
     let at = lower.indexOf(needle)
     while (at !== -1) {
       let free = true
       for (let i = at; i < at + needle.length; i++) if (used[i]) { free = false; break }
-      if (free && standsAlone(source, at, key)) {
+      const alone = standsAlone(source, at, key)
+        || (motif.kind === 'who' && key.length === 1 && PERSON_PREFIX.test(source.slice(Math.max(0, at - 2), at)) && !isKanji(source[at + 1] ?? ''))
+      if (free && alone && !flutters(source, at, key)) {
         for (let i = at; i < at + needle.length; i++) used[i] = 1
         out.push({
           motif,
           word: source.slice(at, at + needle.length),
           index: at,
-          absent: ABSENT.test(source.slice(at + needle.length, at + needle.length + 4)),
+          absent: ABSENT.test(source.slice(at + needle.length, at + needle.length + 4))
+            // 「教室に行けない」「故郷へ帰れない」の場所は、いまいる所ではない
+            || (motif.kind === 'place' && OUT_OF_REACH.test(source.slice(at + needle.length, at + needle.length + 14))),
         })
       }
       at = lower.indexOf(needle, at + 1)

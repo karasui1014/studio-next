@@ -13,10 +13,12 @@ const KINDS = Object.keys(KIND_LABEL) as MvEvidence['kind'][]
  * 規則で拾っているので、取り違えることがある。違うものは外し、足りないものは足せるようにする。
  */
 export function MotifTags({
-  found, missing, off, onRemove, onRestore, onAdd, onWriteMore,
+  found, missing, guesses, off, onRemove, onRestore, onAdd, onWriteMore,
 }: {
   found: MvEvidence[]
   missing: string[]
+  /** 曲に書いていないので、仮に置いた場所や物 */
+  guesses: MvEvidence[]
   /** 外したものの id */
   off: string[]
   onRemove: (item: MvEvidence) => void
@@ -28,7 +30,7 @@ export function MotifTags({
   const [adding, setAdding] = useState(false)
   const [kind, setKind] = useState<MvEvidence['kind']>('place')
   const [word, setWord] = useState('')
-  const used = useMemo(() => new Set([...found.map((f) => f.id), ...off]), [found, off])
+  const used = useMemo(() => new Set([...found.map((f) => f.id), ...guesses.map((f) => f.id), ...off]), [found, guesses, off])
   const options = useMemo(() => (adding ? searchMotifs(word, kind, used) : []), [adding, word, kind, used])
 
   return (
@@ -71,10 +73,27 @@ export function MotifTags({
         </Notice>
       )}
 
-      {found.length > 0 && missing.length > 0 && (
+      {(guesses.length > 0 || (found.length > 0 && missing.length > 0)) && (
         <div className="mt-3 rounded-lg bg-muted/60 px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
           <p className="font-semibold text-foreground">仮に決めている所</p>
-          <ul className="mt-0.5 space-y-0.5">{missing.map((m) => <li key={m}>・{m}</li>)}</ul>
+          {guesses.length > 0 && (
+            <>
+              <p className="mt-0.5">曲に書いていないので、仮に置いたものです。×を押すと、別のものに替わります。</p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {guesses.map((f) => (
+                  <li key={f.id} className="inline-flex min-h-[44px] items-center rounded-full border border-dashed border-border bg-card pl-3 text-[12.5px]">
+                    <span className="mr-1.5 text-[10.5px]">{KIND_LABEL[f.kind]}</span>
+                    <span className="font-semibold text-foreground">{f.label}</span>
+                    <button type="button" onClick={() => onRemove(f)} aria-label={`仮の「${f.label}」を別のものに替える`}
+                      className="grid h-11 w-10 place-items-center rounded-full hover:text-destructive">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {found.length > 0 && missing.length > 0 && <ul className="mt-2 space-y-0.5">{missing.map((m) => <li key={m}>・{m}</li>)}</ul>}
         </div>
       )}
 

@@ -3,7 +3,7 @@ import { MATERIALS, MEMORY_LIGHT, type Device, type KeyBeats } from './devices'
 import { TIMES, hashText, type Found } from './extract'
 import { MOTIFS, motifById, type CutLine, type Line, type Motif, type TimeOfDay } from './motifs'
 import { CAMERA_MOVES as M, COMPOSITIONS as C, type Phrase } from './phrases'
-import { fits, isIndoor, offHours, type SongKit } from './songKit'
+import { fits, offHours, suits, type SongKit } from './songKit'
 import { assignLyrics, type Block } from './timeline'
 import type { MvApproach, MvConsistency, MvShot, MvSubject, MvWords } from './types'
 
@@ -135,6 +135,8 @@ interface Option {
   motif?: Motif
   /** 主役ではない人のカット */
   member?: SongKit['other']
+  /** どの曲にも合う景色（時刻の景色、ジャンルによくある小物）。使いすぎると、別の曲と同じ映像になる */
+  common?: boolean
 }
 
 /** 時間帯そのものを見せるカット（朝焼け、伸びる影など）。クリスマスや誕生日は、曲に出てきたときだけ使う */
@@ -148,8 +150,8 @@ function optionsWithoutPeople(k: SongKit, place: Found, d: Device, time: TimeOfD
     return [...own, ...light]
   }
   const out: Option[] = []
-  const add = (motifs: Motif[], source: Source, weight: number) => {
-    for (const m of motifs) for (const line of m.cuts) out.push({ line, source, weight, motif: m })
+  const add = (motifs: Motif[], source: Source, weight: number, common = false) => {
+    for (const m of motifs) for (const line of m.cuts) out.push({ line, source, weight, motif: m, common })
   }
   add(place.motifs, 'place', 3)
   for (const [i, p] of k.props.slice(0, 5).entries()) add(p.motifs, 'prop', 3.2 - i * 0.3)
@@ -165,11 +167,11 @@ function optionsWithoutPeople(k: SongKit, place: Found, d: Device, time: TimeOfD
     if (m && m.kind !== 'who' && m.kind !== 'act' && !m.weather) add([m], 'near', 0.9)
   }
   // 長い曲で同じカットばかりにならないように、時間帯の景色と、ジャンルによくある小物を控えに置く
-  add(TIME_MOTIFS.filter((m) => m.time === time), 'nature', 1.2)
+  add(TIME_MOTIFS.filter((m) => m.time === time), 'nature', 0.9, true)
   for (const id of k.ex.genre.props) {
     const m = motifById(id)
     // 書いていない傘が急に映ると、雨の話に見えるので、雨の曲だけにする
-    if (m && (id !== 'umbrella' || k.ex.weather === 'rain') && !out.some((o) => o.motif?.id === id)) add([m], 'near', 0.3)
+    if (m && (id !== 'umbrella' || k.ex.weather === 'rain') && !out.some((o) => o.motif?.id === id)) add([m], 'near', 0.3, true)
   }
   return out
 }
@@ -208,7 +210,7 @@ const AGAIN: Line[] = [
 
 const FACE = /顔|目を|目が|まばたき|口を|笑|にら|息を|表情|うなず|ほほ|泣|つぶや|にっこり/
 const HANDS = /手を|手の|手で|指|にぎ|なで|ふれ|触|つか|ページ|むすぶ|結ぶ|弾|書|開け|持ち上げ|そそ|まぜ|ならべ|並べる|めく/
-const MOVING = /走|歩[いくきけ]|かけ上|駆|上って|のぼ|下り|飛[びぶ]|とびは|跳|こぐ|こい|進む|通りすぎ|通る|入って|出て|おど|踊|抜け|追い|すべ|泳/
+const MOVING = /走|歩[いくきけ]|かけ上|駆|上って|のぼ|下り|飛[びぶ]|とびは|跳|こぐ|こい|進む|通りすぎ|通る|入って|出て|おど|踊|抜け|追い|すべ|泳|ふみ出|ふみこ|つめよ/
 /** 画面の外へ出ていく動き。終わりの状態を変えるために分けて見る */
 const LEAVING = /(ていく|走る|走りだす|抜ける|通る|歩く|進む|かけ上がる|歩きだす)$/
 /** 最後の動きだけを見る。「坂道を下りながら、海のほうを見る」は、見る動き */
@@ -216,10 +218,6 @@ const lastMove = (ja: string) => ja.split('、').pop() ?? ja
 const SKY = /空|星|月|雲|花火|太陽|朝日|夕日|にじ|虹|見上げ|天井|頭上/
 const WIDE = /全景|街|海|波|遠く|並|地平|水平|広|森|山|道|列|車|電車|列車|客席|校庭|町|景色|ビル|群れ|全体|草原|雪原|砂/
 const SMALL = /すみ|手前|角が|ふち|しずく|粒|ガラス|机|テーブル|皿|カップ|グラス|針|ボタン|ページ|足跡|くつ|靴|床|影だけ|ひとつ|1つ|1本|1枚|糸|弦|紙|鍵|湯気|画面|鏡|カード|手すり|イス|椅子|花びら|リボン|キーホルダー|盤|レコード|灯りがひとつ|湯のみ|弁当|傘|本が|箱|びん|切符|時計|ロープ|泡|アイス|くだもの|パン|ろうそく/
-/** 屋内だけ・屋外だけに合う小物 */
-const INDOOR_ONLY = /机|部屋|棚|床|壁|ベッド|テーブル|カーテン|天井|柱|ひざ掛け|椅子|カップ|皿|鏡台|化粧台|グラス|玄関|湯のみ/
-const OUTDOOR_ONLY = /波が|波の|草の|空から|砂|海|道の|地平|雪が|川の|落ち葉|水たまり/
-
 interface Look { comps: Phrase[]; cams: Phrase[] }
 
 const NO_FACE = new Set(['hands'])
@@ -322,6 +320,14 @@ const ENDS = {
   ],
 } as const
 
+/** 動きに合う、カットの終わりの状態 */
+export function endsFor(action: string, who: 'none' | 'human' | 'animal', o: { last?: boolean; singing?: boolean } = {}): readonly Line[] {
+  if (who === 'none') return ENDS.thing
+  if (who === 'animal') return ENDS.animal
+  if (LEAVING.test(action) && !o.last) return ENDS.moving
+  return FACE.test(action) || o.singing ? ENDS.face : ENDS.human
+}
+
 /** AIが崩しやすいもの。運営者が実際の制作で失敗したものだけを入れる */
 const CAUTIONS: [RegExp, string][] = [
   [/涙|泣/, '涙は崩れやすいところです。「目がうるむ」までにして、こぼれる所は見せないと安定します'],
@@ -420,6 +426,9 @@ export function buildShotList(plan: CutPlan): MvShot[] {
   let repeats = 0
   let sung = 0
   let sungHere = 0
+  let common = 0
+  // 演技は、カットの番号ではなく「何人目の人物カットか」で回す。番号で回すと、1つおきの人物カットに同じ演技が並ぶ
+  let turn = 0
   let lastBlock = -1
   // 見せ場と最後の場面は、ほかの所で先に見せない
   usedLine.set(beats.climax.ja, 2)
@@ -439,13 +448,15 @@ export function buildShotList(plan: CutPlan): MvShot[] {
     const human = slot.human
     const peak = slot.role === 'peak'
     const takeFrom = (options: Option[], salt: string): Option => {
-      let best = options[0]
+      const open = options.filter((o) => fits(o.line, time, k))
+      // 場所に合わない小物（駅のホームの机など）は、点を下げるのではなく候補から外す
+      const here = open.filter((o) => suits(o.line, place))
+      const pool = here.length > 0 ? here : open
+      let best = pool[0] ?? options[0]
       let bestScore = -Infinity
-      for (const o of options) {
-        if (!fits(o.line, time, k)) continue
+      for (const o of pool) {
         const uses = usedLine.get(o.line.ja) ?? 0
-        const odd = o.source === 'place' ? 0
-          : (isIndoor(place) ? OUTDOOR_ONLY : INDOOR_ONLY).test(o.line.ja) ? (o.source === 'who' ? 1 : 2.6) : 0
+        const odd = o.common ? common * 2.5 : 0
         const winter = k.ex.weather === 'snow' && /草|落ち葉|花|虫|セミ|波/.test(o.line.ja) ? 3 : 0
         // 仮に置いた場所では、小道具の動きがちぐはぐになりやすい（道の真ん中でストローを回す、など）
         const away = human && o.source === 'prop' && place.source === 'fallback' && place.id !== k.p1.id ? 2.5 : 0
@@ -485,6 +496,7 @@ export function buildShotList(plan: CutPlan): MvShot[] {
     if (uses > 0 && slot.role === 'plain' && !singing && d.approach !== 'abstract') again = AGAIN[(repeats++ + (k.h % 4)) % AGAIN.length]
     usedLine.set(chosen.line.ja, slot.role === 'open' ? 2 : uses + 1)
     prevSource = chosen.source
+    if (chosen.common) common++
 
     const look = lookFor({ line: chosen.line, human, role: slot.role, source: chosen.source, approach: d.approach, deviceId: d.id, chorus, small: isSmall(chosen) })
     let comp: Phrase
@@ -518,7 +530,7 @@ export function buildShotList(plan: CutPlan): MvShot[] {
       singing: singing || undefined,
       ...describe({
         k, d, line: chosen.line, source: chosen.source, motif: chosen.motif, member: chosen.member ?? null,
-        human: slot.human, peak: slot.role === 'peak', last: slot.role === 'end', singing, again, place, time, light, comp, cam, salt: i,
+        human: slot.human, peak: slot.role === 'peak', last: slot.role === 'end', singing, again, place, time, light, comp, cam, salt: i, turn: human ? turn++ : 0,
       }),
     })
   })
@@ -543,6 +555,8 @@ interface Described {
   comp: Phrase
   cam: Phrase
   salt: number
+  /** 何人目の人物カットか。演技を順に回すために使う */
+  turn: number
 }
 
 /** 選んだ場面・構図・カメラを、日本語と英語の組にしてショットの項目へ書き出す */
@@ -555,10 +569,7 @@ function describe(o: Described) {
   const bodyJa = human && !quote ? `${who.short}が、${line.ja}` : line.ja
   const bodyEn = human && !quote ? `${who.en} ${line.en}` : line.en
   const abstract = d.approach === 'abstract'
-  const endPool: readonly Line[] = !human ? ENDS.thing
-    : who.creature ? ENDS.animal
-      : LEAVING.test(line.ja) && !o.last ? ENDS.moving
-        : FACE.test(line.ja) || o.singing ? ENDS.face : ENDS.human
+  const endPool = endsFor(line.ja, !human ? 'none' : who.creature ? 'animal' : 'human', { last: o.last, singing: o.singing })
   const subject: MvSubject = abstract ? 'abstract'
     : human ? (who.creature ? 'animal' : 'human')
       : o.source === 'prop' || o.source === 'who' ? 'object' : 'place'
@@ -575,7 +586,7 @@ function describe(o: Described) {
       : { ja: `${o.place.ja}（${TIMES[o.time].ja}）`, en: `${o.place.en}, ${TIMES[o.time].en}` }),
     light: put(o.light),
     lens: abstract ? undefined : put(lensFor(o.comp.ja)),
-    acting: human && !o.singing && !who.creature && !NO_FACE.has(d.id) ? put(actingFor(k, o.salt)) : undefined,
+    acting: human && !o.singing && !who.creature && !NO_FACE.has(d.id) ? put(actingFor(k, line, o.comp.ja, o.turn)) : undefined,
     endState: put(endPool[o.salt % endPool.length]),
     subject,
     cautions: cautionsFor(line.ja, abstract || o.singing ? '' : o.place.short),
@@ -594,7 +605,7 @@ export function rerollCut(k: SongKit, d: Device, shots: MvShot[], index: number,
   const chorus = (shot.block ?? '').includes('サビ')
   const used = new Set(shots.map((s) => s.subjectMove))
   const options = (human ? optionsWithHero(k, place, chorus, d) : optionsWithoutPeople(k, place, d, time))
-    .filter((o) => fits(o.line, time, k) && o.line.ja !== shot.subjectMove)
+    .filter((o) => fits(o.line, time, k) && suits(o.line, place) && o.line.ja !== shot.subjectMove)
     .sort((a, b) => Number(used.has(a.line.ja)) - Number(used.has(b.line.ja)) || b.weight - a.weight)
   const n = Math.max(0, turn - 1)
   const pick = options[n % Math.max(1, Math.min(options.length, 12))]
@@ -613,14 +624,55 @@ export function rerollCut(k: SongKit, d: Device, shots: MvShot[], index: number,
       k, d, line: pick.line, source: pick.source, motif: pick.motif, member: pick.member ?? null, human,
       peak: shot.scene.startsWith('見せ場:'), last: index === shots.length - 1, singing: false, again: null, place, time,
       light: { ja: shot.light, en: shot.en?.[shot.light] ?? shot.light },
-      comp: choose(look.comps, 'composition'), cam: choose(look.cams, 'cameraMove'), salt: index + n,
+      comp: choose(look.comps, 'composition'), cam: choose(look.cams, 'cameraMove'), salt: index + n, turn: index + n,
     }),
   }
 }
 
-const actingFor = (k: SongKit, i: number): Line => {
-  const plays = [...k.mood.plays, ...(k.mood2?.plays ?? [])]
-  return plays[(i + k.h) % plays.length]
+/** 顔が見えるカットの演技。どの感情にも合うものだけ */
+const FACE_PLAYS: Line[] = [
+  { ja: '視線だけが先に動き、顔があとから続く', en: 'the eyes move first and the face follows' },
+  { ja: 'くちびるを軽く結んでから、ゆるめる', en: 'presses the lips together lightly, then relaxes them' },
+  { ja: 'まばたきを二度。そのあと、ゆっくり息をはく', en: 'blinks twice, then slowly breathes out' },
+  { ja: '息を吸って、肩がほんの少し上がる', en: 'breathes in, the shoulders rising slightly' },
+]
+/** 歩く・走るカットの演技。顔ではなく、体の重さと速さで見せる */
+const MOVE_PLAYS: Line[] = [
+  { ja: '足で地面をおして、体の重みを前へ移す', en: 'pushes off the ground, the weight shifting forward' },
+  { ja: '髪と服のすそが、少しおくれてついてくる', en: 'the hair and hem follow a moment behind the body' },
+  { ja: '動きだしはゆっくり、途中から自然な速さになる', en: 'starts slowly, then settles into a natural speed' },
+  { ja: '腕の力をぬいて、動きに合わせてゆらす', en: 'the arms hang loose and sway with the movement' },
+]
+/** 後ろ姿や遠くの人の演技。表情は見えないので書かない */
+const BACK_PLAYS: Line[] = [
+  { ja: '肩が、息に合わせて小さく上下する', en: 'the shoulders rise and fall slightly with each breath' },
+  { ja: '髪と服だけが、空気の流れで少しゆれる', en: 'only the hair and clothes stir a little in the air' },
+  { ja: '背すじが、ゆっくりのびる', en: 'the back slowly straightens' },
+  { ja: '頭の向きが、少しだけ変わる', en: 'the head turns only slightly' },
+]
+/** 手元だけのカットの演技 */
+const HAND_PLAYS: Line[] = [
+  { ja: '指先に力を入れず、そっと動かす', en: 'the fingers move gently, without tension' },
+  { ja: '動きの終わりで、手が一瞬だけ止まる', en: 'the hand pauses for an instant at the end of the movement' },
+]
+const FACE_HIDDEN = new Set<string>([C.backView.ja, C.smallFigure.ja, C.silhouetteLong.ja, C.sideTrack.ja, C.longLonely.ja, C.scenery.ja, C.wideEstablish.ja, C.birdsEye.ja, C.topDown.ja, C.roomWide.ja, C.fixedWide.ja])
+const HANDS_COMPS = new Set<string>([C.handsOnly.ja, C.handsDetail.ja])
+
+/** 演技の種類。動きと構図のどちらかが変わって種類が変わったら、演技も選び直す */
+export const playKind = (action: string, comp: string): 'hands' | 'move' | 'back' | 'face' =>
+  HANDS_COMPS.has(comp) ? 'hands' : MOVING.test(lastMove(action)) ? 'move' : FACE_HIDDEN.has(comp) ? 'back' : 'face'
+
+/** 動きと構図に合う演技だけの一覧。歩きながら「すぐには動かない」、後ろ姿で「目もとがゆるむ」を出さない */
+export function playsFor(action: string, comp: string, mood: Line[] = []): Line[] {
+  const kind = playKind(action, comp)
+  if (kind !== 'face') return { hands: HAND_PLAYS, move: MOVE_PLAYS, back: BACK_PLAYS }[kind]
+  // 感情ごとの演技と、どの曲にも合う演技を、かわるがわる使う
+  return FACE_PLAYS.flatMap((p, i) => (mood[i] ? [mood[i], p] : [p]))
+}
+
+const actingFor = (k: SongKit, line: Line, comp: string, turn: number): Line => {
+  const plays = playsFor(line.ja, comp, [...k.mood.plays, ...(k.mood2?.plays ?? [])])
+  return plays[(turn + k.h) % plays.length]
 }
 
 function canSing(k: SongKit, d: Device): boolean {

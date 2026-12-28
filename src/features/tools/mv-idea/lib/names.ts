@@ -11,6 +11,8 @@ interface StyleConversion {
   names: string[]
   /** 置き換え後の一般要素(日本語) */
   elements: string
+  /** 「◯◯が歌う」のように、登場する人や物として書かれたときの言いかえ。名前だけ抜くと文が壊れるため */
+  stand?: string
 }
 
 const STYLE_CONVERSIONS: StyleConversion[] = [
@@ -29,13 +31,14 @@ const STYLE_CONVERSIONS: StyleConversion[] = [
   { names: ['フィンチャー'], elements: '緑や黄色に転んだ暗い色調、正確に固定されたカメラワーク、影の多い光、速すぎない編集速度' },
   { names: ['タランティーノ'], elements: 'ビビッドな色、トランクショットなど遊びのある構図、レトロな時代感、会話主体の長回し編集速度' },
   { names: ['A24'], elements: '自然光中心の淡い色、フィルムグレインの質感、余白の多い構図、ゆったりした編集速度' },
-  { names: ['ウォルト・ディズニー', 'ディズニー'], elements: '大きく表情豊かなキャラクター表現、宝石のような明るい色、なめらかな動き、おとぎ話の時代感' },
+  { names: ['ディズニーランド', 'ディズニーシー', 'ウォルト・ディズニー', 'ディズニー'], elements: '大きく表情豊かなキャラクター表現、宝石のような明るい色、なめらかな動き、おとぎ話の時代感' },
   { names: ['ピクサー'], elements: 'つやのある3DCGの質感、丸みのあるキャラクター表現、暖かい光、奥行きのある構図' },
   { names: ['鬼滅の刃', '鬼滅'], elements: '太い筆の線の効果、水や炎のうねる動き、和装のキャラクター表現、夜の濃い色' },
   { names: ['呪術廻戦', 'チェンソーマン'], elements: '太く荒い線、暗い色調、広角の構図、緩急の強い編集速度' },
-  { names: ['ガンダム'], elements: '重さのある機械の動き、宇宙の暗い背景、見上げるローアングル構図' },
-  { names: ['ピカチュウ', 'ポケモン', 'ポケットモンスター'], elements: '丸く親しみやすい生きものの表現、明るい原色、草原や森の広い背景' },
-  { names: ['ドラえもん'], elements: '丸い線、平らで明るい色、昭和の住宅街の時代感' },
+  { names: ['ガンダム'], elements: '重さのある機械の動き、宇宙の暗い背景、見上げるローアングル構図', stand: '大きなロボット' },
+  { names: ['ピカチュウ', 'ポケモン', 'ポケットモンスター'], elements: '丸く親しみやすい生きものの表現、明るい原色、草原や森の広い背景', stand: '小さな生きもの' },
+  { names: ['初音ミク', '鏡音リン', '鏡音レン', '巡音ルカ', '重音テト', '結月ゆかり', '音街ウナ', '可不'], elements: '電子的な光の色、近未来のステージ、細い線のきらめき', stand: '歌い手' },
+  { names: ['ドラえもん'], elements: '丸い線、平らで明るい色、昭和の住宅街の時代感', stand: '丸いロボット' },
 ]
 
 /** 「〇〇風」と書いても、特定の人や作品を指さない英語（様式・機材・ジャンルの名前） */
@@ -47,7 +50,7 @@ function escapeRegExp(s: string): string {
 }
 
 /** 「〇〇風」「〇〇っぽい」などの語尾ごと当てる */
-const TAIL = '(監督|さん|作品|映画|アニメ)?(風の|風な|風|調の|調|っぽい|っぽく|のような|のように|みたいな|みたいに|系の|系)?'
+const TAIL = '(監督|さん|作品|映画|アニメ)?(風の|風な|風|調の|調|っぽい|っぽく|のような|のように|みたいな|みたいに|系の|系|似の|に似た)?'
 
 function patternOf(name: string): RegExp {
   // 「エヴァ」が「エヴァーグリーン」に当たらないように、長音が続くときは外す
@@ -80,7 +83,7 @@ function liftNames(text: string): { text: string; found: { name: string; element
       const pattern = patternOf(name)
       if (!pattern.test(out)) continue
       pattern.lastIndex = 0
-      out = out.replace(pattern, '')
+      out = out.replace(pattern, (all) => (conv.stand && all === name ? conv.stand : ''))
       if (!found.some((f) => f.elements === conv.elements)) found.push({ name, elements: conv.elements })
     }
   }
@@ -94,6 +97,8 @@ function liftNames(text: string): { text: string; found: { name: string; element
     out = out
       .replace(/^[\s、,・の]+|[\s、,・]+$/g, '')
       .replace(/([、,])\s*[、,]+/g, '$1')
+      // 名前を抜いたあとに残った「の森」「が歌う」の、宙に浮いた助詞を外す
+      .replace(/(^|[、。\n])\s*[のがはをにとで](?=[一-龯ァ-ヴ])/g, '$1')
       .replace(/[  ]{2,}/g, ' ')
   }
   return { text: out, found }

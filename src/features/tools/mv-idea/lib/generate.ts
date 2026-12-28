@@ -116,8 +116,10 @@ function chorusText(k: SongKit, d: Device, b: KeyBeats): string {
 }
 
 function endingText(k: SongKit, d: Device, b: KeyBeats): string {
-  const told = b.toldEnd && !b.end.ja.startsWith('「') ? `（説明の「${b.toldEnd}」の場面）` : ''
-  return `${b.endText}${told}。${d.endTail(k)}`
+  const told = !b.toldEnd || b.end.ja.startsWith('「') ? ''
+    : b.toldEnd.includes(b.end.ja) ? '（説明に書いてある終わり方）' : `（説明の「${b.toldEnd}」の場面）`
+  // 説明に書いた終わり方のときは、仕掛けの決まり文句（「まだマイクのそばにいる」など）と食いちがうので足さない
+  return `${b.endText}${told}。${b.toldEnd ? '冒頭と同じ構図で終わる' : d.endTail(k)}`
 }
 
 /** 第1段階: 方向性の異なる3案を生成する */
@@ -572,11 +574,13 @@ export function regenerateShot(
 }
 
 /** この曲から拾ったものを、画面の札の形で返す（案を出す前の確認にも使える） */
-export function readSong(input: MvIdeaInput): { found: MvEvidence[]; missing: string[] } {
+export function readSong(input: MvIdeaInput): { found: MvEvidence[]; missing: string[]; guesses: MvEvidence[] } {
   const k = buildKit(prepare(input).input)
   return {
     found: k.ex.evidence.map((e) => ({ id: e.id, kind: e.kind, label: e.label, sourceLabel: SOURCE_LABEL[e.source], word: e.word })),
     missing: k.ex.missing,
+    guesses: [k.p1, k.p2, k.prop, k.prop2].filter((f, i, all) => f.source === 'fallback' && all.findIndex((x) => x.id === f.id) === i)
+      .map((f) => ({ id: f.id, kind: f.kind as MvEvidence['kind'], label: f.ja, sourceLabel: SOURCE_LABEL.fallback, word: '' })),
   }
 }
 

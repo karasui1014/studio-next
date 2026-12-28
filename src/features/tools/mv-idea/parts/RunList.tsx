@@ -3,7 +3,7 @@ import { FolderOpen, Trash2 } from 'lucide-react'
 import { cn } from '@/core/ui/cn'
 import { formatJst } from '../lib/export'
 import { MAX_RUNS, oldEditedRuns, type MvRunSummary } from '../lib/runs'
-import { buttonClass, Fold, Notice } from './common'
+import { accentText, buttonClass, Fold, Notice } from './common'
 
 /** 前に作った企画。続きから開ける・消せる */
 export function RunList({
@@ -39,7 +39,7 @@ export function RunList({
                 </p>
               </div>
               {r.id === currentId ? (
-                <span className="shrink-0 text-[11.5px] font-semibold text-primary">表示中</span>
+                <span className={cn('shrink-0 text-[11.5px] font-semibold', accentText)}>表示中</span>
               ) : (
                 <button type="button" className={cn(buttonClass, 'shrink-0')} onClick={() => onOpen(r.id)}><FolderOpen className="h-3.5 w-3.5" />開く</button>
               )}

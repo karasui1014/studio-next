@@ -1,7 +1,7 @@
 import { STYLES, findGenre, findStyle, type GenreFamily } from './genres'
 import { parseLyrics, type ParsedLyrics } from './lyrics'
 import { MOODS, findMoods, moodById, type Mood } from './moods'
-import { matchMotifs, motifById, type Line, type Motif, type MotifMatch, type TimeOfDay } from './motifs'
+import { matchMotifs, motifById, OUT_OF_REACH, PERSON_PREFIX, type Line, type Motif, type MotifMatch, type TimeOfDay } from './motifs'
 import type { MvIdeaInput } from './types'
 
 /**
@@ -74,6 +74,8 @@ export interface Extraction {
   nature: Found[]
   acts: Found[]
   time: TimeSetting
+  /** 時刻は書いていないが、昼の話だと分かる（「晴れの日」「昼寝」） */
+  daytime: boolean
   /** 文の終わりに別の時間が出てくるとき（夜→夜明け） */
   timeEnd: TimeSetting | null
   weather: 'rain' | 'snow' | null
@@ -169,9 +171,12 @@ function modifierBefore(text: string, at: number, max = 14): string {
   const chunk = head.split(/[、。，．,.!！?？\n\s\u3000「」『』()（）・/]/).pop() ?? ''
   if (!chunk) return ''
   if (chunk.endsWith('の')) {
+    // 「雨の日の」「冬の朝の」は、ひとかたまりで1つの言葉。「日の図書館」にしない
+    const day = chunk.match(/((?:晴れ|くもり|曇り|休み|祭り|別れ|始まり|はじまり|終わり|[一-龯々]{1,4}|[ァ-ヴー]{2,8})の(?:日|夜|朝|昼|午後|夕方|夕暮れ)の)$/)?.[1]
+    if (day && day.length <= max) return day
     // 「…してくれた港町の」から「港町の」だけを取る。ひらがなは、決まった言い方だけ
     const noun = chunk.match(/([一-龯々ァ-ヴーA-Za-z0-9]{1,8}の|いつもの|あの日の|ふたりの|だれかの|誰かの|はじめての|さいごの)$/)?.[1] ?? ''
-    return /^(人|事|時|方|間|中|前|後|上|下|曲|歌)の$/.test(noun) ? '' : noun.length <= max ? noun : ''
+    return /^(人|事|時|日|方|間|中|前|後|上|下|曲|歌)の$/.test(noun) ? '' : noun.length <= max ? noun : ''
   }
   if (!/(た|だ|ない|いる|ある|える|な|しい|きい|かい|さい|るい|まる)$/.test(chunk)) return ''
   // 「祖母が毎晩ともしてくれた」のように主語をふくむものは、別の人の話なので付けない。
@@ -185,6 +190,15 @@ function modifierBefore(text: string, at: number, max = 14): string {
   // 「捨てられない」を「られない」に切らない
   return cut.length >= 2 && cut.length <= max && !/^(ら|いる|いた|いな|しま|き|く|も|は|み|お)/.test(cut) ? cut : ''
 }
+
+/** 「くまの親子」「ねこの兄弟」の、だれの話かを言う言葉 */
+function creatureBefore(text: string, at: number): string {
+  const word = text.slice(Math.max(0, at - 8), at).match(/([ぁ-んァ-ヴー一-龯]{1,6})の$/)?.[1]
+  const hit = word ? matchMotifs(word).find((m) => m.motif.creature) : undefined
+  return hit && word?.endsWith(hit.word) ? `${hit.word}の` : ''
+}
+
+const ROLE_EN: Record<string, string> = { 女: 'female', 男: 'male', 若: 'young', 老: 'old', 新: 'new' }
 
 /** 「3人」「たち」を英語の頭につける。英語は1つのまとまりとして単数で受ける */
 function groupEn(en: string, suffix: string): string {
@@ -222,6 +236,8 @@ const ABSTRACT = new RegExp(
   '自分|世界|人生|気持|想い|思い|心|勇気|希望|言葉|時間|時代|瞬間|最後|最初|毎日|毎晩|毎朝|日々|過去|未来|現在|恋|愛|夢|命|運命|約束|全部|全力|本気|本当|感情|感じ|雰囲気|曲|歌|テーマ|イメージ|メロディ|リズム|ビート|サビ|イントロ|テンポ|ボーカル|ヴォーカル|サウンド|ジャンル|ストーリー|シーン|ムード|メッセージ|フレーズ|声|音|作業|勉強|応援|全員|青春|失恋|後悔|葛藤|孤独|成長|別れ|出会|挑戦|努力|限界|自由|平和|戦争|社会|日常|現実|理想|関係|場所|方法|意味|理由|存在|本音|裏切|秘密|記憶|季節|一人|二人|大人|今日|明日|昨日|今夜|一瞬|突然|同時|途中|笑顔|幸せ|悲|怒|寂|切|懐|疲|後半|前半|視点|主人公|舞台|登場|設定|バラード|ポップ|ロック|ダーク|クール|スピード|エネルギ|パワー|リスナー|アーティスト|アニメ|ゲーム|ドラマ|コメディ|ファンタジ|ホラー|ラブ|ハッピー|ポジティブ|ネガティブ|キラキラ|ドキドキ|ワクワク|ノスタルジ|シティ|シンセ|スト(リングス|ーリー)|エモ',
 )
 const PLACE_TAIL = /(町|村|市|県|駅|店|屋|館|室|場|園|島|湖|寺|城|塔|所|堂|街|国|区|港|谷|浜|ランド|パーク|ホール|センター|タワー|ルーム|ハウス|スタジアム|アリーナ|ビル|フロア|カフェ)$/
+/** 主語になっていても、画面に出せる人や生きものではない言葉 */
+const NOT_SUBJECT = /^(それ|これ|あれ|どれ|だれ|どこ|なに|いつ|みんな|すべて|ぜんぶ|わたし|ぼく|おれ|あたし|じぶん|ひとり|ふたり|こころ|きもち|おもい|ことば|なみだ|えがお|いのち|ひかり|あした|きょう|きのう|あの|この|その|さいご|さいしょ|サビ|ここ|そこ|とき|ところ|ほんとう|たいせつ|しあわせ|うた|おと|こえ|かぜ|そら|あめ|ゆき|はな|うみ|よる|あさ|はる|なつ|あき|ふゆ|いま|むかし)/
 const HOLD_VERB = /^を(片手に)?(持|握|抱|置|拾|食|飲|着|かぶ|開|閉|投|育|磨|直|作|売|買|運|乗|弾|吹|並|飾|割|集|背負|つか|こぐ|なら|身に)/
 
 /** 辞書に無い仕事や立場の人（「郵便配達員が」）。上手・右手・拍手などは人ではない */
@@ -235,7 +251,7 @@ function guessWords(text: string, matches: MotifMatch[]): Guess[] {
   for (const m of text.matchAll(/[一-龯々ァ-ヴー]{2,10}/g)) {
     const word = m[0]
     const at = m.index
-    if (ABSTRACT.test(word)) continue
+    if (ABSTRACT.test(word) || OUT_OF_REACH.test(text.slice(at + word.length, at + word.length + 14))) continue
     if (matches.some((x) => at < x.index + x.word.length && x.index < at + word.length)) continue
     const after = text.slice(at + word.length, at + word.length + 6)
     if (PERSON_TAIL.test(word) && (/(作|画|写真|漫画|芸術|音楽|冒険)家$/.test(word) || !NOT_PERSON.test(word)) && /^(が|は)/.test(after)) out.push({ word, kind: 'who', index: at })
@@ -243,7 +259,33 @@ function guessWords(text: string, matches: MotifMatch[]): Guess[] {
     else if (HOLD_VERB.test(after)) out.push({ word, kind: 'prop', index: at })
     else if (/^[ァ-ヴー]{3,}$/.test(word) && after.startsWith('を')) out.push({ word, kind: 'prop', index: at })
   }
+  // 「おもちゃが、夜に動きだす」のように、文の頭にひらがなで主語が書いてあるもの
+  for (const m of text.matchAll(/(?:^|[。\n!！?？])\s*([ぁ-んー]{3,8}?)(?:が|は)(?=[、一-龯ァ-ヴぁ-ん])/g)) {
+    const word = m[1]
+    const at = m.index + m[0].indexOf(word)
+    if (NOT_SUBJECT.test(word) || matches.some((x) => at < x.index + x.word.length && x.index < at + word.length)) continue
+    out.unshift({ word, kind: 'who', index: at })
+  }
+  // 「はちみつをさがす」のように、ひらがなで書いた物
+  for (const m of text.matchAll(/(?:^|[がはでに、。\n])([ぁ-んー]{3,6})(?=を)/g)) {
+    const word = m[1]
+    const at = m.index + m[0].length - word.length
+    if (NOT_SUBJECT.test(word) || matches.some((x) => at < x.index + x.word.length && x.index < at + word.length)) continue
+    const after = text.slice(at + word.length, at + word.length + 6)
+    if (HOLD_VERB.test(after) || /^を(さが|探|集め|あつめ)/.test(after)) out.push({ word, kind: 'prop', index: at })
+  }
   return out.slice(0, 3)
+}
+
+/**
+ * 「スケボーパークで」「アトラクションに」のように、場所か物か決められない言葉。
+ * まちがえて使うより、使っていないことを知らせて「舞台」に書いてもらう。
+ */
+function unreadPlaces(text: string, matches: MotifMatch[], guesses: Guess[]): string[] {
+  return [...text.matchAll(/([ァ-ヴー]{3,12})(で|に)[、一-龯ぁ-ん]/g)]
+    .filter((m) => !ABSTRACT.test(m[1])
+      && ![...matches, ...guesses].some((x) => m.index < x.index + x.word.length && x.index < m.index + m[1].length))
+    .map((m) => m[1]).slice(0, 2)
 }
 
 /** 辞書に無い場所・物を、日本語を引用したまま使える形にする */
@@ -339,6 +381,8 @@ export function extractSong(input: MvIdeaInput): Extraction {
       if (m.motif.kind === 'prop' && m.motif.material === 'sound' && source === 'description'
         && INSTRUMENT_AS_SOUND.test(after)) score *= 0.4
       if (m.motif.kind === 'place' && /^(で|に)/.test(after)) score += 0.4 * rate
+      // 「文化祭の前の夜に」の文化祭は、日にちを言うための言葉。いる場所ではない
+      if (m.motif.kind === 'place' && /^の(前|まえ|あと|後|次)(の|に|、)/.test(after)) score *= 0.15
       // これから行く先より、いまいる場所を主にする（「海辺の町に引っ越す友達を駅で見送る」は駅の話）
       if (m.motif.kind === 'place' && /^(に|へ)(引っ越|引越|嫁|転校|転勤|帰っていく|旅立)/.test(after)) score *= 0.4
       if (/^を?(逃し|逃す|乗り過ご|忘れ|なくし)/.test(after)) score *= 0.4
@@ -366,13 +410,18 @@ export function extractSong(input: MvIdeaInput): Extraction {
   }
   const toFound = ({ best, score }: { best: Hit; score: number }): Found => {
     const m = best.motif
-    const named = isNounWord(best.word) && best.source !== 'lyrics' && !USE_DICTIONARY_NAME.has(best.word)
-    const readable = named ? (RELABEL[best.word] ?? best.word) : m.ja
-    const mod = best.source === 'description' && named ? modifierBefore(best.text, best.index) : ''
+    const named = isNounWord(best.word) && !USE_DICTIONARY_NAME.has(best.word)
+      // 歌詞の言葉は、1字だと読みちがえやすいので、物の名前がはっきりしているときだけ使う
+      && (best.source !== 'lyrics' || (m.kind === 'prop' && best.word.length >= 2))
+    const role = m.kind === 'who' && named ? best.text.slice(Math.max(0, best.index - 2), best.index).match(PERSON_PREFIX)?.[1] ?? '' : ''
+    const readable = `${role}${named ? (RELABEL[best.word] ?? best.word) : m.ja}`
+    const start = best.index - role.length
+    const mod = best.source === 'description' && named
+      ? modifierBefore(best.text, start) || (m.kind === 'who' ? creatureBefore(best.text, start) : '') : ''
     const ja = m.kind === 'place' || m.kind === 'prop' || m.kind === 'who' ? `${mod}${readable}` : m.ja
     return {
       id: m.id, kind: m.kind, ja, short: m.kind === 'act' || m.kind === 'nature' || m.kind === 'time' ? m.ja : readable,
-      en: m.en, source: best.source, word: best.word, score, motifs: [m],
+      en: role ? m.en.replace(/^(the|a|an) /, `$1 ${ROLE_EN[role]} `) : m.en, source: best.source, word: `${role}${best.word}`, score, motifs: [m],
     }
   }
   const byKind = (kind: Motif['kind']) =>
@@ -398,7 +447,7 @@ export function extractSong(input: MvIdeaInput): Extraction {
   }
   // 「病室の窓」は病室の話。窓や階段は、その中の一部として後ろに回す
   for (const p of places) {
-    const whole = PARTS.has(p.id) ? places.find((q) => q.id !== p.id && p.ja.startsWith(`${q.ja}の`)) : undefined
+    const whole = PARTS.has(p.id) || p.word.startsWith('ベッド') ? places.find((q) => q.id !== p.id && p.ja.startsWith(`${q.ja}の`)) : undefined
     if (whole) {
       whole.score = Math.max(whole.score, p.score)
       places = places.filter((q) => q !== p)
@@ -439,7 +488,11 @@ export function extractSong(input: MvIdeaInput): Extraction {
 
   // --- 辞書に無い言葉の推測（説明だけ。歌詞は言葉が抽象的で外れやすい） ---
   const guessedWho: Found[] = []
-  for (const g of guessWords(description, hits)) {
+  // 位置をくらべるので、説明の言葉だけを渡す（曲名や歌詞の位置と混ぜると、関係のない言葉が消える）。
+  // 「海のない街」の海のように使わないと決めた言葉も、推測でもう一度拾わないように入れておく
+  const inText = matchMotifs(description)
+  const guesses = guessWords(description, inText)
+  for (const g of guesses) {
     if (avoid.test(g.word) || !usable(`free:${g.word}`)) continue
     if (places.some((p) => p.ja.includes(g.word)) || props.some((p) => p.ja.includes(g.word))) continue
     if (g.kind === 'who') {
@@ -497,8 +550,10 @@ export function extractSong(input: MvIdeaInput): Extraction {
   const place = places[0]
   // 灯りをともす話なら、暗い時間にする（朝の庭で灯りをともしても見えない）
   const lit = props[0]?.id === 'flame' || acts.some((a) => a.id === 'light')
-  const defaultTime: TimeOfDay = lit ? 'night' :
-    place?.motifs.find((m) => m.time)?.time
+  const defaultTime: TimeOfDay = lit ? 'night'
+    // 「晴れの日」「夏休み」「昼寝」は、時刻が書いてなくても昼の話
+    : DAYTIME.test(description) ? 'noon'
+    : place?.motifs.find((m) => m.time)?.time
     ?? hero.motifs[0]?.time
     ?? props[0]?.motifs[0]?.time
     ?? (['dark', 'lonely', 'calm', 'cool', 'sexy', 'jealous', 'revenge'].includes(moods[0].id) ? 'night'
@@ -528,6 +583,8 @@ export function extractSong(input: MvIdeaInput): Extraction {
   ;[...others, ...places.slice(0, 5), ...props.slice(0, 6), ...nature.slice(0, 4), ...timeFound.slice(0, 3), ...acts.slice(0, 5)].forEach(add)
 
   const missing: string[] = []
+  const unread = unreadPlaces(description, inText, guesses).filter((w) => !avoid.test(w) && !stageText.includes(w))
+  if (unread.length > 0) missing.push(`「${unread.join('」「')}」は、場所か物か分からなかったので使っていません。場所なら「舞台」に入れてください`)
   const foundCount = evidence.filter((e) => e.source !== 'input').length
   if (foundCount === 0 && !stageText) {
     missing.push('説明・歌詞・曲名から、場所や物を拾えませんでした。ジャンルと感情だけで仮に組んでいます')
@@ -546,11 +603,14 @@ export function extractSong(input: MvIdeaInput): Extraction {
   return {
     hero, others, places, props, nature, acts, time, timeEnd, weather, moods, moodMatched: moodHits.length > 0,
     genre, genreMatched: genreHit.matched, style, lyrics: parsed,
+    daytime: ['morning', 'noon'].includes(time.id) && (time.source !== 'fallback' || DAYTIME.test(description)),
     told: { ending: told.ending, chorus: told.chorus, opening: told.opening },
     evidence, missing,
     isAvoided: avoid.test,
   }
 }
+
+const DAYTIME = /(晴れ|雨|雪|くもり|曇り|休み|休|春|夏|秋|冬|祝)の日(?!の(夜|晩|夕|暮))|晴れた|昼寝|ひるね|日なた|ひなた|ピクニック|体操|運動会|体育祭|海水浴|虫取り|夏休み|洗濯物|遠足|昼休み/
 
 /** 建物の一部。大きい場所といっしょに出たら、主役にしない */
 const PARTS = new Set(['window', 'stairs', 'elevator', 'veranda', 'engawa'])

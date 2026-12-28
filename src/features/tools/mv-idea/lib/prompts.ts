@@ -55,6 +55,9 @@ function eraText(c: MvConsistency): string {
 const isHuman = (shot: PromptShot, c: MvConsistency) =>
   shot.subject === 'human' || shot.subject === 'animal' || (shot.subject === undefined && meaningful(c.characters) !== '')
 
+/** 主役が出るカットか。通りすがりの人や相手役に、主役の見た目を付けないために見る（古い保存には refIds が無い） */
+const hasHero = (shot: PromptShot) => shot.refIds === undefined || shot.refIds.includes('hero')
+
 /** ネガティブ欄があるモデル用。長い定型文は効きにくいので、よくある失敗だけにしぼる */
 function negativeFor(shot: PromptShot, c: MvConsistency): string {
   return [
@@ -69,7 +72,7 @@ function negativeFor(shot: PromptShot, c: MvConsistency): string {
 export function buildShotPrompts(shot: PromptShot, c: MvConsistency, approach?: MvApproach): ShotPrompts {
   const en = (v: string | undefined) => toEnglish(meaningful(v), shot.en, c.en)
   const abstract = shot.subject === 'abstract' || approach === 'abstract'
-  const heroIn = isHuman(shot, c) && !(shot.refIds ?? []).includes('other') && !abstract
+  const heroIn = isHuman(shot, c) && hasHero(shot) && !abstract
   const background = meaningful(shot.background) || meaningful(c.stage)
   const light = meaningful(shot.light) || meaningful(c.light)
   const roomForText = shot.lyricText && approach === 'lyric-graphic'
@@ -127,6 +130,13 @@ export function buildShotPrompts(shot: PromptShot, c: MvConsistency, approach?: 
 /** 動画AIがまだ決まっていないとき、1回の長さはここまで（どの主力モデルでも作れる長さ） */
 export const UNDECIDED_MAX_SEC = 15
 export const UNDECIDED_MIN_SEC = 4
+/** 1カットの長さの上限。選んだ動画AIが1回で作れる長さまで。動画AIを使わない企画には無い */
+export function cutLimit(modelId: string | undefined, approach?: MvApproach): { sec: number; name: string } | null {
+  if (approach === 'still-anime') return null
+  const model = videoModel(modelId ?? '')
+  return { sec: model?.maxSec ?? UNDECIDED_MAX_SEC, name: model?.name ?? '' }
+}
+
 /** 1回の中に入れるカットの上限。多すぎると、どれかが飛ばされやすい */
 const MAX_CUTS = 6
 
@@ -241,7 +251,7 @@ export function buildGenerations(
         .replace(/^A ([aeiou])/i, (_, v: string) => `An ${v}`),
       line('Style', toEnglish(c.texture, c.en)),
       line('Light and color', [toEnglish(first.light, first.en, c.en), toEnglish(c.colors, c.en)].filter(Boolean).join('; ')),
-      abstract || used.some((r) => r.role === 'character') || !group.some((s) => s.subject === 'human' || s.subject === 'animal')
+      abstract || used.some((r) => r.role === 'character') || !group.some((s) => (s.subject === 'human' || s.subject === 'animal') && hasHero(s))
         ? '' : line('Character', characterText(c, false)),
     ])
     const overallJa = [
@@ -272,6 +282,9 @@ export function buildGenerations(
     }
     if (group.some((s, i) => i > 0 && s.no !== group[i - 1].no + 1)) {
       notes.push('あいだに歌うカットが入ります。1本で作ってから、編集で切り分けて置いてください')
+    }
+    if (total > maxSec) {
+      notes.push(`このカットは${total}秒ですが、${model ? `${model.name} が` : '多くのモデルが'}1回で作れるのは${maxSec}秒までです。${total - maxSec}秒足りなくなるので、カットを分けてください`)
     }
     if (spare > 0) notes.push(`${model ? `${model.name} は` : '多くのモデルは'}最短${minSec}秒なので、${t}秒で作って前から${total}秒を使います`)
 

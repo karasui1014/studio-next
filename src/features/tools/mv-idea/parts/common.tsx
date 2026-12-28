@@ -18,6 +18,9 @@ export const primaryClass =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-4 text-[14px] font-bold text-primary-foreground '
   + 'transition-opacity hover:opacity-90 disabled:opacity-40'
 
+/** 小さな文字に使うテーマ色。暗い画面では、そのままだと背景に沈んで読みにくいので、白を少し混ぜる（琥珀の画面でも同じように効く） */
+export const accentText = 'text-primary dark:text-[color:color-mix(in_srgb,hsl(var(--primary))_65%,white)]'
+
 export const KIND_LABEL: Record<MvEvidence['kind'], string> = {
   who: '人', place: '場所', prop: '物', nature: '自然', time: '時間', act: '動き',
 }

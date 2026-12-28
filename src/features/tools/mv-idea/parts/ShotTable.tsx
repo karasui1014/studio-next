@@ -3,11 +3,12 @@ import { ChevronDown } from 'lucide-react'
 
 import { cn } from '@/core/ui/cn'
 import { CopyButton } from '../../ui'
-import { shotsBySection } from '../lib/edit'
+import { castOf, shotsBySection, tooLong } from '../lib/edit'
 import { makeGenerationsText } from '../lib/export'
 import { makeImagePromptsText } from '../lib/handoff'
 import { formatSec, type MvGeneration, type MvPlanDetail, type MvShot } from '../lib/types'
-import { PromptText } from './common'
+import { cutLimit } from '../lib/prompts'
+import { accentText, buttonClass, Notice, PromptText } from './common'
 import { ShotRow, type Lang, type ShotActions } from './ShotRow'
 
 /** 1つのまとまりを、貼るだけで使える形にする。添付とメモは人が読むものなので、プロンプトには混ぜない */
@@ -30,7 +31,7 @@ function GenerationCard({
           </p>
         )}
         {gen.notes.map((n) => <p key={n} className="text-[11.5px] leading-relaxed text-muted-foreground">※{n}</p>)}
-        <CopyButton text={text} label="まとめ用プロンプトをコピー" className="border-primary/40 bg-card text-primary" />
+        <CopyButton text={text} label="まとめ用プロンプトをコピー" className={cn('border-primary/40 bg-card', accentText)} />
         <details>
           <summary className="flex min-h-[44px] cursor-pointer items-center text-[12px] font-semibold text-muted-foreground">プロンプトの中身を見る</summary>
           <PromptText>{text}</PromptText>
@@ -55,10 +56,13 @@ export function ShotTable({
   const [hint] = useState(() => detail.approach === 'still-anime')
   const generations = detail.generations ?? []
   const total = detail.shots.length
+  const limit = cutLimit(detail.modelId, detail.approach)
+  const long = limit ? tooLong(detail.shots, limit.sec) : []
+  const people = castOf(detail)
   const row = (s: MvShot) => (
     <ShotRow
       key={s.id} shot={s} lang={lang} open={openShots.has(s.id)} onToggle={() => onToggleShot(s.id)}
-      first={s.no === 1} last={s.no === total} only={total === 1} actions={actions}
+      first={s.no === 1} last={s.no === total} only={total === 1} actions={actions} limit={limit} people={people}
     />
   )
 
@@ -69,6 +73,16 @@ export function ShotTable({
           この案は、一枚絵を編集ソフトで動かして見せます。動画AIは使わないので、カットごとの絵のプロンプトだけを使います。
         </p>
       )}
+      {limit && long.length > 0 && (
+        <Notice tone="warn">
+          <p>
+            {long.map((s) => `S${String(s.no).padStart(2, '0')}`).join('・')}は、{limit.name || '多くの動画AI'}が1回で作れる{limit.sec}秒より長くなっています。このままだと、足りない秒数のぶん映像が途切れます。
+          </p>
+          <button type="button" className={cn(buttonClass, 'mt-2 bg-card')} onClick={() => actions.split(long.map((s) => s.id), limit.sec)}>
+            {limit.sec}秒までに分ける
+          </button>
+        </Notice>
+      )}
       {shotsBySection(detail.timeline, detail.shots).map(({ block, shots }) => {
         const nos = new Set(shots.map((s) => s.no))
         const gens = generations.filter((g) => g.shotNos.some((n) => nos.has(n)))
@@ -78,7 +92,7 @@ export function ShotTable({
             <button type="button" aria-expanded={open} onClick={() => onToggleSection(block.label)} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left">
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className={cn('text-[14px] font-bold', block.kind === 'chorus' && 'text-primary')}>{block.label}</span>
+                  <span className={cn('text-[14px] font-bold', block.kind === 'chorus' && accentText)}>{block.label}</span>
                   <span className="text-[11.5px] tabular-nums text-muted-foreground">
                     {formatSec(block.startSec)}〜{formatSec(block.endSec)}・{shots.length}カット{gens.length > 0 ? `・生成${gens.length}回` : ''}
                   </span>
