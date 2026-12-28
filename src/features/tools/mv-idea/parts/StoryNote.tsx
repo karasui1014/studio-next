@@ -2,9 +2,9 @@ import { cn } from '@/core/ui/cn'
 import type { MvStory } from '../lib/types'
 import { accentText, buttonClass } from './common'
 
-const ROLE: Record<MvStory['steps'][number]['role'], string> = {
-  past: '昔のこと', before: '見せ場の前', peak: '見せ場', then: '見せ場のあと', end: 'おわり',
-}
+const ROLE = new Map<MvStory['steps'][number]['role'], string>([
+  ['past', '昔のこと'], ['before', '見せ場の前'], ['peak', '見せ場'], ['then', '見せ場のあと'], ['end', 'おわり'],
+])
 
 /**
  * 説明から読み取った話。3案とも、この話を見せるので、案より先に確かめてもらう。
@@ -24,7 +24,7 @@ export function StoryNote({ story, unused, onWriteMore }: { story?: MvStory; unu
           <ol className="mt-2.5 space-y-1.5">
             {story.steps.map((s, i) => (
               <li key={`${i}-${s.text}`} className="flex flex-col text-[12.5px] leading-relaxed sm:flex-row sm:gap-2.5">
-                <span className={cn('shrink-0 text-[11px] font-semibold leading-relaxed sm:w-[5.5rem] sm:pt-px', s.role === 'peak' ? accentText : 'text-muted-foreground')}>{ROLE[s.role]}</span>
+                <span className={cn('shrink-0 text-[11px] font-semibold leading-relaxed sm:w-[5.5rem] sm:pt-px', s.role === 'peak' ? accentText : 'text-muted-foreground')}>{ROLE.get(s.role)}</span>
                 <span className={cn('min-w-0', s.role === 'peak' && 'font-semibold')}>{s.text}</span>
               </li>
             ))}

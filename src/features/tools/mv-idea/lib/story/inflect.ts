@@ -72,6 +72,7 @@ function formsOf(plain: string, cls: VerbClass = classOf(plain)): Forms {
 }
 
 /** 「追いかけ、」のように、文を次へつなぐ形 */
+export const passive = (plain: string): string => { const cls = classOf(plain); const f = formsOf(plain, cls); return cls === 'godan' ? `${f.a}れる` : cls === 'suru' ? `${plain.slice(0, -2)}される` : `${f.a}られる` }
 export const continuative = (plain: string): string => formsOf(plain).i
 export const teForm = (plain: string): string => formsOf(plain).te
 /** 「飛ぶ」→「飛ぼうとする」 */
@@ -118,7 +119,7 @@ export function readConjugation(text: string, at: number, plain: string, cls: Ve
       if (/^(い(る|た|て|ない|なかった)|る|た)$/.test(word)) going = true
       if (/ない|なかった/.test(word)) neg = true
       if (/^(ほしい|ください)$/.test(word)) { form = 'wish'; break }
-      form = /て$/.test(word) ? 'te' : /(た)$/.test(word) ? 'past' : /[きいれ]$/.test(word) ? 'stem' : 'plain'
+      form = word.endsWith('て') ? 'te' : /(た)$/.test(word) ? 'past' : /[きいれ]$/.test(word) ? 'stem' : 'plain'
       if (form !== 'te') break
     }
     out.push(form === 'plain' || form === 'past' ? linked(text, end, form, { going, neg }) : { ...NONE, end, form, link: '', going, neg })
@@ -199,7 +200,7 @@ export function guessVerb(text: string, at: number, startsNoun: (i: number) => b
   for (let n = 0; n <= Math.min(2, tail.length); n++) {
     const stem = run + tail.slice(0, n)
     // 「友達ができる」「雨がやむ」の「が」は助詞。「上がる」「曲がる」のような1字の動詞だけが、続きを読める
-    if (n > 0 && /^[がはをもと]/.test(tail) && !/^[上下曲転広繋拡挙塞仕]が/.test(stem)) break
+    if (n > 0 && /^[がはをもとのだ]/.test(tail) && !/^[上下曲転広繋拡挙塞仕]が/.test(stem)) break
     const last = stem.slice(-1)
     // 「母に、」「夜で、」の助詞を、動詞の送りがなと読まない
     if (n > 0 && !/^[にでへ]$/.test(tail.slice(0, n)) && (I_ROW.test(last) || E_ROW.test(last))) {
@@ -215,8 +216,10 @@ export function guessVerb(text: string, at: number, startsNoun: (i: number) => b
       if (n > 0 && c === 'る' && (I_ROW.test(last) || E_ROW.test(last))) continue
       const hit = tryPlain(stem + c, 'godan')
       if (!hit) continue
-      const doubt = /^っ/.test(text.slice(at + stem.length)) ? (c === 'つ' ? (TSU.test(stem) ? 0 : 3) : c === 'う' ? (U.test(stem) ? 0 : 2) : 1)
-        : /^ん/.test(text.slice(at + stem.length)) ? (c === 'ぶ' ? (BU.test(stem) ? 0 : 2) : c === 'む' ? (MU.test(stem) ? 0 : 1) : 3) : 0
+      // 「曲調は明るい」「空が青い」。形容詞を、「明るう」という動詞にしない
+      if (c === 'う' && hit.reading.form === 'stem') continue
+      const doubt = text.startsWith('っ', at + stem.length) ? (c === 'つ' ? (TSU.test(stem) ? 0 : 3) : c === 'う' ? (U.test(stem) ? 0 : 2) : 1)
+        : text.startsWith('ん', at + stem.length) ? (c === 'ぶ' ? (BU.test(stem) ? 0 : 2) : c === 'む' ? (MU.test(stem) ? 0 : 1) : 3) : 0
       // 「辞めた」は「辞む」の「できる」の形ではなく「辞める」
       const can = E_ROW.test(text[at + stem.length] ?? '') && !text.startsWith('ば', at + stem.length + 1) ? 1 : 0
       found.push({ ...hit, rank: n + doubt * 0.1 + can })

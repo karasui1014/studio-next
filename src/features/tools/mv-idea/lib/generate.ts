@@ -532,7 +532,7 @@ export function refreshDetail(
       const [who, ...rest] = consistency.other.split('、')
       return { ...r, name: who.trim() || r.name, ...referencePrompt(r.role, who.trim() || r.name, consistency, rest.join('、')) }
     }
-    return /^other/.test(r.id) ? r : { ...r, name, ...referencePrompt(r.role, name, consistency) }
+    return r.id.startsWith('other') ? r : { ...r, name, ...referencePrompt(r.role, name, consistency) }
   })
   const generations = buildGenerations(shots, consistency, references, {
     modelId, approach: detail.approach, orientation: detail.orientation, songOffsetSec: detail.songOffsetSec, mood: detail.mood,
@@ -667,7 +667,8 @@ function missingIn(k: SongKit): string[] {
 function leftoverIn(input: MvIdeaInput): string[] {
   const known = new RegExp(`${SONG_WORDS}|テンポ|リズム|ビート|ギター|ピアノ|ドラム|ベース|(最後|サビ|最初|冒頭|イントロ|ラスト|舞台|主人公)(は|で|に|の|:|：)`)
   return input.description.normalize('NFKC').split(/[。！!？?\n]+/).map((t) => t.trim())
-    .filter((t) => t.length >= 4 && !known.test(t) && matchMotifs(t).length === 0 && findMoods(t).length === 0)
+    // 「プロレスラーが花道で倒れこむ」。言葉は拾えても、できごとのほうは使えていない
+    .filter((t) => t.length >= 4 && !known.test(t) && (/[をがにで].*[うくすつぬむぶるぐただ]$/.test(t) || (matchMotifs(t).length === 0 && findMoods(t).length === 0)))
 }
 
 /** 読み取った話と、使えなかった部分、こちらで決めたこと */

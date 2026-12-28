@@ -26,7 +26,7 @@ const pairName = (k: SongKit) => (partner(k) ? `${k.hero.short}と${partner(k)?.
 const brief = (k: SongKit): string => {
   const { core, journey, events } = story(k)
   if (journey) return `${journey.from.short.replace(/の上$/, '')}から${journey.to.short}へ`
-  const act = core.cast.length > 0 ? core : events.find((e) => e.trigger)
+  const act = core.cast.length > 0 ? core : events.find((e) => e.trigger && e.cast.length > 0) ?? events.find((e) => e.cast.length > 0 && !e.past && e.def?.rel)
   if (!act) return ''
   // 「会う」だけでは、どの曲の話か分からない。「夢の中で会う」まで言う
   const said = act.said.length <= 4 ? `${act.where}${act.said}` : act.said
@@ -129,7 +129,9 @@ const DEVICES: Device[] = [
   },
   // ------------------------------------------------------------------ 演出
   {
-    ...base, id: 'tale-voice', approach: 'performance', endWithHero: true, fit: () => 1.2,
+    ...base, id: 'tale-voice', approach: 'performance', endWithHero: true,
+    // 「二人で黙っている」「眠る」話で、歌わせない
+    fit: (k) => (/^(silent|sleep|whisper)$/.test(story(k).core.def?.id ?? '') ? -100 : 1.2),
     title: (k) => vary(k, 'voice', `${story(k).end?.marker === 'end' && (story(k).end?.said.length ?? 99) <= 12 ? `${story(k).end?.said}まで、歌う` : `${doer(k)}の歌`}`, story(k).core.cast.includes(k.hero) && brief(k) && story(k).core.def?.id !== 'sing' ? `歌いながら、${brief(k)}` : `${doer(k)}と、一曲`),
     line: (k) => `${k.hero.creature ? `音に合わせて動く${k.hero.short}` : `歌う${k.hero.short}の姿`}を軸に、${gist(k)}場面を、サビのたびにはさむ`,
     world: (k) => `${where(k)}。歌う場面とできごとの場面は、同じ服・同じ光でそろえる`,
@@ -215,7 +217,7 @@ const DEVICES: Device[] = [
   },
   {
     ...base, id: 'tale-far', approach: 'loop', endWithHero: true, onePlace: true, fit: () => 0.8,
-    title: (k) => vary(k, 'far', `遠くから見た、${doer(k)}`, `${k.p1.source === 'fallback' ? '同じ場所' : k.p1.short}の、小さな${doer(k)}`),
+    title: (k) => vary(k, 'far', `遠くから見た、${doer(k)}`, `広い画の中の、${doer(k)}`),
     line: (k) => `${gist(k)}。それを、遠くに置いた動かないカメラで見つづける`,
     world: (k) => `${k.p1.ja}だけ。人は小さく、場所を大きく見せる`,
     how: () => '動かないカメラと、小さな人影',

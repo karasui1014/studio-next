@@ -34,10 +34,12 @@ function TextForm({ shot, people, onSave, onClose }: { shot: MvShot; people: Cas
   /** 自分で選んだ「出る人」。選ぶまでは、場面の文から読む */
   const [picked, setPicked] = useState<Cast | null>(null)
   const cast = picked ?? (form.scene !== shot.scene ? readCast(form.scene, people) : null) ?? castOfShot(shot)
+  const others = people.filter((p) => p.id === 'other').map((p) => p.name)
   const castList: [Cast, string][] = [
     ['none', 'だれも出ない'],
-    ...people.map((p): [Cast, string] => [p.id, p.name]),
-    ...(people.length > 1 ? [['both', people.map((p) => p.name).join('と')] as [Cast, string]] : []),
+    ...people.filter((p) => p.id === 'hero').map((p): [Cast, string] => [p.id, p.name]),
+    // 3人以上のときは、場面の文に名前を書いた人の参照画像が付く
+    ...(others.length > 0 ? [['other', others.join('か、')] as [Cast, string], ['both', `${people.find((p) => p.id === 'hero')?.name ?? '主役'}と、${others.join('か、')}`] as [Cast, string]] : []),
     ['someone', 'ほかの人（参照画像なし）'],
   ]
   return (

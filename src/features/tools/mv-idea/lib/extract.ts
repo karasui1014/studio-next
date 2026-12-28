@@ -330,12 +330,14 @@ function readTold(text: string): Extraction['told'] & { stage?: string; hero?: s
   }
   // 「サビで爆発する曲」。曲のことを言っている最後の言葉は、場面ではないので外す
   const scene = (v: string | undefined) => v?.replace(new RegExp(`(?<=[るうくすつむぶぐ])(感動的な|元気な)?${SONG_WORDS}(です|だ)?$`), '')
+  const naming = (re: RegExp, max: number) => { const v = grab(re, max); return v && !/[をが]|[^の]で[^す]/.test(v) ? v : undefined }
   return {
     ending: scene(grab(/(?:最後|ラスト|結末|終わり|エンディング)(?:に|は|で|には|では)[、,]?\s*([^。\n!！]+)/, 60)),
     chorus: /サビ(?:で|では|は|に)[、,]?\s*爆発(?!する|させ)/.test(text) ? '爆発する' : scene(grab(/サビ(?:で|では|は|に)[、,]?\s*([^。\n!！]+)/, 60)),
     opening: grab(/(?:冒頭|最初|出だし|イントロ)(?:は|で|では|に)[、,]?\s*([^。\n!！]+)/, 60),
     stage: grab(/舞台(?:は|:|：)\s*([^。、\n!！]+?)(?:です|だ|で)?(?:[。、\n!！]|$)/, 24),
-    hero: grab(/主人公(?:は|:|：)\s*([^。、\n!！]+?)(?:です|だ|で)?(?:[。、\n!！]|$)/, 24),
+    // 「主人公は橋の上でそれを読み、走り出す」は、名前ではなく、すること
+    hero: naming(/主人公(?:は|:|：)\s*([^。、\n!！]+?)(?:です|だ|で)?(?:[。、\n!！]|$)/, 24),
   }
 }
 
@@ -427,7 +429,7 @@ export function extractSong(input: MvIdeaInput): Extraction {
       // 歌詞の言葉は、1字だと読みちがえやすいので、物の名前がはっきりしているときだけ使う
       && (best.source !== 'lyrics' || (m.kind === 'prop' && best.word.length >= 2))
     const role = m.kind === 'who' && named ? best.text.slice(Math.max(0, best.index - 2), best.index).match(PERSON_PREFIX)?.[1] ?? '' : ''
-    const readable = `${role}${named ? (m.id === 'trainride' && /^の中/.test(best.text.slice(best.index + best.word.length)) ? `${best.word}の中` : RELABEL[best.word] ?? best.word) : m.ja}`
+    const readable = `${role}${named ? (m.id === 'trainride' && best.text.slice(best.index + best.word.length).startsWith('の中') ? `${best.word}の中` : RELABEL[best.word] ?? best.word) : m.ja}`
     const start = best.index - role.length
     const mod = best.source === 'description' && named
       ? modifierBefore(best.text, start) || (m.kind === 'who' ? creatureBefore(best.text, start) : '') : ''

@@ -193,7 +193,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
   // 場所が書かれていないときは、拾ったものの近くから選ぶ（桜の曲なら桜の道や公園）。それも無ければジャンルから
   const hinted = [...ex.props, ...ex.nature, ...ex.evidence.filter((e) => e.kind === 'time' && SCENE_OF[e.id]).flatMap((e) => { const m = motifById(e.id); return m ? [{ motifs: [m] }] : [] }), ...ex.acts, ...ex.hero.motifs.map((m) => ({ motifs: [m] }))]
     .flatMap((f) => f.motifs).flatMap((m) => [...m.near, ...(SCENE_OF[m.id] ?? [])]).filter((id) => motifById(id)?.kind === 'place')
-  const p1 = scene ?? ex.places[0] ?? story?.events.find((e) => e.place)?.place ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
+  const p1 = scene ?? ex.places[0] ?? story?.events.find((e) => e.place)?.place ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : story?.events.some((e) => /^(compete|shoot|strikeout)$/.test(e.def?.id ?? '')) ? ['schoolyard'] : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
   // 名前が出てきただけの場所（「文化祭の前の夜」）を、2つ目の舞台にはしない
   // 話が読めた曲には、書いていない場所を足さない
   const p2 = (staged ? null : story?.journey?.to) ?? ex.places.find((p) => p.id !== p1.id && p.score >= 0.5

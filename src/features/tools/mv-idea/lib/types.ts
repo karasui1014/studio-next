@@ -224,7 +224,6 @@ export interface MvGeneration {
   notes: string[]
 }
 
-/** 拾ったものの札。画面で外したり足したりする */
 /** 読み取った話。どの案も、この順番と人で組んでいる */
 export interface MvStory {
   /** 1文にまとめたもの */
@@ -237,6 +236,7 @@ export interface MvStory {
   from: 'description' | 'lyrics'
 }
 
+/** 拾ったものの札。画面で外したり足したりする */
 export interface MvEvidence {
   id: string
   kind: 'place' | 'prop' | 'who' | 'nature' | 'time' | 'act'
