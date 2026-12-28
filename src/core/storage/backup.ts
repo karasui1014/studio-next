@@ -141,6 +141,11 @@ export function collectBackup(avatar: string | null, now = new Date()): StudioBa
   }
 }
 
+/** 自分で足したプロンプト（検索用） */
+export function readOwnPrompts(): PromptItem[] {
+  return toPromptItems(readJson(TOOL_KEYS.promptEntries))
+}
+
 /** 最後に書き出した日時（ISO）。まだなら null */
 export function readLastExport(): string | null {
   const v = readJson(LAST_EXPORT_KEY)
@@ -212,7 +217,7 @@ export function parseBackup(text: string): ParsedBackup {
     secretary: sec && {
       settings: normalizeSettings(sec.settings),
       celebratedMilestones: normalizeMilestones(sec.celebratedMilestones),
-      avatar: typeof sec.avatar === 'string' && /^data:image\//.test(sec.avatar) ? sec.avatar : null,
+      avatar: typeof sec.avatar === 'string' && sec.avatar.startsWith('data:image/') ? sec.avatar : null,
     },
     visits: data.visits,
     promptDex: { entries: toPromptItems(dex.entries), favorites: toStrings(dex.favorites) },

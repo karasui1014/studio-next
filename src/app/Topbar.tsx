@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Flame, Moon, Search, Sparkles, Sun } from 'lucide-react'
 
 import { cn } from '@/core/ui/cn'
 import { THEME_LABEL, useTheme, type Theme } from '@/core/ui/useTheme'
 import { useRole } from '@/core/entitlement/role'
+
+import { SearchDialog } from './SearchDialog'
 
 const THEME_ICON: Record<Theme, typeof Sun> = {
   light: Sun,
@@ -37,7 +39,7 @@ function ThemePicker() {
         onClick={() => setOpen((v) => !v)}
         aria-label="表示テーマを切り替える"
         aria-expanded={open}
-        className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-accent"
+        className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent lg:h-9 lg:w-9"
       >
         <Icon className="h-[18px] w-[18px]" />
       </button>
@@ -70,19 +72,38 @@ function ThemePicker() {
 
 export function Topbar() {
   const { role, label } = useRole()
+  const [searching, setSearching] = useState(false)
+  const closeSearch = useCallback(() => setSearching(false), [])
+
+  // PCでは「/」か ⌘K（Ctrl+K）でも開ける。文字を打っている途中では反応しない
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')
+      const shortcut = (e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing && !e.isComposing)
+      if (!shortcut) return
+      e.preventDefault()
+      setSearching(true)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-[1420px] items-center gap-3 px-4 py-2.5 lg:px-7">
         <button
           type="button"
-          className="hidden h-9 max-w-[420px] flex-1 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-[13px] text-muted-foreground sm:flex"
+          onClick={() => setSearching(true)}
+          aria-haspopup="dialog"
+          className="flex h-11 min-w-0 max-w-[420px] flex-1 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-left text-[13px] text-muted-foreground transition-colors hover:border-primary/40 lg:h-9"
         >
-          <Search className="h-4 w-4" />
-          ニュース・プロンプト・曲を検索
+          <Search className="h-4 w-4 shrink-0" />
+          <span className="truncate sm:hidden">検索</span>
+          <span className="hidden flex-1 truncate sm:block">曲・歌詞・ニュース・ツールを検索</span>
+          <kbd className="hidden rounded border border-border bg-card px-1.5 font-sans text-[11px] lg:block">/</kbd>
         </button>
 
-        <div className="flex-1 sm:hidden" />
+        <div className="hidden flex-1 sm:block" />
 
         {/*
           無料の人には「見に行きたくなる」入口として出す。
@@ -92,7 +113,9 @@ export function Topbar() {
         <Link
           to="/plans"
           className={cn(
-            'inline-flex h-[30px] items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors',
+            'relative inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors',
+            // 見た目は小さいまま、押せる範囲だけ上下に広げる
+            "before:absolute before:-inset-y-[7px] before:inset-x-0 before:content-['']",
             role === 'free' &&
               'border-premium/30 bg-premium/10 text-premium hover:border-premium/60 hover:bg-premium/15',
             role === 'premium' && 'border-premium/35 bg-premium/15 text-premium',
@@ -112,6 +135,8 @@ export function Topbar() {
 
         <ThemePicker />
       </div>
+
+      {searching && <SearchDialog onClose={closeSearch} />}
     </header>
   )
 }

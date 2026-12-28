@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Construction, Lock, Sparkles, SquareArrowOutUpRight } from 'lucide-react'
 
 import { recordActivity } from '@/core/storage/activity'
@@ -7,120 +7,7 @@ import {
   ROLE_LABEL, satisfiesRole, useRole, youtubeTierFor, type Role,
 } from '@/core/entitlement/role'
 import { cn } from '@/core/ui/cn'
-
-interface ToolEntry {
-  id: string
-  emoji: string
-  name: string
-  desc: string
-  to: string | null
-  /** まだ移植していないもの */
-  phase?: string
-}
-
-/** 制作ツールの一覧。すべて Premium 以上。V1からの移植が進むたびに to を埋めていく。 */
-const TOOLS: ToolEntry[] = [
-  {
-    id: 'lyrics-review', emoji: '✍️', name: '歌詞レビュー',
-    desc: '字余り・韻・構成をチェックして、行ごとに直し方を出します', to: '/tools/lyrics-review',
-  },
-  {
-    id: 'mv-idea', emoji: '🎬', name: 'MVアイデア',
-    desc: '企画案を3つ出し、ショットリストと生成プロンプトまで展開します', to: '/tools/mv-idea',
-  },
-  {
-    id: 'ai-producer', emoji: '🎛', name: 'AIプロデューサー',
-    desc: '曲の狙いと素材から、直す順番を出します', to: '/tools/ai-producer',
-  },
-  {
-    id: 'prompt-dex', emoji: '📚', name: 'プロンプト工房',
-    desc: '使えるプロンプトを探して、コピーして、★で貯めておけます', to: '/prompts',
-  },
-]
-
-/**
- * Studioの外にある独立ツールへの入口。
- *
- * ■ これらのURLをコードに書いてよい理由
- * Discordの招待URLとは違い、ここに載せる8つはいずれも
- * 「元からログイン不要で誰でも開けるサイト」であり、限定性を持たない。
- * うち7つは V1（AI Music Studio）の公開ソースに以前から平文で書かれていたもの。
- * Seedance2.5プロンプト工房はV1に無い新規ツールだが、同じ理由（ログイン不要・
- * 誰でも開ける静的サイト）で公開コードに書いてよいと判断した（2026-08-12決定）。
- * ここでの「鍵」は本物のアクセス制御ではなく、導線の出し分けにすぎない
- * ——それはDiscordのときと同じ整理で、隠す価値のあるものを隠していない。
- *
- * ■ 権限
- *   スタイルプロンプト工房                                     : 無料（2026-08-10決定）
- *     （他所（このサイト自身）で既に無料公開済みのツールのため、Studio側でも無料開放にした）
- *   絵コンテツール・ギターコードTAB・マスタリング自動生成ツール : Premium以上（2026-08-10決定）
- *   字幕自動生成／楽曲批評ツール                                : Masterのみ（2026-08-10決定）
- *   Seedance Batch Studio／シーダンス2.5 プロンプト工房         : Creator以上（2026-08-18変更）
- *     （新設のStudio Creatorの目玉として、Masterのみ限定からCreator以上に引き下げた。
- *       Masterの差別化はDiscordコミュニティに一本化する）
- *
- * 名称・説明文・URLのうち7つは V1 の `src/lib/constants.ts`（EXTERNAL_TOOLS）と
- * 完全一致させている。シーダンス2.5 プロンプト工房のみV1に対応がない新規追加。
- */
-interface ExternalTool {
-  id: string
-  emoji: string
-  name: string
-  desc: string
-  url: string
-  requires: Role
-}
-
-const EXTERNAL_TOOLS: ExternalTool[] = [
-  {
-    id: 'storyboard-external', emoji: '🎬', name: '絵コンテツール',
-    desc: 'MVのカット割り・構成を考える',
-    url: 'https://karasui1014.github.io/lofi-detective-website/storyboard.html',
-    requires: 'premium',
-  },
-  {
-    id: 'mastering', emoji: '🎚', name: 'マスタリング自動生成ツール',
-    desc: '楽曲のマスタリング設定を作る',
-    url: 'https://karasui1014.github.io/lofi-detective-website/mastering/',
-    requires: 'premium',
-  },
-  {
-    id: 'guitar-chord-tab', emoji: '🎸', name: 'ギターコードTAB',
-    desc: 'ギター音源からコード進行とTAB譜を作る',
-    url: 'https://karasui1014.github.io/guitar-chord-tab/',
-    requires: 'premium',
-  },
-  {
-    id: 'subtitle', emoji: '💬', name: '字幕自動生成ツール',
-    desc: '歌詞から字幕を自動生成する',
-    url: 'https://karasui1014.github.io/lofi-detective-website/lyric/',
-    requires: 'master',
-  },
-  {
-    id: 'style-prompt', emoji: '🎵', name: 'スタイルプロンプト工房',
-    desc: 'Sunoのスタイルプロンプトを研究する',
-    url: 'https://karasui1014.github.io/lofi-detective-website/style-prompt-koubou/',
-    requires: 'free',
-  },
-  {
-    id: 'review', emoji: '📝', name: '楽曲批評ツール',
-    desc: '完成した楽曲をAIにレビューしてもらう',
-    url: 'https://karasui1014.github.io/gakkyoku-hihyou/',
-    requires: 'master',
-  },
-  {
-    id: 'seedance', emoji: '🎞', name: 'Seedance Batch Studio',
-    desc: '動画素材をまとめてバッチ生成する',
-    url: 'https://seedance-batch-studio.karasui.chatgpt.site/',
-    requires: 'creator',
-  },
-  {
-    id: 'seedance-prompt-koubou', emoji: '🎥', name: 'シーダンス2.5 プロンプト工房',
-    desc: 'Seedance 2.5用のプロンプトを香盤表形式で組み立てる',
-    url: 'https://karasui1014.github.io/lofi-detective-website/seedance-prompt-koubou/',
-    requires: 'creator',
-  },
-]
+import { EXTERNAL_TOOLS, TOOLS, type ExternalTool } from './catalog'
 
 /** ロック表示に現れるのは有料プランだけ（free のツールは誰にもロックされない） */
 type PaidRole = Exclude<Role, 'free'>
@@ -251,6 +138,18 @@ function ExternalToolCard({ tool, role }: { tool: ExternalTool; role: Role }) {
 
 export function ToolsPage() {
   const { role } = useRole()
+  const [params] = useSearchParams()
+  const wanted = params.get('tool')
+
+  // 検索から来たときは、そのツールの所まで動かす。
+  // 画面を移ったときの「先頭に戻す」（AppShell）より後に動かすため、少し待つ
+  useEffect(() => {
+    if (!wanted) return
+    const t = setTimeout(() => {
+      document.getElementById(`tool-${wanted}`)?.scrollIntoView({ block: 'center' })
+    }, 80)
+    return () => clearTimeout(t)
+  }, [wanted])
 
   // 鍵つきツールをなるべく下に揃える（2026-08-10決定）。ロック状態が同じもの同士の順序は変えない。
   const sortedExternalTools = [...EXTERNAL_TOOLS].sort((a, b) => {
@@ -328,7 +227,13 @@ export function ToolsPage() {
       </p>
       <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
         {sortedExternalTools.map((t) => (
-          <ExternalToolCard key={t.id} tool={t} role={role} />
+          <div
+            key={t.id}
+            id={`tool-${t.id}`}
+            className={cn('rounded-xl', wanted === t.id && 'ring-2 ring-primary ring-offset-2 ring-offset-background')}
+          >
+            <ExternalToolCard tool={t} role={role} />
+          </div>
         ))}
       </div>
     </div>
