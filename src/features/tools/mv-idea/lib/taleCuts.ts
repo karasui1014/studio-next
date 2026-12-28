@@ -28,6 +28,19 @@ export interface TaleSlot {
   place: Found
   /** 人を出さない企画（歌詞グラフィック）か */
   noHuman: boolean
+  /** その文を、もう見せたか。書いてある順に見せるために使う */
+  shown?: (ja: string) => boolean
+}
+
+/**
+ * 話のいまの場所。人のいない画も、そのとき話が起きている場所で撮る。
+ * 見せ場の場所だけで埋めると、教室の話のあいだに海が映ったり、その逆になったりする。
+ */
+export function stageOf(s: Story, phase: Phase, shown: (ja: string) => boolean): Found | null {
+  if (phase === 'core') return s.core.place
+  const mine = s.events.filter((e) => !e.past && !e.inside && e !== s.core && e.place && (phase === 'before' ? e.start < s.core.start : e.start > s.core.start && (e !== s.end || shown(e.ja))))
+  const done = mine.filter((e) => shown(e.ja))
+  return (done[done.length - 1] ?? (phase === 'before' ? mine[0] : null))?.place ?? s.core.place
 }
 
 /** できごとが、どこに置かれるものか */
@@ -56,7 +69,20 @@ export function storyOptions(o: TaleSlot): Option[] {
     })
   }
   let order = 0
+  // 書いてある順に見せる。まだ見せていない場面より先のことは、候補に入れない。
+  // 見せ場の前の区間（イントロ・1番）では、見せ場よりあとの場面を出さない。「別れる」の前に「列車に乗る」が映ると、別の話になるため
+  const mid = s.events.filter((e) => e !== s.core && e !== s.end && !e.past)
+  // 「返事が届く」のように人の出ない場面も、人の場面と同じ列で待つ。曲の終わりに近いのに残っているものだけ、先に進める
+  const waiting = (after: boolean) => mid.find((e) => (e.start > s.core.start) === after && (!o.late || (e.cast.length > 0) === human) && !(o.shown?.(e.ja) ?? true))
+  const tooEarly = (e: StoryEvent): boolean => {
+    if (e.past || e === s.core || e === s.end) return false
+    const after = e.start > s.core.start
+    if (after && phase === 'before') return true
+    const next = waiting(after)
+    return next !== undefined && e.start > next.start
+  }
   for (const e of s.events) {
+    if (tooEarly(e)) continue
     const near = NEAR[phase][e === s.core ? 'core' : e === s.end ? 'after' : phaseOfEvent(e, s)]
     if (e !== s.core && e !== s.end) {
       // 書かれた動きは、順番どおりに、必ず1回は使う
@@ -72,7 +98,9 @@ export function storyOptions(o: TaleSlot): Option[] {
   // 「置く」が見せ場の話で、その手前に、もう置いている画を出さない
   // 土に生えている花の話に、花びんや花束を出さない
   const growing = s.events.some((e) => /^(water|bloom|raise)$/.test(e.def?.id ?? ''))
-  const spoils = (line: CutLine) => (growing && /花びん|花瓶|花束|花を一輪|テーブル/.test(line.ja)) || phase === 'before' && s.core.cast.length > 0 && s.core.plain.length >= 2 && line.ja.endsWith(s.core.plain)
+  // 「雨が上がり、虹がかかる」。まだ起きていない景色を、天気や物の画で先に見せない
+  const ahead = phase === 'before' ? s.events.filter((e) => e.start >= s.core.start && e.cast.length === 0 && e.thing && e.plain.length >= 2) : []
+  const spoils = (line: CutLine) => ahead.some((e) => line.ja.includes(e.thing?.short ?? '\u0000') && line.ja.endsWith(e.plain)) || (growing && /花びん|花瓶|花束|花を一輪|テーブル/.test(line.ja)) || phase === 'before' && s.core.cast.length > 0 && s.core.plain.length >= 2 && line.ja.endsWith(s.core.plain)
   const add = (motifs: Motif[], key: 'cuts' | 'acts', source: Source, weight: number, common = false, place: Found | null = null) => {
     for (const m of motifs) {
       if (m.id.startsWith('free')) continue

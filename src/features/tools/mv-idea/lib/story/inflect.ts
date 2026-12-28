@@ -41,6 +41,8 @@ const GODAN_RU = /(しゃべ|すべ|にぎ|はい|はし|ちぎ|ねじ|ひね|�
 const ICHIDAN_KANJI = /[見着寝出得経似煮居診観]る$/
 
 export function classOf(plain: string): VerbClass {
+  // 「手をこする」「カップラーメンをすする」「背中をさする」。「する」で終わっていても、「こすります」と活用する
+  if (/^(こする|すする|さする|かする|なする|擦る|啜る|揺する|ゆする|くすぐる)$/.test(plain)) return 'godan'
   if (plain.endsWith('する')) return 'suru'
   if (/(^|[^出])来る$/.test(plain) || plain === 'くる' || plain.endsWith('てくる')) return 'kuru'
   if (!plain.endsWith('る')) return 'godan'
@@ -86,7 +88,7 @@ export const negative = (plain: string): string => (plain === 'ある' ? 'ない
 /** 「て」のうしろに付いて、意味を少しだけ変える言葉 */
 const AFTER_TE = /^(は|も)?(いる|いた|いて|いない|いなかった|いく|いった|いって|いき|ゆく|ゆき|くる|きた|きて|こない|こなかった|来ない|来なかった|くれない|くれなかった|くれる|くれた|くれて|くれ|もらう|もらった|もらい|もらって|あげる|あげた|しまう|しまった|しまい|しまって|おく|おいた|みる|みた|みて|ある|あった|来る|来た|来て|行く|行った|行って|行き|ほしい|ください|る|た)/
 /** 文を次へつなぐ言葉 */
-const LINKS = /^(とき|と(?![きもい])|なら|から|ので|のに|のを|のが|のは|のも|ことを|ことが|ことに|けれども|けれど|けど|が(?=[、\s])|し(?=[、\s])|まま|たびに|たび|ほど|まで|ために|ため|ように|ような|ころ|あいだ|うちに|だろう|でしょう|です|のだ|んだ|よ(?=$|[、。\s])|ね(?=$|[、。\s])|だけ)/
+const LINKS = /^(とき|と(?![きもい])|なら|から|ので|のに|のを|のが|のは|のも|ことを|ことが|ことに|けれども|けれど|けど|が(?=[、\s])|し(?=[、\s])|まま|たびに|たび|ほど|まで|ために|ため|ように|ような|ころ|あいだ|うちに|だろう|でしょう|です|のだ|んだ|よ(?=$|[、。\s])|ね(?=$|[、。\s])|って(?=[、。\s一-龯]|い[うっいわ]|$)|だけ)/
 
 const NONE: Omit<Reading, 'end' | 'form' | 'link'> = { neg: false, passive: false, going: false }
 
@@ -200,6 +202,8 @@ const MU = /[飲読住休込進包盗噛刻踏編摘悩苦望悲沈畳囲歩積�
 export function guessVerb(text: string, at: number, startsNoun: (i: number) => boolean): { plain: string; reading: Reading } | null {
   const run = text.slice(at).match(/^[一-龯々]{1,4}/)?.[0]
   const kata = text.slice(at).match(/^[ァ-ヴー]{2,10}/)?.[0]
+  // 「恋って言葉」「愛って何」。名詞に「って」が付いたもの。「恋る」という動詞は無い
+  if (/^(恋|愛|夢|嘘|君|僕|俺|私|命|心|涙|音|歌|雨|雪|空|海|花|春|夏|秋|冬|朝|夜)って/.test(text.slice(at))) return null
   const ok = (r: Reading | null): r is Reading => {
     if (!r) return false
     // 「灯台にもう一度」。「灯台にむ」という動詞の「もう」ではなく、助詞と「もう」
@@ -222,6 +226,8 @@ export function guessVerb(text: string, at: number, startsNoun: (i: number) => b
   const found: { plain: string; reading: Reading; rank: number }[] = []
   for (let n = 0; n <= Math.min(2, tail.length); n++) {
     const stem = run + tail.slice(0, n)
+    // 「行くって話す」「引っ越すって言う」。「と」の話し言葉で、「行くる」という動詞ではない
+    if (/[くすつむるぶぐう]$/.test(stem) && /^っ[てた]/.test(text.slice(at + stem.length)) && !/^(揺す|振る|奮う|震う)$/.test(stem)) continue
     // 「友達ができる」「雨がやむ」の「が」は助詞。「上がる」「曲がる」のような1字の動詞だけが、続きを読める
     if (n > 0 && /^[がはをもとのだ]/.test(tail) && !/^[上下曲転広繋拡挙塞仕]が/.test(stem)) break
     const last = stem.slice(-1)

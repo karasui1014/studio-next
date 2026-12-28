@@ -1,9 +1,9 @@
 import type { CastMember, Found } from '../extract'
 import { matchMotifs, type Line, type Motif } from '../motifs'
-import { attempt, continuative, negative, passive, teForm } from './inflect'
+import { attempt, continuative, negative, passive, teForm, type Reading } from './inflect'
 import { ADJECTIVES, DRESSED, PEOPLE_EN, PLACE_OF, THINGS_EN, VOICE } from './lexicon'
 import { CAN_DO, WARM, undergone } from './passive'
-import { BETWEEN, PAIR, PRONOUN, ROLE, SELF, parseStory, personWord, type Clause, type Marker, type Noun, type Parsed } from './parse'
+import { BETWEEN, COMES_FOR, PAIR, PRONOUN, ROLE, SELF, parseStory, personWord, type Clause, type Marker, type Noun, type Parsed } from './parse'
 import { LABEL_ONLY, markRelatives } from './relative'
 import { romaji } from './romaji'
 import { bareVerb, ingOf, verbEn, verbOf, type VerbCut, type VerbDef, AROUND, IN_HAND, type Bulk } from './verbs'
@@ -36,6 +36,10 @@ export interface StoryEvent extends StoryCut {
   /** 「スノードーム」。を・に で受ける物 */
   thing: Thing | null
   place: Found | null
+  /** 場所が、この文には書いていなくて、前の文から続いているもの */
+  held?: boolean
+  /** 場所が書いていないので、動きに合う場所を仮に置いたもの（songKit.ts） */
+  assumed?: boolean
   marker: Marker
   /** 昔のこと・もういない人のこと。金色の光で見せる */
   past: boolean
@@ -198,14 +202,38 @@ const saidAlready = (en: string, adj: string): boolean => {
 const FLUNG = /^(飛ばす|流す|放つ|送る|浮かべる|上げる|投げる|打ち上げる|届ける)$/
 /** どんなふうに、を言う言葉。英語でも落とさない。3つ目は、もう入っているとき */
 const HOW_EN: [RegExp, string, RegExp][] = [
+  [/^(朝|毎朝)早く(に|から)?$/, 'early in the morning', /morning/], [/^(夜|毎晩)遅く(に)?$/, 'late at night', /night/], [/^(夜|毎晩)遅くまで$/, 'until late at night', /night/], [/^早く(に|から)?$/, 'early', /early/], [/^遅くまで$/, 'until late', /late/], [/^遅く(に)?$/, 'late', /late/],
+  [/^短く$/, 'short', /short/], [/^薄く$/, 'into thin slices', /thin/], [/^細かく$/, 'into small pieces', /small/], [/^細く$/, 'into thin strips', /thin/], [/^長く$/, 'long', /long/], [/^深く$/, 'deeply', /deep/], [/^(固|硬|堅)く$/, 'tightly', /tight/], [/^低く$/, 'low', /low/], [/^(素早|手早)く$/, 'quickly', /quick/],
+  [/^赤く$/, 'red', /red/], [/^青く$/, 'blue', /blue/], [/^白く$/, 'white', /white/], [/^青白く$/, 'pale blue', /pale/], [/^黒く$/, 'black', /black/],
   [/^雨の中$/, 'in the rain', /rain/], [/^雪の中$/, 'in the snow', /snow/], [/^こっそり/, 'in secret', /secret|sneak/], [/^(静かに)$/, 'quietly', /quiet|softly|silen/], [/^(だまって|黙って|無言で|何も言わずに)$/, 'without a word', /silen|nothing|word/], [/^(だれ|誰)にも(言わ|告げ|話さ|伝え|知らせ)ずに$/, 'without telling anyone', /anyone/], [/^(だれ|誰)にも(見つから|気づかれ|気付かれ|見られ)ずに$/, 'without being noticed', /notice/], [/^(だれ|誰)にもかけずに$/, 'without calling anyone', /calling/], [/^(大声で|大きな声で)$/, 'at the top of their voice', /shout|loud/], [/^小声で$/, 'in a low voice', /whisper|soft/],
   [/^(最初に|いちばんに|一番に|真っ先に|まっさきに)$/, 'before anyone else', /first|before any/], [/^(順番に|交代で|かわるがわる|代わる代わる|交互に)$/, 'one after another', /one (after|by)|turn/], [/^次々(と|に)$/, 'one after another', /one (after|by)/], [/^(空|夜空|青空)いっぱいに$/, 'all across the sky', /across/], [/^壁いっぱいに$/, 'across the whole wall', /across/], [/^(部屋|教室|会場)いっぱいに$/, 'filling the whole room', /fill/], [/^(街|町)いっぱいに$/, 'all over the town', /all over/], [/^(床|天井|窓|画面|ページ|紙)いっぱいに$/, 'from edge to edge', /edge/], [/^(ゆっくり|ゆっくりと)$/, 'slowly', /slow/], [/^そっと$/, 'gently', /gent|soft|quiet/], [/^ぎゅっと$/, 'tightly', /tight|close/], [/^(全力で|力いっぱい|思いきり|思い切り)$/, 'with all their might', /might/], [/^必死に$/, 'desperately', /desperat/], [/^激しく$/, 'fiercely', /fierce/], [/^まっすぐ(に)?$/, 'straight ahead', /straight/], [/^少しずつ$/, 'little by little', /little by/], [/^高く$/, 'high', /high|sky/], [/^遠くへ$/, 'far away', /far/],
 ]
 /** だれか分からない人 */
 const NOBODY = /^(だれか|誰か|何者か|見知らぬ人|知らない人)$/
 /** その人が、だれかにとってどういう人かを言う言葉 */
+/** 学校に通っている人の呼び名。「女子高生の娘」「大学生の兄」は、その人が学生だということ */
+const STUDENT = /(高校生|女子高生|男子高生|女子校生|中学生|小学生|大学生|大学院生|専門学生|受験生|浪人生|学生|園児|JK)$/
+/** 学生でありうる家族と友だち。「中学生の母」は、中学生の、お母さん */
+const YOUNG_KIN = /^(兄|姉|弟|妹|お兄さん|お姉さん|お兄ちゃん|お姉ちゃん|娘|息子|孫|孫娘|孫息子|いとこ|彼氏|彼女|恋人|友達|友だち|親友|幼なじみ|幼馴染)$/
+/** 仕事を持っていそうな家族と友だち。「漁師の娘」は、漁師の家の、娘 */
+const GROWN_KIN = /^(父|母|父親|母親|祖父|祖母|兄|姉|弟|妹|夫|妻|旦那|恋人|彼|彼女|彼氏|お父さん|お母さん|おじいちゃん|おばあちゃん|おじいさん|おばあさん|お兄さん|お姉さん|お兄ちゃん|お姉ちゃん|親友|友達|友だち)$/
+const JOB = /(職人|師|員|士|家|屋|者|手|ニスト|リスト|マン|シェフ|ドライバー|ダンサー|ドラマー|大工|教師|医者|歌手|先生|警官|パイロット|アイドル|モデル|ナース|農夫|船乗り|マスター|店主)$/
+/** 「漁師の父」の「漁師」と「父」が、同じ1人のことか */
+function samePersonAs(mod: string, head: string): boolean {
+  const inner = mod.replace(/の$/, '')
+  return inner !== mod && (STUDENT.test(inner) ? YOUNG_KIN.test(head) : GROWN_KIN.test(head) && JOB.test(inner) && !(inner === '漁師' && head === '妻'))
+}
 const KIN = /^(幼なじみ|幼馴染|親友|友達|友だち|ともだち|友人|同級生|クラスメイト|仲間|相棒|戦友|恋人|初恋の人|ライバル|宿敵|先輩|後輩|双子)$/
 
+/** 「自分の写真を撮る」の英語。だれ・何を撮るのかが英語にできないときは、写真を撮ることだけを言う */
+function photoEn(o: Noun | undefined, front = ''): string {
+  // 「記念写真」も、「写真」を動詞の一部として読んだときの「父の」も、だれの・何の写真か
+  const whose = o ? (o.mods[o.mods.length - 1]?.replace(/の$/, '') ?? o.head.replace(/の?写真$/, '')) : front.replace(/の$/, '')
+  if (SELF.test(whose)) return 'takes a photo of themselves'
+  if (/^(最後|記念|最初)$/.test(whose)) return `takes a ${{ 最後: 'last', 記念: 'commemorative', 最初: 'first' }[whose]} photo`
+  const en = whose ? wordEn(whose) : null
+  return en ? `takes a photo of ${en}` : 'takes a photo'
+}
 export function nounEn(n: Pick<Noun, 'head' | 'mods' | 'motif' | 'text'> & { only?: boolean; en?: string }): string {
   if (n.en) return n.en
   // 「バンドのメンバー」「フロアの全員」「渡り鳥の群れ」。前の言葉と合わせて、はじめて何のことか分かるもの
@@ -252,6 +280,11 @@ export function nounEn(n: Pick<Noun, 'head' | 'mods' | 'motif' | 'text'> & { onl
   if (n.mods.includes('敵同士の')) return `the pair of enemy ${base.replace(/^the /, '')}s`
   // 「村の娘」。だれかの娘ではなく、村の若い女の人
   // 「足の遅い少年」「背の高い男」。2つで1つのようすを言う
+  // 「飼っていた犬の写真」。飼っていたのは犬で、写真ではない
+  const kept = n.mods.length >= 2 && n.mods[0].startsWith('飼って') && n.mods[1].endsWith('の') ? wordEn(n.mods[1].slice(0, -1)) : null
+  if (kept) return nounEn({ ...n, mods: n.mods.slice(1) }).replace(kept, kept.replace(/^the /, 'the pet '))
+  // 「彼の背中」。だれの背中かが書いてあれば、「前の人の背中」ではない
+  if (n.head === '背中' && n.mods.length === 1 && n.mods[0].endsWith('の') && !SELF.test(n.mods[0].slice(0, -1))) { const whose = wordEn(n.mods[0].slice(0, -1)); if (whose) return `the back of ${whose}` }
   const pairAt = n.mods.findIndex((m, i) => has(ADJECTIVES, `${m}${n.mods[i + 1] ?? ''}`) && n.mods[i + 1] !== undefined)
   if (pairAt >= 0) return nounEn({ ...n, mods: [...n.mods.slice(0, pairAt), `${n.mods[pairAt]}${n.mods[pairAt + 1]}`, ...n.mods.slice(pairAt + 2)] })
   let en = n.head === '娘' && n.mods.some((m) => /^(村|町|街|島|山|港町|里|宿|酒場|花屋|茶屋)の$/.test(m)) ? 'the young woman' : base
@@ -286,7 +319,7 @@ export function nounEn(n: Pick<Noun, 'head' | 'mods' | 'motif' | 'text'> & { onl
     }
     const as = m.match(DRESSED)?.[1]
     if (as) back.push(`dressed as ${(wordEn(as) ?? `“${as}”`).replace(/^the /, 'a ')}`)
-    else if (has(ADJECTIVES, m) && ADJECTIVES[m].startsWith('who is ') && /^(息子|娘|妻|弟子|孫|子ども|子|母|父|家族)$/.test(n.head)) en = en.replace(/^the /, `the ${ADJECTIVES[m].replace(/^who is (an?|the) /, '')}’s `)
+    else if (has(ADJECTIVES, m) && ADJECTIVES[m].startsWith('who is ') && !samePersonAs(m, n.head) && /^(息子|娘|妻|弟子|孫|子ども|子|母|父|家族)$/.test(n.head)) en = en.replace(/^the /, `the ${ADJECTIVES[m].replace(/^who is (an?|the) /, '')}’s `)
     else if (has(ADJECTIVES, m) && ADJECTIVES[m].startsWith('who ')) back.push(ADJECTIVES[m])
     // 「小さなライブハウス」のライブハウスは、辞書がもう small を持っている
     else if (m === '別々の' && /^the [\w’ -]+$/.test(en)) en = `separate ${/[^s]s$/.test(en) ? en.replace(/^the /, '') : plural(en).replace(/^the /, '')}`
@@ -302,7 +335,7 @@ export function nounEn(n: Pick<Noun, 'head' | 'mods' | 'motif' | 'text'> & { onl
         if (KIN.test(inner) && !KIN.test(n.head)) { back.push(`who is ${x.replace(/^the /, /^the [aeiou]/.test(x) ? 'an ' : 'a ')}`); continue }
       }
       // 「パン職人の父」。父がパン職人。「漁師の娘」は、漁師の家の娘
-      if (x && /^(父|母|祖父|祖母|兄|姉|夫|妻|旦那|恋人|彼|彼女|お父さん|お母さん|おじいちゃん|おばあちゃん|親友|友達|友だち)$/.test(n.head) && has(PEOPLE_EN, inner) && /(職人|師|員|士|家|屋|者|手|ニスト|リスト|マン|シェフ|ドライバー|ダンサー|ドラマー|大工|教師|医者)$/.test(inner)) { back.push(`who is ${x.replace(/^the /, /^the [aeiou]/.test(x) ? 'an ' : 'a ')}`); continue }
+      if (x && has(PEOPLE_EN, inner) && samePersonAs(m, n.head)) { back.push(`who is ${x.replace(/^the /, /^the [aeiou]/.test(x) ? 'an ' : 'a ')}`); continue }
       // 「バレリーナの人形」
       if (x && /^(人形|ぬいぐるみ|像|銅像|マスコット)$/.test(n.head) && has(PEOPLE_EN, inner)) { en = en.replace(/^the /, `${x} `); continue }
       // 「アンドロイドの少女」は、少女であってアンドロイドでもある
@@ -364,6 +397,11 @@ const DOUBLE = /^(もう一人|もうひとり|もう1人|別)の(自分|私|僕
 /** his / her / its / their。書いてある言葉から分からないときは their */
 export const possOf = (p: CastMember | undefined): string => (!p || p.plural || p.word === '主人公' ? 'their' : p.creature || /(ロボット|アンドロイド|AI|人形|雪だるま|怪獣|ドラゴン)/.test(p.word) ? 'its' : /少女|王女|女王|母|祖母|妃/.test(p.word) || FEMALE.test(p.word) ? 'her' : MALE.test(p.word) ? 'his' : 'their')
 
+/** 「女子高生の娘」「看護師の母」は、制服や白衣のほうを着る */
+const lookOf = (n: Noun): CastMember['look'] => {
+  const role = n.mods.find((m) => samePersonAs(m, n.head))
+  return (role ? matchMotifs(role).find((x) => x.motif.kind === 'who' && x.motif.look)?.motif.look : undefined) ?? n.motif?.look
+}
 export function personOf(n: Noun): CastMember {
   const ja = n.text.length <= 18 ? n.text : `${n.mods[n.mods.length - 1] ?? ''}${n.head}`
   const plural = /^[^の]+と[^の]+$/.test(n.head) && /^the .+ and /.test(wordEn(n.head) ?? '') || /(たち|達|人|匹|ふたり|二人)$/.test(n.head) && !/(友達|老人|美人|恋人|友人|商人|詩人|大人|人)$/.test(n.head) || PAIR.test(n.head) || (n.motif?.plural ?? false)
@@ -376,7 +414,7 @@ export function personOf(n: Noun): CastMember {
       // 「バンド仲間」。英語の動詞と合うように、1つのまとまりとして言う
       : /^the ((?:[\w-]+ )?(?:bandmates|companions|members|twins|brothers|sisters|toys))\b/.test(single) ? single.replace(/^the /, 'the group of ') : single,
     source: 'description', word: n.head, score: 3, motifs: [n.motif ?? BLANK_MOTIF],
-    gone: false, plural, creature: n.motif?.creature ?? false, look: n.motif?.look, ...(DOUBLE.test(n.head) ? { double: true } : {}),
+    gone: false, plural, creature: n.motif?.creature ?? false, look: lookOf(n), ...(DOUBLE.test(n.head) ? { double: true } : {}),
   }
 }
 
@@ -406,7 +444,10 @@ const SHAPELESS = /^(歌声|笑い声|声|歓声|拍手|鼻歌|メロディー?|
 /** 「未来の自分」「敵の兵士」。うしろの言葉が同じでも、別の人 */
 const DISTINCT = /の自分$|^(敵|別|もう一人|もうひとり|隣|となり|ほか|他)の/
 
+/** 「女の人」と「女」は、同じ話の中では同じ人。別々に並べると、1人が2人に増えてしまう */
+const SAME_WORD = [/^(女|女の人|女性)$/, /^(男|男の人|男性)$/]
 export const samePerson = (a: CastMember, head: string) => a.word === head || a.short === head
+  || SAME_WORD.some((re) => re.test(a.word) && re.test(head))
   // 「未来の自分」は、歌う人とは別の人
   // 「うさぎとかめ」が競走して「かめ」が待つ。ふたりで1組の名前と、そのうちの1人は別
   || !/^[^の]+と[^の]+$/.test(a.word) && !DISTINCT.test(a.word) && !DISTINCT.test(head) && ((head.length >= 1 && a.word.endsWith(head)) || (a.word.length >= 1 && head.endsWith(a.word)))
@@ -428,11 +469,24 @@ const PLACE_WORD = /(向こう|むこう|間|あいだ|すきま|隙間|はざ�
 /** 「〜で」でも、場所ではないもの（手段・ようす） */
 const NOT_PLACE = /(回転|ターン|ジャンプ|スピン|一声|合図|一言|ひとこと|拍手|内緒|秘密|ないしょ|一緒|平気|声|力|手|足|指|心|速さ|早さ|色|歌|言葉|音|姿|顔|名前|全部|みんな|ペン|筆|手拍子|手品|合唱|コーラス|アカペラ|口笛|鼻歌|冗談|ジェスチャー|身ぶり|気持ち|勢い|調子|リズム|テンポ|つもり|おかげ|せい|まま|本気|裸足|笑顔|涙|想い|思い|魔法|剣|拳|目|一瞬|途中|最後|最高|無言|満員|人数|[0-9０-９]+)$/
 
+/** 目的語まで入れて1つの動きにしたとき、「〜ない」の言い方にも同じ言葉を付ける */
+const withFront = (r: Reading, front: string): Reading => (r.nai === undefined ? r : { ...r, nai: `${front}${r.nai}` })
+
+/** 「彼女の小さな手をにぎる」「彼の横顔を見る」。体の一部の持ち主として書かれた、彼・彼女 */
+function ownersIn(c: Clause): Noun[] {
+  return c.args.flatMap((n) => {
+    const m = n.kind === 'who' ? undefined : n.mods.find((x) => /^(彼|彼女)の$/.test(x))
+    return m ? [{ text: m.slice(0, -1), head: m.slice(0, -1), mods: [], kind: 'who' as const, motif: undefined, start: n.start, end: n.start + m.length, particle: 'の', comma: false, mates: [] }] : []
+  })
+}
+
 export function clearWords(text: string): string {
   return text.replace(/[「」『』"“”]/g, '').trim()
 }
 
 /** 日本語の述語。「怪盗を追いかける」 */
+/** 「早く・短く・薄く・赤く」。どんなふうに、を言う言葉。ここに無いと、書いたのにだまって消える */
+const KU_SAID = /^((朝|夜|夕方|毎朝|毎晩)?(早く|遅く)(から|まで|に)?|.*(短|長|薄|濃|厚|太|細|細か|細長|赤|青|白|黒|青白|黄色|低|深|浅|固|硬|堅|鋭|鈍|丸|まる|甘|辛|熱|淡|強|弱|きつ|優し|やさし|激し|柔らか|やわらか|素早|手早|温か|暖か|あたたか|冷た)く)$/
 function verbJa(c: Clause): string {
   const { plain, reading: r } = c
   if (r.neg) return negative(plain)
@@ -581,7 +635,10 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       return [pair]
     }
     if (PRONOUN.test(n.head) && !/^(君|きみ|あなた)$/.test(n.head)) {
-      const back = lastOther && lastOther !== subject ? lastOther : people.find((p) => p !== subject)
+      // 「男の人が、彼女の手をにぎる」。彼女は、する人（男の人）ではない。男の人を「彼女」と読むこともない
+      const wrong = n.head === '彼' ? FEMALE : n.head === '彼女' ? MALE : null
+      const fits = (p: CastMember) => p !== subject && !wrong?.test(p.word)
+      const back = lastOther && fits(lastOther) ? lastOther : people.find((p) => fits(p) && !(wrong && p === people[0] && p.source === 'fallback'))
       if (back) return [back]
     }
     const known = find(n.head)
@@ -610,11 +667,12 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       if (dead && c.reading.form !== 'plain') { gonePeople.add(dead.head); if (c.aside) goneSaid.set(dead.head, text.slice(c.verbAt, c.reading.end)) }
     }
   }
-  for (const n of [...parsed.clauses.flatMap((c) => [...c.args, ...(c.head ? [c.head] : [])]), ...parsed.loose].sort((a, b) => a.start - b.start)) {
+  for (const n of [...parsed.clauses.flatMap((c) => [...c.args, ...(c.owner ? [c.owner] : []), ...ownersIn(c), ...(c.head ? [c.head] : [])]), ...parsed.loose].sort((a, b) => a.start - b.start)) {
     if (ROLE.test(n.head) && parsed.same.some((x) => x.from.head === n.head)) continue
     // 「彼が猫のまねをする」。前に当てはまる人が出ていなければ、彼も登場人物のひとり
-    if (/^(彼|彼女)$/.test(n.head) && n.kind === 'who' && !fromLyrics && !roles.has(n.head)) {
-      const clause = parsed.clauses.find((c) => c.args.includes(n) || c.head === n)
+    // 「彼女の手をにぎる」。手の持ち主も、画面にいる人。ここで数えないと、にぎる人自身の手になってしまう
+    if (/^(彼|彼女)$/.test(n.head) && n.kind === 'who' && !roles.has(n.head)) {
+      const clause = parsed.clauses.find((c) => c.args.includes(n) || c.head === n || c.owner === n || c.args.some((a) => a.start === n.start))
       const inClause = new Set(clause ? [...clause.args, ...(clause.head ? [clause.head] : [])].filter((a) => a !== n).map((a) => a.head) : [])
       const wrong = n.head === '彼' ? FEMALE : MALE
       if (!people.some((p) => !wrong.test(p.word) && !inClause.has(p.word) && !/^(彼|彼女)$/.test(p.word)) && usablePerson(n)) {
@@ -663,6 +721,8 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
 
   const events: StoryEvent[] = []
   const unused: string[] = []
+  /** 「港町から都会へ」のような旅の話か */
+  const trip = journeyOf(parsed, placeFound) !== null
   let subject: CastMember[] = [lead]
   let lastPlace: Found | null = null
   let lastSentence = -1
@@ -724,7 +784,9 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     if (c.args.some((a) => a.head === '背中' && a.particle === 'に')) return null
     if (/^(絵|写真|地図|似顔絵)を/.test(c.plain) && c.args.some((a) => a.particle === 'の' && a.end === c.verbAt)) c = { ...c, args: c.args.filter((a) => !(a.particle === 'の' && a.end === c.verbAt)) }
     // 「雪の山にたどり着く」「故郷の海へ帰る」。着いたあとの場所。旅の話（journey）は、行きと帰りを別に組む
-    const goal = /^(arrive|return)$/.test(c.def?.id ?? '') ? c.args.find((a) => a.kind === 'place' && /^(に|へ|まで)$/.test(a.particle)) : undefined
+    // 「海まで歩いて、星を見る」。歩いた先が、このあとの場所になる。「港町から都会へ」の旅は、行きと帰りを別に組む
+    const walks = /^(arrive|return)$/.test(c.def?.id ?? '') || (!trip && /^(walk|run|goto|ride|climb|drive)$/.test(c.def?.id ?? '')) || (!trip && /^(歩く|走る|向かう|行く|駆ける|登る)$/.test(c.plain))
+    const goal = walks ? c.args.find((a) => a.kind === 'place' && /^(に|へ|まで)$/.test(a.particle)) : undefined
     // 「港町から始まり、砂漠を越えて」。画面に映るのは、越えている砂漠
     const through = c.def?.id === 'cross' ? c.args.find((a) => a.kind === 'place' && a.particle === 'を') : undefined
     // 「空に向けて歌う」「月に手紙を出す」。空や月に立っているのではない
@@ -775,11 +837,18 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     return { journey: found && !gone.some((w) => found.to.ja.includes(w) || found.to.word === w) ? found : null, away: gone }
   }
 
+  /** その節で動いている人。「彼女の手をにぎる」の彼女を、にぎる人自身と取りちがえないために使う */
+  function doerOf(c: Clause): CastMember | null {
+    const n = c.args.filter((a) => a.kind === 'who' && CASE.test(a.particle)).pop() ?? (c.head?.kind === 'who' && !c.owner ? c.head : undefined)
+    return (n ? resolve(n, subject[0] ?? null)[0] : undefined) ?? subject[0] ?? lead
+  }
+
   /** 「シュートを決める」「お別れを言う」。目的語まで入れて1つの動きになる言葉があれば、それで読む */
   function joined(c: Clause): Clause {
     if (c.owner) {
-      const who = one(c.owner, null)[0]
-      return who ? { ...c, plain: `${who.short}の${c.plain}`, owner: personNoun(who) } : { ...c, owner: undefined }
+      const who = one(c.owner, doerOf(c))[0]
+      // 「彼女の手をはなさない」。打ち消しの言い方にも、だれの手かを残す
+      return who ? { ...c, plain: `${who.short}の${c.plain}`, reading: withFront(c.reading, `${who.short}の`), owner: personNoun(who) } : { ...c, owner: undefined }
     }
     const o = c.args.find((a) => a.particle === 'を')
     const plain = o ? `${o.head}を${c.plain}` : ''
@@ -790,8 +859,8 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     // 「同じ夢を見る」。目を閉じるだけの画にすると、同じ夢だったことが消える
     if (plain === '夢を見る' && o.mods.length > 0) return c
     // 「母の名前を呼ぶ」「父の手をにぎる」。だれの、が落ちると、だれに呼びかけているのか分からなくなる
-    const who = o.mods.map((m) => m.replace(/の$/, '')).map((m) => people.find((x) => x.word === m || x.short === m) ?? (has(PEOPLE_EN, m) && !SELF.test(m) ? one({ ...o, text: m, head: m, mods: [], mates: [], kind: 'who', motif: matchMotifs(m).filter((x) => x.motif.kind === 'who').pop()?.motif }, null)[0] : undefined)).find(Boolean)
-    return { ...c, plain: who ? `${who.short}の${plain}` : plain, def, ...(!who && o.mods.length > 0 ? { front: o.mods.join('') } : {}), ...(c.reading.form === 'while' ? { raw: `${o.text}を${c.raw}` } : {}), args: c.args.filter((a) => a !== o), verbAt: o.start, ...(who ? { owner: personNoun(who) } : {}) }
+    const who = o.mods.map((m) => m.replace(/の$/, '')).map((m) => people.find((x) => x.word === m || x.short === m) ?? (has(PEOPLE_EN, m) && !SELF.test(m) ? one({ ...o, text: m, head: m, mods: [], mates: [], kind: 'who', motif: matchMotifs(m).filter((x) => x.motif.kind === 'who').pop()?.motif }, doerOf(c))[0] : undefined)).find(Boolean)
+    return { ...c, plain: who ? `${who.short}の${plain}` : plain, reading: withFront(c.reading, `${who ? `${who.short}の` : ''}${o.head}を`), def, ...(!who && o.mods.length > 0 ? { front: o.mods.join('') } : {}), ...(c.reading.form === 'while' ? { raw: `${o.text}を${c.raw}` } : {}), args: c.args.filter((a) => a !== o), verbAt: o.start, ...(who ? { owner: personNoun(who) } : {}) }
   }
 
   /** 説明の中のできごと（「祖母が口ずさんだメロディ」の、口ずさむ祖母）。画にならないものは、呼び名に入れるだけにする */
@@ -954,6 +1023,15 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       if (e === null) return apart(raw)
       return e
     }
+    // 「だれも来ないと思っていたのに、」。思っていただけで、そうなったとは書いていない
+    const guessed = parsed.clauses[parsed.clauses.indexOf(raw) + 1]
+    if (r.neg && r.link === 'と' && guessed?.verbAt === c.end && /^(思う|思い込む|思いこむ|考える|信じる|信じ込む|あきらめる|覚悟する)$/.test(guessed.plain)) {
+      const who = c.args.find((a) => a.kind === 'who' && CASE.test(a.particle))
+      if (who && who.comma) subject = resolve(who, subject[0] ?? null)
+      unused.push(clearWords(text.slice(Math.min(...c.args.filter((a) => a !== who || !who.comma).map((a) => a.start), ...c.adverbs.map((a) => a.at), c.verbAt), guessed.reading.end)))
+      reasons.add(guessed)
+      return 'skip'
+    }
     // 「彼女はもう帰ってこない」。来ない人は、画面にいない。その人を待つ場所を見せる
     const away = r.neg && /^(来る|くる|帰る|戻る|もどる|帰ってくる|戻ってくる)$/.test(c.plain) && /(こない|来ない)$/.test(r.nai ?? '') ? c.args.find((a) => a.kind === 'who' && CASE.test(a.particle) && !SELF.test(a.head)) : undefined
     const gone0 = away ? resolve(away, null)[0] : undefined
@@ -1016,10 +1094,10 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     // 「歌詞は別れ、曲調は明るい」。曲のことを言っている文
     if (c.args.some((a) => /^(歌詞|曲調|メロディー?|テンポ|リズム|サウンド|アレンジ)$/.test(a.head) && /^(は|が|も)$/.test(a.particle))) return 'skip'
     // 「自分を覚えている少年」。その人の説明で、画面のできごとではない
-    if (c.aside && c.head?.kind === 'who' && c.args.some((a) => SELF.test(a.head) && /^(を|の|に)$/.test(a.particle))) {
+    if (c.aside && (c.head?.kind === 'who' || /.からのもの/.test(c.head?.text ?? '')) && c.args.some((a) => SELF.test(a.head) && /^(を|の|に)$/.test(a.particle))) {
       // 「自分をいじめていた子」。だれのことかが分かるように、呼び名に残す
-      const who = resolve(c.head, null)[0]
-      if (who && c.head.head === '子') { const from = c.args.find((a) => SELF.test(a.head))?.start ?? c.start; who.ja = text.slice(from, c.head.start + 1).slice(-14); who.short = 'その子' }
+      const who = c.head?.kind === 'who' ? resolve(c.head, null)[0] : undefined
+      if (who && c.head?.head === '子') { const from = c.args.find((a) => SELF.test(a.head))?.start ?? c.start; who.ja = text.slice(from, c.head.start + 1).slice(-14); who.short = 'その子' }
       return 'skip'
     }
     // 「夜が明けると、相手はもういない」。つぎのできごとの「いつ」として読む（laterOf）
@@ -1027,7 +1105,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     // 「星が落ちてきそうな夜」。落ちてはいない
     if (/^(き|いき)?そうな/.test(text.slice(c.reading.end)) || (c.aside && text.slice(c.verbAt, c.reading.end).endsWith('そうな'))) return 'skip'
     // 「地球に残した娘の写真」。だれの物かの説明で、いま起きていることではない
-    if (c.aside && c.plain === '残す' && c.head && c.head.kind !== 'who') return 'skip'
+    if (c.aside && /^(残す|宛てる|あてる)$/.test(c.plain) && c.head && c.head.kind !== 'who') return 'skip'
     // 「飛ぶように泳ぐ」。つぎの動きの、ようす
     if (r.link === 'ように' && parsed.clauses[parsed.clauses.indexOf(raw) + 1]?.verbAt === c.end) { whilst = { ja: `${c.args.filter((a) => a.kind !== 'who').map((a) => `${a.text}${a.particle}`).join('')}${c.plain}ように`, en: '' }; return 'skip' }
     // 「もう帰れないと知っている」。知っている中身なので、つぎの節といっしょに読む
@@ -1241,7 +1319,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     if (itWas && itAt !== undefined) args.push({ text: itWas.short, head: itWas.short, mods: [], kind: 'prop', motif: itWas.motifs[0], start: itAt, end: itAt + 3, particle: 'を', comma: false, mates: [], en: itWas.en })
     const whoArgs = args.filter((a) => a.kind === 'who')
     let subj = itWas && c.head ? c.head : whoArgs.filter((a) => CASE.test(a.particle)).pop()
-    const things = args.find((a) => CASE.test(a.particle) && ['prop', 'nature', 'place', 'time', 'sound', 'other'].includes(a.kind))
+    const things = args.find((a) => CASE.test(a.particle) && ['prop', 'nature', 'place', 'time', 'sound', 'other'].includes(a.kind) && !(a.kind === 'time' && a.particle === 'は'))
     // 「自分のおうちがいちばんだと気づく」。気づいた中身が、まるごと入っている文
     const from = thoughtFrom >= 0 ? thoughtFrom : things && def && THINKS.test(def.id) ? things.start : -1
     thoughtFrom = -1
@@ -1278,7 +1356,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     if (head && inner && def?.rel) head = { ...personNoun(inner), particle: 'と' }
     // 「歌っていたミュージシャンのまわりに」。歌っていたのは、まわりではなくミュージシャン
     else if (head && inner && /^(まわり|周り|そば|もと|隣|となり)$/.test(head.head)) head = { ...personNoun(inner), particle: '' }
-    const other = head?.kind === 'who' && def && MEANS_OTHER.has(def.id) && !whoArgs.some((a) => /^(を|に|と)$/.test(a.particle)) && (!(c.head === head && CASE.test(head.particle || 'が')) || (def.id === 'part' && c.aside && resolve(head, null)[0] !== lead))
+    const other = head?.kind === 'who' && def && MEANS_OTHER.has(def.id) && !COMES_FOR.test(c.plain) && !whoArgs.some((a) => /^(を|に|と)$/.test(a.particle)) && (!(c.head === head && CASE.test(head.particle || 'が')) || (def.id === 'part' && c.aside && resolve(head, null)[0] !== lead))
     if (head?.kind === 'who' && other) args.push({ ...head, particle: /^(part|meet|reunite|promise|talk|quarrel|makeup|passby)$/.test(def?.id ?? '') ? 'と' : /^(call)$/.test(def?.id ?? '') ? 'に' : 'を' })
     else if (head?.kind === 'who' && !subj && !thingSubj) subj = head
     else if (head?.kind === 'who' && subj && !args.some((a) => a.particle === 'を')) args.push({ ...head, particle: 'を' })
@@ -1406,7 +1484,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       if (n.toward && !def?.en.includes('{t')) how = `${how}, facing ${en}`
     }
     // 「母の名前を呼ぶ」「父の手をにぎる」の相手
-    const owned = c.owner ? one(c.owner, null)[0] : undefined
+    const owned = c.owner ? one(c.owner, actors[0] ?? null)[0] : undefined
     if (owned && !actors.includes(owned)) { to = owned; lastOther = owned; slots.t = { ja: owned.short, en: owned.en, short: owned.short } }
     for (const n of given) {
       // 「祖父のカメラで、町を撮る」。読点があっても、使う道具
@@ -1468,7 +1546,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     for (const n of given) if (n.particle.endsWith('だけ')) phrase.push({ at: n.start, text: `${n.text}${n.particle}` })
     // 「少年だけが動いている」。ほかの人は止まっている、という話の中心
     if (subj?.only && actors.length === 1) phrase.push({ at: c.verbAt - 0.5, text: 'ひとりだけ' })
-    for (const a of c.adverbs) if (/(のように|みたいに|前に|まえに)$|^「.+」と$|^[何数].*も$|^[三四五六七八九3-9３-９]人|^(ふたり|二人|2人|２人|ひとり|一人)|^(遠くから|(後ろ|うしろ|背後|後方|真後ろ)から|[^、]+かけて$|裸足で|はだしで|だまって|黙って|無言で|何も言わずに|だれにも|誰にも|だれとも|誰とも|.*まで$|自分らしく|大声で|大きな声で|小声で|雨の中|雪の中|ゆっくり|そっと|じっと|もう一度|もういちど|まっすぐ|ぎゅっと|全力で|必死に|夢中で|はじめて|初めて|こっそり|静かに|激しく|力いっぱい|ひとりでに|一度だけ|[^、]+のふりをして|半分|久しぶりに|[^、]+ぶりに|少しずつ|いっしょに|一緒に|ひたすら|毎日|毎晩|毎朝|最後に|昼休みに|休み時間に|放課後に|遠くへ|高く|大きく|小さく|代わりに|かわりに|[^、]{1,3}いっぱいに$|最初に|いちばんに|一番に|真っ先に|まっさきに|順番に|交互に|交代で|かわるがわる|代わる代わる|次々(と|に)|また$|[^、]{1,3}(越|ご)しに$|(年|月|週|日)に.+(度|回)|[^、]+ずつ$|[一二三四五六七八九十百千何数0-9０-９]+(年|日|か月|ヶ月|時間)間?$|あの日$)|に(合|あ)わせて$|を(ふりしぼって|振りしぼって|振り絞って)$/.test(a.text)) phrase.push({ at: a.at, text: a.text.endsWith('中') ? `${a.text}、` : a.text })
+    for (const a of c.adverbs) if (KU_SAID.test(a.text) || /(のように|みたいに|前に|まえに)$|^「.+」と$|^[何数].*も$|^[三四五六七八九3-9３-９]人|^(ふたり|二人|2人|２人|ひとり|一人)|^(遠くから|(後ろ|うしろ|背後|後方|真後ろ)から|[^、]+かけて$|裸足で|はだしで|だまって|黙って|無言で|何も言わずに|だれにも|誰にも|だれとも|誰とも|.*まで$|自分らしく|大声で|大きな声で|小声で|雨の中|雪の中|ゆっくり|そっと|じっと|もう一度|もういちど|まっすぐ|ぎゅっと|全力で|必死に|夢中で|はじめて|初めて|こっそり|静かに|激しく|力いっぱい|ひとりでに|一度だけ|[^、]+のふりをして|半分|久しぶりに|[^、]+ぶりに|少しずつ|いっしょに|一緒に|ひたすら|毎日|毎晩|毎朝|最後に|昼休みに|休み時間に|放課後に|遠くへ|高く|大きく|小さく|代わりに|かわりに|[^、]{1,3}いっぱいに$|最初に|いちばんに|一番に|真っ先に|まっさきに|順番に|交互に|交代で|かわるがわる|代わる代わる|次々(と|に)|また$|[^、]{1,3}(越|ご)しに$|(年|月|週|日)に.+(度|回)|[^、]+ずつ$|[一二三四五六七八九十百千何数0-9０-９]+(年|日|か月|ヶ月|時間)間?$|あの日$)|に(合|あ)わせて$|を(ふりしぼって|振りしぼって|振り絞って)$/.test(a.text)) phrase.push({ at: a.at, text: a.text.endsWith('中') ? `${a.text}、` : a.text })
     // 「二人が、二人で黙っている」とくり返さない
     if (actors.length === 1 && PAIR.test(actors[0].word)) phrase.splice(0, phrase.length, ...phrase.filter((x) => !/^(ふたり|二人|2人|２人)/.test(x.text)))
     // 「恋をする。遠くから見ている」。見ているのは、すぐ前の相手
@@ -1545,7 +1623,8 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     const idiom = c.plain.match(/^(.+?)を/)?.[1]
     if (!thing && idiom && has(THINGS_EN, idiom) && !/^(手|夢|涙|歌)$/.test(idiom)) thing = { ja: idiom, short: idiom, en: THINGS_EN[idiom], motifs: matchMotifs(idiom).slice(0, 1).map((m) => m.motif) }
 
-    const place = placeOf(c, (n) => isObject(n) || n === thingSubj) ?? (c.marker !== 'end' || events.length > 0 ? lastPlace : null)
+    const written = placeOf(c, (n) => isObject(n) || n === thingSubj)
+    const place = written ?? (c.marker !== 'end' || events.length > 0 ? lastPlace : null)
     if (place && !(c.aside && def && /^(practice|live|ride|walk)$/.test(def.id))) lastPlace = place
     const each = actors.length > 1 || (actors[0]?.plural ?? false)
     const b = to as CastMember | null
@@ -1576,6 +1655,10 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       // 「紙飛行機を飛ばす」。乗り物なら運転すること、ほかの物なら空へ放すこと
       : c.plain === '飛ばす' && slots.o && !/(車|バイク|自転車|オートバイ|トラック|馬)$/.test(slots.o.ja) ? `sends {o} flying{t: ${b ? 'to' : 'into'} }`
       : c.plain === '乗せる' && !slots.t ? 'picks up {o|someone}'
+      // 「自分の写真を撮る」「母の写真を撮る」。撮っているのは写真ではなく、写る人や物
+      : def?.id === 'take' && (c.plain.includes('写真を') || c.args.some((a) => a.particle === 'を' && a.head.endsWith('写真'))) ? photoEn(c.args.find((a) => a.particle === 'を' && a.head.endsWith('写真')), c.plain.match(/^(.+?)の写真を/)?.[1] ?? c.front)
+      // 「彼の背中を見送る」。背中を送り出すのではなく、遠ざかる背中を見ている
+      : def?.id === 'seeoff' && (slots.o?.ja ?? '').endsWith('背中') ? 'watches {o} grow smaller in the distance'
       // 「少女を背中に乗せる」。前の人の背中ではなく、乗せる者の背中
       : /^(乗せる|のせる)$/.test(c.plain) && slots.t?.short === '背中' ? `lifts {o|someone} onto ${actors[0]?.creature ? 'its' : 'their'} back`
       : c.plain === 'かかる' && (thingSubj?.head ?? '').endsWith('電話') ? 'rings'
@@ -1822,7 +1905,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     return {
       id: `${c.plain}@${c.verbAt}`, plain: c.plain, def, said, ja, en, cast, to: B, thing,
       ...(B && !B.gone && !cast.includes(B) && cast.length > 0 && !r.neg && !absent && ja.includes(B.short) ? { also: [B] } : sharing ? { also: [sharing] } : robbed ? { also: [robbed] } : {}),
-      place: place ?? null, marker: c.marker, past, trigger: isCond, aside: c.aside, when: laterOf(text, c), where: given.filter((n) => /^(で|では)$/.test(n.particle) && !withs.includes(n) && !withs0.includes(n) && n.kind !== 'time').map((n) => `${n.text}で`).join(''),
+      place: place ?? null, ...(written ? {} : { held: true }), marker: c.marker, past, trigger: isCond, aside: c.aside, when: laterOf(text, c), where: given.filter((n) => /^(で|では)$/.test(n.particle) && !withs.includes(n) && !withs0.includes(n) && n.kind !== 'time').map((n) => `${n.text}で`).join(''),
       before: suffered ? [] : expand(fit('before')), alts: r.trying || r.neg || suffered ? [] : expand(fit('alts')), after: suffered ? afterCall(caller, cast) : r.neg && A ? [{ ja: '手をにぎって、下を向く', en: 'closes both hands and looks down', cast: [A] }, { ja: '小さく息をはいて、顔を上げる', en: 'lets out a small breath and lifts the face', cast: [A] }] : expand(fit('after')), score, start: c.verbAt, end: c.end,
     }
   }
@@ -1969,6 +2052,8 @@ function chooseHero(src: StorySource, parsed: Parsed, people: CastMember[], find
     const heard = doing.length > 0 && doing.every((c) => c.def?.id === 'sound' || c.args.every((a) => a.kind !== 'who')) && doing.some((c) => c.def?.id === 'sound' && c.args.some((a) => VOICE.test(a.head) && a.mods.some((m) => src.hero.word === m.replace(/の$/, '') || src.hero.ja === m.replace(/の$/, '') || m.startsWith(src.hero.word))))
     if (heard && nouns.length === 0) return mainCharacter(src)
     const asked = doing.some((c) => c.args.some((a) => a.kind === 'who' && !CASE.test(a.particle)))
+    // 「彼女の手を引いて、海まで走る」。引いているのは、書いていない歌う人自身
+    if (nouns.length === 0 && doing.some((c) => c.owner || ownersIn(c).length > 0)) return mainCharacter(src)
     if (nouns.length === 0 && (hidden.size > 0 || gonePeople.size > 0) && (me || !asked || hidden.size > 0)) return mainCharacter(src)
     const known = parsed.loose.some((a) => a.kind === 'who') || nouns.some((n) => parsed.clauses.some((c) => c.args.some((a) => a.start === n.start) && c.args.some((a) => a.kind === 'who' && SELF.test(a.head))))
     if (me && !known && nouns.length === 0) return mainCharacter(src)
@@ -2048,6 +2133,9 @@ function chooseHero(src: StorySource, parsed: Parsed, people: CastMember[], find
     // もう1人と区別がつく英語にしたいので、名前の英語はこちらのものを使う
     const same = people.find((p) => !p.gone && (p.word === src.hero.word || p.ja === src.hero.ja || (src.hero.ja.endsWith(p.word) && p.word.length >= 2)))
     if (same) { same.look ??= src.hero.look; return same }
+    // 「東京で働く女の人に、連絡が来る」。登場人物の「女」は、話の中の「女の人」のこと。2人に分けない
+    const alike = people.find((p) => !p.gone && samePerson(p, src.hero.word))
+    if (alike) { alike.look ??= src.hero.look; return alike }
   }
   return first ?? (people.some((p) => !p.gone) && parsed.clauses.length === 0 ? people.find((p) => !p.gone) as CastMember : src.hero)
 }
@@ -2146,6 +2234,9 @@ function joinEvents(main: StoryEvent[], core: StoryEvent, end: StoryEvent | null
 function joinForm(body: string): string {
   // 「海へ出、」「夢を見、」は読みにくいので、1文字になる動詞は「出て、」とつなぐ
   if (/(^|[^一-龯])[出見寝着得来]る$/.test(body)) return body.replace(/る$/, 'て')
+  // 「毎朝来、」とは言わない
+  if (body.endsWith('来る') && !body.endsWith('出来る')) return body.replace(/る$/, 'て')
+  if (body.endsWith('ちゃう')) return body.replace(/う$/, 'って')
   if (body.endsWith('てくる')) return body.replace(/くる$/, 'きて')
   if (body.endsWith('いる')) return body.replace(/いる$/, 'いて')
   // 打ち消しは、どの形で残っていても「〜ず」でつなぐ

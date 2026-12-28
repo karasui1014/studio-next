@@ -3,7 +3,7 @@ import { motifById, type CutLine, type Line, type Material, type Motif, type Tim
 import { heroActs, suitsHero, worldIds } from './heroFit'
 import type { Mood } from './moods'
 import { applyFix, hasFix, tidyFix, toldOf } from './story/fix'
-import { readStory, type Story } from './story/story'
+import { readStory, type Story, type StoryEvent } from './story/story'
 import type { MvIdeaInput } from './types'
 
 /**
@@ -125,7 +125,7 @@ const SCENE_OF: Record<string, string[]> = {
   depart: ['station', 'platform', 'busstop'], drive: ['highway', 'road'], car: ['highway', 'road', 'parking'], motorcycle: ['highway', 'tunnel', 'road'],
   bicycle: ['riverside', 'road'], cook: ['kitchen', 'restaurant'], sleep: ['room', 'window'], dancer: ['club', 'rooftop'], idol: ['livehouse', 'rooftop'],
   band: ['livehouse', 'rooftop'], stars: ['mountain', 'meadow', 'rooftop'], moon: ['rooftop', 'veranda', 'lake'], fireworks: ['riverside', 'rooftop', 'festival'],
-  bride: ['church', 'garden'], wedding: ['church', 'garden'], baby: ['room', 'park'], chef: ['kitchen', 'restaurant'], nurse: ['hospital'], detective: ['agency', 'alley'],
+  bride: ['church', 'garden'], wedding: ['church', 'garden'], baby: ['room', 'park'], chef: ['kitchen', 'restaurant'], nurse: ['hospital'], fisher: ['harbor', 'sea', 'beach'], teacher: ['classroom', 'schoolyard'], detective: ['agency', 'alley'],
   bury: ['garden', 'park'], confess: ['rooftop', 'riverside', 'schoolyard'], practice: ['musicroom', 'riverside', 'room'], fishing: ['breakwater', 'riverside', 'lake'],
   clean: ['room', 'stairs'], florist: ['shotengai', 'garden'], bartender: ['bar'], farmer: ['ricefield', 'meadow'], carpenter: ['factory', 'village'],
   police: ['city', 'crossing'], photographer: ['riverside', 'footbridge'], king: ['castle'], nightworker: ['downtown', 'bar'], loner: ['room', 'window'],
@@ -172,6 +172,44 @@ const STAGE_OF: [RegExp, string[]][] = [
   [/(弾き語り|路上ライブ|路上で歌|ギターケース)/, ['footbridge', 'shotengai', 'riverside']],
   [/(鍵を拾|財布を拾|ハンカチを拾|定期を拾|転ぶ|倒れる|駆けよる)/, ['road', 'shotengai', 'crossing']],
 ]
+
+/**
+ * その動きなら、まずここ、という場所。できごとの文に場所が書いていないときだけ使う。
+ * 前の文の場所（病室・教室）のまま、花火を打ち上げたり、雨の中を走ったりさせないため。
+ */
+const SPOT_OF: [RegExp, string[]][] = [
+  [/バスを(待つ|待って|追い|見送|逃)|バス(が|の)来/, ['busstop']],
+  [/(電車|列車|汽車|新幹線|終電|始発)を(待つ|待って|追い|見送|逃)/, ['platform']],
+  [/花火を打ち上げ|最後の一発を打ち上げ/, ['riverside']],
+  [/ポストに/, ['shotengai', 'crossing']],
+  [/タクシーを(止め|とめ|拾|つかまえ)/, ['crossing', 'city']],
+  [/(雨|大雨|どしゃ降り|土砂降り|雪|吹雪|嵐|風|霧|夕日|夕焼け|月明かり|星空)の中(を|、)|夜道を|(傘もささずに|ずぶ濡れで|ずぶぬれで)(、)?(走|歩|駆)|雨に(打たれ|ぬれて|濡れて)(走|歩|駆|立)/, ['crossing', 'road', 'alley']],
+  [/自転車(で|に乗って|をこい)|バイクで/, ['road', 'riverside']],
+]
+
+/**
+ * 場所が書いていないできごとに、その動きに合う場所を仮に置く。
+ * 前の場所（家の中）で足りる動きは、そのままにする。
+ */
+function settleSpots(story: Story, home: Found | null, choose: (ids: string[]) => string): StoryEvent[] {
+  const guessed: StoryEvent[] = []
+  let out: Found | null = null
+  for (const e of story.events) {
+    // 旅の話は、行きと帰りの2つの場所で組む。昔のこと・説明の中のことも、そのまま
+    if (e.place && !e.held) { out = null; continue }
+    if (story.journey || e.past || e.inside) continue
+    const ids = SPOT_OF.find(([re]) => re.test(`${e.ja}｜${e.said}`))?.[1]
+    if (!ids) continue
+    const here = e.place ?? home
+    if (here && (here.motifs.some((m) => ids.includes(m.id)) || (!isIndoor(here) && here.source !== 'fallback' && !/^(busstop|platform)$/.test(ids[0])))) continue
+    // 「雨の中を走って、ポストに手紙を入れる」。続けて外にいるあいだは、同じ場所
+    out = out && !/^(busstop|platform|riverside)$/.test(ids[0]) ? out : fallbackFound(choose(ids))
+    e.place = out
+    e.assumed = true
+    guessed.push(e)
+  }
+  return guessed
+}
 
 /** 仮に置くもの。出どころを fallback にして、画面で「仮」と言えるようにする */
 export function fallbackFound(id: string): Found {
@@ -303,7 +341,9 @@ function assemble(input: MvIdeaInput, before?: SongKit): SongKit {
   const spots = [...tower, ...ex.places.filter((p) => p.source === 'input' || p.source === 'fix' || !(told && watched(p)))]
   const building = scene || spots[0] ? undefined : story?.events.find((e) => e.thing && !e.place && /(家|屋敷|小屋|建物|倉庫|塔|校舎|ビル|お寺|実家)$/.test(e.thing.short) && /^(飛びこむ|飛び込む|駆けこむ|駆け込む|忍びこむ|忍び込む|建てる|直す|守る|見つける|訪れる|訪ねる|たどり着く|住む|暮らす|壊す|燃やす)$/.test(e.plain))?.thing
   const house = building ? { ...freeFound('place', building.ja, 'description', 0, building.en), short: building.short } : null
-  const p1 = scene ?? spots[0] ?? story?.events.find((e) => e.place)?.place ?? house ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : story?.events.some((e) => /^(compete|shoot|strikeout)$/.test(e.def?.id ?? '')) ? ['schoolyard'] : told ? told : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
+  const written = scene ?? spots[0] ?? null
+  if (story) settleSpots(story, written, (ids) => choose(ids, h + seed))
+  const p1 = (staged ? null : story?.journey?.from ?? story?.core.place) ?? spots[0] ?? story?.events.find((e) => e.place && !e.assumed)?.place ?? house ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : story?.events.some((e) => /^(compete|shoot|strikeout)$/.test(e.def?.id ?? '')) ? ['schoolyard'] : told ? told : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
   // 名前が出てきただけの場所（「文化祭の前の夜」）を、2つ目の舞台にはしない
   // 話が読めた曲には、書いていない場所を足さない
   const p2 = (staged ? null : story?.journey?.to) ?? spots.find((p) => p.id !== p1.id && p.score >= 0.5 && !p1.ja.includes(p.word)

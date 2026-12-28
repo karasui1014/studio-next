@@ -758,6 +758,10 @@ function readStoryOf(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
   if (k.titlePlaces.length > 0) assumed.push(`曲名の「${k.titlePlaces.join('」「')}」は、舞台には使っていません。使うときは「場所や物を足す」から足せます`)
   const guessed = k.places.filter((p) => p.id.startsWith('free:') && k.ex.unread.some((w) => p.ja.includes(w)))
   if (guessed.length > 0) assumed.push(`「${guessed.map((p) => p.ja).join('」「')}」は、場所として読みました`)
+  for (const p of k.places) {
+    const acts = s.events.filter((e) => e.assumed && e.place?.id === p.id)
+    if (acts.length > 0) assumed.push(`「${acts.map((e) => e.said).join('」「')}」場面の場所は書いていないので、「${p.ja}」にしています`)
+  }
   if (k.time.source === 'fallback') assumed.push(`時間帯が書いていないので、「${k.time.ja}」にしています`)
   if (s.journey && k.ex.timeEnd === null) assumed.push(`着いた先の時間帯は、「${k.timeEnd.ja}」にしています`)
   const roleOf = (e: Story['core']): NonNullable<MvIdeaResult['story']>['steps'][number]['role'] =>

@@ -248,7 +248,7 @@ export const DEVICES: Device[] = [
   },
   {
     id: 'escape', approach: 'story', climax: 'act', endWithHero: true,
-    fit: (k) => yes(has(k, 'escape', 'run', 'shout', 'depart', 'fight', 'drive', 'worker'), 3) + yes(has(k, 'rooftop', 'office', 'classroom', 'chain'), 1) + feels(k, 'hot', 'speed', 'hope', 'angry', 'emo') + genreIs(k, 'rock', 'punk', 'anison'),
+    fit: (k) => yes(has(k, 'escape', 'run', 'shout', 'depart', 'fight', 'drive', 'worker'), 3) + yes(has(k, 'rooftop', 'office', 'classroom', 'chain', 'birdcage'), 1) + feels(k, 'hot', 'speed', 'hope', 'angry', 'emo') + genreIs(k, 'rock', 'punk', 'anison'),
     title: (k) => (hasSecond(k) ? `${k.p2.short.replace(/の中$/, '')}を出て、${spot(k)}へ` : vary(k, 'escape', `ここを出て、${spot(k)}へ`, `${spot(k)}へ、走りだす`, `扉のむこうの、${spot(k)}`)),
     line: (k) => `${k.p2.ja}にいた${k.hero.short}が、${k.p1.ja}へ向かって動きだし、たどり着くまでを一気に見せる`,
     world: (k) => `せまくて暗い${k.p2.ja}と、開けた${k.p1.ja}。進むほど画面が広く、明るくなる`,

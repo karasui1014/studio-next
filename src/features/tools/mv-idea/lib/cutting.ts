@@ -6,7 +6,7 @@ import { MOTIFS, motifById, type CutLine, type Line, type Motif, type TimeOfDay 
 import { CAMERA_MOVES as M, COMPOSITIONS as C, type Phrase } from './phrases'
 import { crowded, fits, lightAt, offHours, suits, type SongKit } from './songKit'
 import { bareAll } from './story/verbs'
-import { storyOptions, type Phase } from './taleCuts'
+import { stageOf, storyOptions, type Phase } from './taleCuts'
 import { assignLyrics, type Block } from './timeline'
 import type { MvApproach, MvConsistency, MvShot, MvSubject, MvWords } from './types'
 
@@ -419,13 +419,16 @@ function phaseOf(slot: Slot, blocks: Block[]): Phase {
   return before.some((b) => b.kind === 'chorus') || kind === 'outro' ? 'after' : 'before'
 }
 
-function placeFor(slot: Slot, k: SongKit, d: Device, blocks: Block[], beats: KeyBeats): Found {
+function placeFor(slot: Slot, k: SongKit, d: Device, blocks: Block[], beats: KeyBeats, shown: (ja: string) => boolean): Found {
   if (k.story && d.tale) {
     if (slot.role === 'open') return beats.openPlace ?? k.p1
     if (slot.role === 'end') return beats.endPlace ?? k.p1
     if (slot.role === 'peak' && !(k.story.journey && slot.blockIndex >= blocks.length / 2)) return beats.climaxPlace ?? k.p1
     // 旅の話は、前半が出発した場所、後半が着く場所
     if (k.story.journey) return ['before', 'core'].includes(phaseOf(slot, blocks)) && slot.blockIndex < blocks.length / 2 ? k.story.journey.from : k.story.journey.to
+    // できごとの場所がいくつもあれば、そのとき話が起きている場所で見せる
+    const spots = new Set(k.story.events.filter((e) => !e.past && !e.inside && e.place).map((e) => e.place?.id))
+    if (spots.size > 1) return stageOf(k.story, phaseOf(slot, blocks), shown) ?? k.p1
     // もう1つ場所が書いてあれば、間奏といちばん静かな所で見せる
     if (!d.onePlace && (slot.block.kind === 'interlude' || slot.block.kind === 'bridge' || (slot.block.kind === 'verse' && !slot.human && slot.k % 2 === 1))) return k.p2
     return k.p1
@@ -499,12 +502,13 @@ export function buildShotList(plan: CutPlan): MvShot[] {
   const shots: MvShot[] = []
 
   slots.forEach((slot, i) => {
-    let place = placeFor(slot, k, d, blocks, beats)
+    const shown = (ja: string) => (usedLine.get(ja) ?? 0) > 0
+    let place = placeFor(slot, k, d, blocks, beats, shown)
     // 1つ目の見せ場の直前か。「のぞくと」のような、きっかけの場面を置く
     const lead = slots.slice(i + 1).find((s) => s.human || s.role === 'peak')
     const told = tale ? storyOptions({
       k, d, story: tale, phase: phaseOf(slot, blocks), human: slot.human, leadIn: lead?.role === 'peak' && peaks === 0,
-      side: slot.block.kind === 'verse' && blocks.slice(0, slot.blockIndex).some((b) => b.kind === 'verse') ? 'other' : 'hero', place, noHuman, late: slot.startSec / plan.totalSec > 0.66,
+      side: slot.block.kind === 'verse' && blocks.slice(0, slot.blockIndex).some((b) => b.kind === 'verse') ? 'other' : 'hero', place, noHuman, late: slot.startSec / plan.totalSec > 0.66, shown,
     }) : null
     const time = timeFor(slot, k, d, plan.totalSec, place)
     const chorus = slot.block.kind === 'chorus'

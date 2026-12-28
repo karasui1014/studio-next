@@ -118,6 +118,16 @@ export function markRelatives(parsed: Parsed, text: string, nounEn: (n: Noun) =>
       c.still = true
       continue
     }
+    // 「ネギのはみ出た袋」「紙がはみ出したカバン」。袋を出るのではなく、袋から出ている
+    const sticking = used && /^(はみ出る|はみ出す|突き出る)$/.test(c.plain) && !c.reading.neg ? c.args.find((a) => a.kind !== 'who' && /^(が|の)$/.test(a.particle) && a.end === c.verbAt) : undefined
+    if (sticking) {
+      const named: Noun = { ...head, text: `${text.slice(sticking.start, c.reading.end)}${head.text}`, en: `${nounEn(head)} with ${nounEn(sticking)} sticking out` }
+      for (const x of parsed.clauses) if (x !== c) x.args = x.args.map((a) => (a === head ? named : a))
+      c.inside = true
+      c.labeled = true
+      c.still = true
+      continue
+    }
     // 「彼の部屋に残した歯ブラシ」「死者を乗せた列車」。だれがしたかより、どんな物かを言っている
     const PUT: Record<string, string> = { 残す: 'left', 忘れる: 'left behind', 置く: 'left', 隠す: 'hidden', しまう: 'kept', 埋める: 'buried', 飾る: 'displayed' }
     const kept = nobody && c.reading.form === 'past' && Object.hasOwn(PUT, c.plain) && c.args.filter((a) => a.kind !== 'who').length === 1 ? c.args.find((a) => a.particle === 'に' && a.kind !== 'who') : undefined
@@ -138,7 +148,10 @@ export function markRelatives(parsed: Parsed, text: string, nounEn: (n: Noun) =>
       const from = Math.min(c.verbAt, ...c.adverbs.filter((a) => !/、/.test(text.slice(a.at, c.verbAt))).map((a) => a.at), ...spots.map((a) => a.start))
       const ja = `${text.slice(from, c.reading.end)}${head.text}`
       // 「沈んだ船」は the sunken ship。ほかに何も付いていなければ、1語で言う
-      const state = spots.length === 0 && c.adverbs.length === 0 && !/[、。]/.test(ja) && !/(かけ|そうな)/.test(text.slice(c.verbAt, c.reading.end)) ? stateEn(c) : undefined
+      // 「固く閉じた扉」も同じ。「扉を閉じる」という動きにしない
+      const how = c.adverbs.length === 1 ? { 固く: 'tightly ', 堅く: 'tightly ', かたく: 'tightly ', 静かに: 'quietly ', ゆっくり: 'slowly ', 赤く: 'red-', 青く: 'blue-', 白く: 'white-', 美しく: 'beautifully ' }[c.adverbs[0].text] : ''
+      const plainState = spots.length === 0 && how !== undefined && !/[、。]/.test(ja) && !/(かけ|そうな)/.test(text.slice(c.verbAt, c.reading.end)) ? stateEn(c) : undefined
+      const state = plainState && `${how}${plainState}`
       if (state) {
         const base = nounEn(head)
         const named: Noun = { ...head, text: ja, en: /\bthe /.test(base) ? base.replace(/\bthe /, `the ${state} `) : `the ${state} ${base}` }
@@ -148,7 +161,7 @@ export function markRelatives(parsed: Parsed, text: string, nounEn: (n: Noun) =>
         c.still = true
         continue
       }
-      if (raw && !raw.includes('{o') && ja.length <= 18 && !/[、。]/.test(ja) && !/そうな/.test(ja)) {
+      if (raw && (!raw.includes('{o') || (c.plain === '飛ぶ' && /(飛行機|ヘリコプター|ロケット|気球|風船|鳥|鳥たち|蝶|ちょうちょ|とんぼ|シャボン玉|綿毛)$/.test(head.head))) && ja.length <= 18 && !/[、。]/.test(ja) && !/そうな/.test(ja)) {
         const lives = /^(住む|暮らす|過ごす|通う|遊ぶ|待つ|泊まる|働く)$/.test(c.plain)
         const child = /子ども|子供|幼い/.test(text.slice(from, c.verbAt)) ? ' as a child' : ''
         const to = spots.find((a) => /^(に|へ|まで)$/.test(a.particle) && a.kind !== 'time')
@@ -163,10 +176,11 @@ export function markRelatives(parsed: Parsed, text: string, nounEn: (n: Noun) =>
         continue
       }
     }
-    const thing = head.kind === 'place' && used ? c.args.filter((a) => /^(prop|nature)$/.test(a.kind) && /^が$/.test(a.particle) && !a.comma && a.end === c.verbAt).pop() : undefined
+    const thing = (head.kind === 'place' || /(道|坂|坂道|庭|丘|街|町|山|森|川|橋|屋根|窓|広場|校庭|階段|ベンチ|線路|地面)$/.test(head.head)) && used ? c.args.filter((a) => /^(prop|nature)$/.test(a.kind) && /^が$/.test(a.particle) && !a.comma && a.end === Math.min(c.verbAt, ...c.adverbs.filter((x) => x.at >= a.end).map((x) => x.at))).pop() : undefined
     if (thing && !c.args.some((a) => a.kind === 'who' && !a.comma)) {
       const en = verbEn(c.plain, c.def)?.replace(/\{[^}]*\}/g, '').trim()
-      const ja = `${thing.text}が${text.slice(c.verbAt, c.reading.end)}${head.text}`
+      // 「雪が白く積もった道」。あいだに入った「白く」も残す
+      const ja = `${thing.text}が${text.slice(thing.end, c.reading.end)}${head.text}`
       if (en && !c.reading.neg && ja.length <= 16) {
         const words = en.split(' ')
         const past = c.reading.form === 'past' || c.reading.going ? pastOf(words[0]) : nounEn(thing).endsWith('s') ? bareVerb(words[0]) : words[0]
