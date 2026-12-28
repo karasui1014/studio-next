@@ -127,6 +127,14 @@ const SCENE_OF: Record<string, string[]> = {
   lipstick: ['room', 'hotel'], calendar: ['room', 'kitchen'], icecream: ['beach', 'park', 'konbini'], snow: ['park', 'station', 'snowfield'], rain: ['busstop', 'crossing', 'alley'],
 }
 
+/** 場所が書いていないとき、できごとから決まる場所 */
+const STAGE_OF: [RegExp, string[]][] = [
+  [/タイヤがパンク|エンスト|立ち往生/, ['road']],
+  [/(列車|電車|汽車|新幹線)を.*見送/, ['platform']],
+  [/船を.*見送/, ['harbor']],
+  [/(教師|先生|生徒|教え子)/, ['classroom']],
+]
+
 /** 仮に置くもの。出どころを fallback にして、画面で「仮」と言えるようにする */
 export function fallbackFound(id: string): Found {
   const m = motifById(id)
@@ -206,7 +214,11 @@ export function buildKit(input: MvIdeaInput): SongKit {
   // 場所が書かれていないときは、拾ったものの近くから選ぶ（桜の曲なら桜の道や公園）。それも無ければジャンルから
   const hinted = [...ex.props, ...ex.nature, ...ex.evidence.filter((e) => e.kind === 'time' && SCENE_OF[e.id]).flatMap((e) => { const m = motifById(e.id); return m ? [{ motifs: [m] }] : [] }), ...ex.acts, ...ex.hero.motifs.map((m) => ({ motifs: [m] }))]
     .flatMap((f) => f.motifs).flatMap((m) => [...m.near, ...(SCENE_OF[m.id] ?? [])]).filter((id) => motifById(id)?.kind === 'place')
-  const p1 = scene ?? ex.places[0] ?? story?.events.find((e) => e.place)?.place ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : story?.events.some((e) => /^(compete|shoot|strikeout)$/.test(e.def?.id ?? '')) ? ['schoolyard'] : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
+  /** できごとの中身から決まる場所。「列車を見送る」のは、列車の中ではなくホーム */
+  const told = STAGE_OF.find(([re]) => story?.events.some((e) => re.test(e.ja)))?.[1]
+  // 「列車を見送る」の列車は、見ているもの。カメラを置く場所ではない
+  const spots = ex.places.filter((p) => p.source === 'input' || !(told && story?.events.some((e) => e.cast.length > 0 && !e.place && new RegExp(`${p.word}を`).test(e.ja))))
+  const p1 = scene ?? spots[0] ?? story?.events.find((e) => e.place)?.place ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : story?.events.some((e) => /^(compete|shoot|strikeout)$/.test(e.def?.id ?? '')) ? ['schoolyard'] : told ? told : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
   // 名前が出てきただけの場所（「文化祭の前の夜」）を、2つ目の舞台にはしない
   // 話が読めた曲には、書いていない場所を足さない
   const p2 = (staged ? null : story?.journey?.to) ?? ex.places.find((p) => p.id !== p1.id && p.score >= 0.5

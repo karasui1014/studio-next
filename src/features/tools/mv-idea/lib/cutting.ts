@@ -641,7 +641,8 @@ function describe(o: Described) {
   const who = cast[0]
   // 2人のときは、英語でも2人の名前を書く。1つのまとまりとして単数で受ける文と、複数で受ける文がある
   const whoJa = cast.map((c) => c.short).join('と')
-  const whoEn = cast.length === 1 ? who.en : o.many ? cast.map((c) => c.en).join(' and ') : `the pair, ${cast.map((c) => c.en).join(' and ')},`
+  const whoEn = cast.length === 1 ? who.en : o.many ? cast.map((c) => c.en).join(' and ')
+    : cast.length > 2 ? `the group of ${cast.length}, ${cast.slice(0, -1).map((c) => c.en).join(', ')} and ${cast[cast.length - 1].en},` : `the pair, ${cast.map((c) => c.en).join(' and ')},`
   const words: MvWords = {}
   const put = (l: Line): string => { words[l.ja] = l.en; return l.ja }
   const quote = /^「[^」]*」$/.test(line.ja)
@@ -783,6 +784,8 @@ function refsFor(k: SongKit, d: Device, place: Found, human: boolean, motif: Mot
   const ids: string[] = []
   // 2人出るカットは、2人とも参照画像を付ける
   if (human && cast && cast.length > 0) ids.push(...cast.map((c) => castRef(k, c)).filter((x) => x !== ''))
+  // 「影が少年を飲みこむ」。主語は影でも、少年は映る
+  else if (cast && cast.length > 0) ids.push(...cast.map((c) => castRef(k, c)).filter((x) => x !== ''))
   else if (human) ids.push(member ? 'other' : 'hero')
   ids.push(place.id === k.p1.id ? 'place1' : place.id === k.p2.id ? 'place2' : 'place3')
   if (motif && k.prop.motifs.some((m) => m.id === motif.id)) ids.push('prop')

@@ -587,15 +587,19 @@ export function extractSong(input: MvIdeaInput): Extraction {
     ?? (['dark', 'lonely', 'calm', 'cool', 'sexy', 'jealous', 'revenge'].includes(moods[0].id) ? 'night'
       : ['happy', 'cute', 'comic', 'hope', 'speed'].includes(moods[0].id) ? 'noon' : 'dusk')
   const setTime = (id: TimeOfDay, source: FoundSource, word: string): TimeSetting => ({ ...TIMES[id], id, source, word })
-  const time = stageTime?.motif.time ? setTime(stageTime.motif.time, stageSource, stageTime.word)
+  const time0 = stageTime?.motif.time ? setTime(stageTime.motif.time, stageSource, stageTime.word)
     : clock[0]?.best.motif.time ? setTime(clock[0].best.motif.time, clock[0].best.source, clock[0].best.word)
       : setTime(defaultTime, 'fallback', '')
   // 夜の話のあとに朝が出てくるなら、夜から朝へ進む曲とみなす
   const later = clock
     .filter((v) => v.best.motif.kind === 'time' && v.best.source === clock[0].best.source
-      && v.best.index > clock[0].best.index && v.best.motif.time !== time.id)
+      && v.best.index > clock[0].best.index && v.best.motif.time !== time0.id)
     .sort((a, b) => b.best.index - a.best.index)[0]
-  const timeEnd = later?.best.motif.time ? setTime(later.best.motif.time, later.best.source, later.best.word) : null
+  const found = later?.best.motif.time ? setTime(later.best.motif.time, later.best.source, later.best.word) : null
+  // 「夜が明けると」「朝になると」。その前は夜、そのあとは朝
+  const turn = !found && !stageTime ? description.match(/夜が明け(?:ると|たら|て)|朝(?:になると|が来ると|になったら)/)?.[0] : undefined
+  const time = turn && (time0.source === 'fallback' || time0.id === 'dawn' || time0.id === 'morning') ? setTime('night', 'description', turn) : time0
+  const timeEnd = turn && time.id === 'night' ? setTime(turn.startsWith('夜') ? 'dawn' : 'morning', 'description', turn) : found
   const weatherOf = (list: { motifs: Motif[] }[]) => list.flatMap((f) => f.motifs).find((m) => m.weather)?.weather
   const weather = weatherOf(nature) ?? weatherOf(places.slice(0, 2))
     ?? (stageText ? matchMotifs(stageText).find((m) => m.motif.weather)?.motif.weather : undefined) ?? null

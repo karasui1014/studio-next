@@ -338,7 +338,7 @@ export const VERBS: VerbDef[] = [
     alts: ['A:笑おうとして、うまく笑えない|tries to smile and cannot'], after: ['A:上を向いて、息をはく|looks up and breathes out'] }),
   verb('curse', '呪いをかける のろいをかける 魔法をかける 術をかける', 'casts a spell on {t|someone}{o|}', { rel: true, big: true,
     before: ['A:指先を、まっすぐ向ける|points a finger straight ahead'], alts: ['-:光の粉が、うずを巻いて落ちてくる|glowing dust swirls down', 'B:動きが止まり、目を見開く|goes still with widened eyes'], after: ['A:指先を、ゆっくり下ろす|slowly lowers the hand'] }),
-  verb('answer', '答える こたえる 返事をする 返事する', 'answers{t: }{o: }', { rel: true, show: '{p}{v}|looks up and answers{t: }', alts: ['A:少し考えてから、口を開く|thinks for a moment, then begins to speak'], after: ['A:小さく、うなずく|gives a small nod'] }),
+  verb('answer', '答える こたえる 返事をする 返事する', 'answers{t: }{o: }', { rel: true, show: '{p}{v}|answers{t: }', alts: ['A:少し考えてから、口を開く|thinks for a moment, then begins to speak'], after: ['A:小さく、うなずく|gives a small nod'] }),
   verb('backtoback', '背中合わせになる 背中合わせに立つ 背中を合わせる', 'stands back to back{w: with }', { rel: true, big: true,
     before: ['AB:少しずつ、うしろ向きに近づく|step backward toward each other'], alts: ['-:ふたつの背中が、ぴたりと合う|two backs meet', 'AB:背中を合わせたまま、同時に顔を上げる|lift their faces at the same moment, still back to back'], after: ['AB:背中をはなして、ふり向く|part and turn around to face each other'] }),
   verb('ash', '灰になる ちりになる 塵になる 光になる 泡になる 石になる', 'turns to ash', { big: true,
@@ -349,7 +349,7 @@ export const VERBS: VerbDef[] = [
   verb('lie', '嘘をつく うそをつく ウソをつく', 'tells a lie{t: to }', { show: '目をそらして、{p}嘘をつく|looks away and tells a lie{t: to }', before: ['A:口を開きかけて、目をふせる|starts to speak and lowers the eyes'], alts: ['A:笑顔のまま、目だけが笑っていない|keeps smiling, but not with the eyes'], after: ['A:ひとりになって、息をはく|breathes out once alone'] }),
   verb('mimic', 'まねをする 真似をする まねする 真似する', 'does an imitation', { alts: ['A:おおげさに、体を動かす|moves with big, playful gestures'], after: ['A:手をとめて、反応をうかがう|stops and waits for a reaction'] }),
   verb('bow', '礼をする お辞儀をする おじぎをする 頭を下げる', 'bows deeply{t: to }', { before: ['A:背すじをのばして、前を見る|straightens up and looks ahead'], alts: ['A:頭を下げたまま、しばらく動かない|stays bowed for a while'], after: ['A:ゆっくり、顔を上げる|slowly lifts the face'] }),
-  verb('drunk', '酔う 酔っぱらう 酔っ払う', 'gets tipsy', { show: '{p}{v}|sways a little, tipsy', alts: ['A:壁に手をついて、足をとめる|puts a hand on the wall and stops'] }),
+  verb('drunk', '酔う 酔っぱらう 酔っ払う', 'gets tipsy', { show: '{p}{v}|is a little tipsy', alts: ['A:壁に手をついて、足をとめる|puts a hand on the wall and stops'] }),
   verb('freeze', '凍る 凍りつく 凍える こおる', 'freezes', { alts: ['-:白い霜が、少しずつ広がる|white frost slowly spreads'], after: ['A:動けないまま、目だけを動かす|moves only the eyes, unable to move'] }),
   verb('strand', '立ち往生する 足止めされる', 'is stranded{t: on }', { state: true, alts: ['A:行く先を見て、肩をすくめる|looks down the road and shrugs'], after: ['A:その場に、腰を下ろす|sits down right there'] }),
   verb('swallow', '飲みこむ 飲み込む のみこむ 包みこむ 包み込む', 'swallows {o|everything}', { big: true, alts: ['-:暗い色が、足もとから広がる|darkness spreads from the ground up'], after: ['-:あとには、何も残っていない|nothing is left behind'] }),
@@ -366,6 +366,7 @@ export const VERBS: VerbDef[] = [
  */
 const OWN_EN: Record<string, string> = {
   灰になる: 'turns to ash and scatters', ちりになる: 'turns to dust and scatters', 塵になる: 'turns to dust and scatters', 光になる: 'turns into light', 泡になる: 'turns into sea foam', 石になる: 'turns to stone',
+  忍び込む: 'sneaks into {t|the building}{o|}', 忍びこむ: 'sneaks into {t|the building}{o|}', 疲れる: 'looks worn out{t: by }', 疲れ果てる: 'looks worn out{t: by }', 抜く: 'pulls out {o|it}', 浴びる: 'is bathed in {o|the light}',
   送り出す: 'sends {o|someone} off{t: to }', 越える: 'crosses {o|}', こえる: 'crosses {o|}', 超える: 'goes beyond {o|}', 乗り越える: 'gets over {o|it}', 飛び降りる: 'jumps down{f: from }', 足止めされる: 'is held up{t: at }', 包みこむ: 'wraps around {o|everything}', 包み込む: 'wraps around {o|everything}',
   引退する: 'bows deeply to the crowd one last time', 乾杯する: 'raises a glass{w: with }', 船を出す: 'takes the boat out', 泣き笑いする: 'laughs and cries at once', 同じ夢を見る: 'dreams the same dream',
   描く: 'draws {o|a picture}', 描き続ける: 'keeps drawing {o|a picture}', 絵を描く: 'draws a picture', 飲む: 'drinks {o|from a glass}{w: with }', 飲み干す: 'drinks up {o|the glass}', のむ: 'drinks {o|}', 食べる: 'eats {o|a bite}{w: with }',
