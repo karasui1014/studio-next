@@ -121,6 +121,15 @@ describe('場所が書いていないときは、話の中身から舞台を決�
     ['廃校になった小学校で、昔のクラスメイトが集まる', /^廃校になった小学校$/],
     ['祖母が、毎日ひとりで小さな駄菓子屋を守っている。閉店の日、子どもたちが花束を持ってくる', /^駄菓子屋$/],
   ])('%s', (d, want) => { expect(stage(d)).toMatch(want) })
+  it('曲名の場所を舞台に使っているときは、「使っていません」と言わない', () => {
+    const titled = (title: string, d: string) => buildKit({ ...song(d), title }).titlePlaces
+    expect(titled('時計塔の夜', '時計職人が、止まった塔の時計を直す。町の人が空を見上げる。')).toEqual([])
+    expect(titled('時計塔の夜', '少女が、駅で手紙を読む。')).toEqual(['時計塔'])
+  })
+  it('止まった時計の話で、歯車を回さない', () => {
+    for (const plan of plans('時計職人が、止まった塔の時計を直す。町の人が空を見上げる。'))
+      expect(plan.shots.map((s) => JSON.stringify(s)).join('\n')).not.toMatch(/歯車が、かみ合って|gears mesh/)
+  })
   it('写真や絵の中の場所には、行かない', () => {
     expect(stage('少年が、海の写真を見つめる')).not.toMatch(/海/)
     expect(stage('絵描きの少年が、目の見えない少女に海の絵を描く')).toMatch(/^(アトリエ|屋根裏部屋)$/)

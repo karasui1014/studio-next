@@ -380,9 +380,11 @@ function assemble(input: MvIdeaInput, before?: SongKit): SongKit {
   const material = ([...ex.places, ...ex.props, ...ex.nature].flatMap((f) => f.motifs).find((m) => m.material)
     ?? prop.motifs[0])?.material ?? 'light'
 
+  // 「塔の時計を直す」話で時計塔を舞台にしたのに、「曲名の時計塔は使っていません」と言わない
+  const onStage = new Set([p1, p2, ...spots, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])].map((p) => p.id))
   return {
     input, ex, h, seed,
-    hero, other, p1, p2, titlePlaces: fromTitle.map((p) => p.ja), places: placesOf([p1, ...spots, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, storyFailed, cast: story?.cast ?? [hero, ...(other ? [other] : [])], typed, ...(before ? { before } : {}),
+    hero, other, p1, p2, titlePlaces: fromTitle.filter((p) => !onStage.has(p.id)).map((p) => p.ja), places: placesOf([p1, ...spots, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, storyFailed, cast: story?.cast ?? [hero, ...(other ? [other] : [])], typed, ...(before ? { before } : {}),
     prop, prop2, props, mood: { ...ex.moods[0], light: lightAt(ex.moods[0].light, time.id, p1) }, mood2: ex.moods[1] ?? null,
     time, timeEnd, material, excerpt: excerptOf(input.description),
     listener: input.audience.trim() || (ex.genre.id === 'kids' ? '小さな子どもと、いっしょに見る大人' : ex.moods[0].listener),

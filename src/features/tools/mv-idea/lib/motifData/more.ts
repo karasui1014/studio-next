@@ -91,7 +91,7 @@ export const MORE: Motif[] = [
     ['舞台のまん中で、ゆっくり顔を上げる|slowly lifts the face at center stage',
       '舞台のすみの暗がりで、深く息を吸う|takes a deep breath in the dark at the side of the stage'], { time: 'night', mat: 'light', near: 'dust' }),
   motif('place', 'clocktower', '時計塔', 'the clock tower', '時計塔 時計台 鐘楼',
-    ['大きな歯車が、かみ合ってゆっくり回る|huge gears mesh and turn slowly',
+    ['大きな歯車のあいだを、細い光が通りぬける|a thin beam of light passes between the huge gears',
       '文字盤のうら側から、丸い光が差しこむ|round light falls through from behind the clock face'],
     ['らせんの階段を、上へのぼっていく|climbs the spiral stairs toward the top',
       '歯車のあいだから、町を見おろす|looks down on the town between the gears'], { mat: 'metal', near: 'clock stairs' }),

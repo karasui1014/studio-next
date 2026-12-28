@@ -222,6 +222,13 @@ export interface Looked {
 }
 
 /**
+ * 「予定を管理したい」のような、したいことを書いた文。行き先が無いとき、探しなおしにニュースを混ぜない。
+ * 「〜する予定」と書いてあるだけの記事が並んで、できることがあるように見えていた。
+ * 「訴訟を確認したい」のような、知りたいことは、ニュースが答えになるので混ぜる。
+ */
+const WANTS_TO_DO = /(?<!確認|検索|チェック|理解|勉強|把握|参照)したい(です|んです|んだけど|のですが|な)?[。!?！？]*$/
+
+/**
  * まず書いたとおりに探す。1件も無いときだけ、文を手がかりの言葉に分けて探しなおす。
  * - intents … 頼みごととして読めた行き先（app/searchIntents.ts）。画面の結果の先頭に足す
  * - music … 「結婚式で流す曲」のような、曲の頼み方として読めたとき。探しなおしに、ニュースを混ぜない
@@ -237,7 +244,7 @@ export function lookUp(docs: SearchDoc[], query: string, intents: string[] = [],
   // 1文字の漢字（目・声・夜）は、ニュースや図鑑だと「目標」「音声」に当たって関係のない話ばかりになる。作品の中だけで探す
   const vague = words.every((w) => /^[一-龠々〆][ぁ-ゖ]?$/.test(w))
   // 行き先が読めているとき（「灯台の曲はどこ」）は、自分の曲だけを足す
-  const pool = docs.filter((d) => (goals.length > 0 ? d.group === 'song' : vague ? d.group === 'song' || d.group === 'prompt' : !music || d.group !== 'news'))
+  const pool = docs.filter((d) => (goals.length > 0 ? d.group === 'song' : vague ? d.group === 'song' || d.group === 'prompt' : !(music || WANTS_TO_DO.test(query.trim())) || d.group !== 'news'))
   const count = (w: string) => search(pool, w, 1).reduce((sum, r) => sum + r.total, 0)
   const known = words.map((word) => ({ word, total: count(word) })).filter((w) => w.total > 0)
   if (known.length === 0) return asIs

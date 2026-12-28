@@ -201,6 +201,12 @@ describe('文で探したとき', () => {
     expect(look('結婚式で流す曲', true).results).toEqual([])
   })
 
+  it('したいことを書いた文に、言葉が同じだけのニュースを並べない。知りたいことには、ニュースも出す', () => {
+    for (const q of ['目標を管理したい', '訴訟を記録したいです', '目標を整理したい。']) expect(ids(q, 'news'), q).toEqual([])
+    expect(ids('訴訟を確認したい', 'news')).toEqual(['news:n2'])
+    expect(ids('訴訟について知りたい', 'news')).toEqual(['news:n2'])
+  })
+
   it('動きの言葉や助詞だけでは、探しなおさない', () => {
     for (const q of ['問い合わせ', '聞こえるかな', '下げてほしい', 'これって何ですか']) expect(clueWords(q).filter((w) => w.length < 2), q).toEqual([])
     expect(look('聞こえるかな').results).toEqual([])
