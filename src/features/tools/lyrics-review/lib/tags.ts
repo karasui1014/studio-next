@@ -73,7 +73,7 @@ export function structureNotes(structure: ParsedStructure): StructureNote[] {
       id: 'headings-style', title: bare ? '角かっこの無い見出しがあります' : '日本語の見出しがあります',
       detail: `${bare ? '[ ] で囲んでいないと、見出しの言葉が歌詞として歌われることがあります。' : '日本語の見出しがどこまで効くかは、公式に書かれていません。'}`
         + 'サビがうまく分かれないときは、英語の見出しを試せます。'
-        + (left.length > 0 ? `${left.map((i) => `「${lines[i].trim()}」`).join('')}は、英語にすると言葉が落ちるので、そのまま残します。` : ''),
+        + (left.length > 0 ? `${left.map((i) => `「${lines[i].trim()}」`).join('')}は、英語にすると伝わらない言葉が出るので、そのまま残します。` : ''),
       lines: odd.map((o) => o.index),
       fix: { label: '見出しを [Chorus] の形にそろえる', edits: odd },
     })

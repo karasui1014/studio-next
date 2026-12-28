@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { mergeDraft } from '@/core/storage/draft'
+
 import { changesOf, pendingCount, pendingKey, replaceLines, revertLine, startWork, workText } from '../document'
 import { cleanReadings, readReadings, READINGS_KEY, writeReadings } from '../readingStore'
 import { barsPerLine, secondsText, singingSeconds } from '../tempo'
@@ -54,6 +56,13 @@ describe('端末から戻した途中の歌詞', () => {
 })
 
 describe('行の書きかけ', () => {
+  it('前の版で残した下書き（書きかけや小節の項目が無い）も、そのまま開ける', () => {
+    const { pending: _pending, bars: _bars, ...old } = { ...createEmptyDraft(), lyrics: '夜の街', bpm: '90' }
+    const opened = mergeDraft(createEmptyDraft(), JSON.parse(JSON.stringify(old)))
+    expect(opened).toMatchObject({ lyrics: '夜の街', bpm: '90', bars: '', pending: {} })
+    expect(pendingCount(startWork('夜の街'), opened.pending)).toBe(0)
+  })
+
   it('ほかの行を2行に分けても、書きかけは同じ行に残る', () => {
     const lines = startWork('一行目です\n二行目です')
     const pending = { [pendingKey(lines[1])]: '二行目を直し中' }

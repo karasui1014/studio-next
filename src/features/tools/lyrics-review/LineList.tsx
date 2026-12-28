@@ -14,7 +14,7 @@ const RHYME_STYLE = [
   'border-master/50 bg-master/15', 'border-substack/50 bg-substack/15',
 ]
 export const smallButton =
-  'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[12.5px] font-semibold transition-colors hover:border-primary/40 disabled:opacity-40'
+  'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[12.5px] font-semibold transition-colors hover:border-primary/40 disabled:opacity-40'
 
 /** 直した内容を親へ伝える口 */
 export interface LineActions {
