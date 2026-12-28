@@ -64,8 +64,24 @@ export interface RhymeGroup {
    * vowel … 言葉は違うが、響きがそろっている（韻を踏んでいる）
    */
   kind: 'same-word' | 'vowel'
+  /** 行ごとの、そろっている所のかな（lines と同じ順） */
+  tails: string[]
   /** 行ごとの「いちばん近い行と、母音がいくつそろっているか」（lines と同じ順。2〜5）。多いほど固い韻 */
   depth: number[]
+}
+
+/** 行の最後の語が名詞なら、その語。助詞や活用の終わり（〜まで・〜って）なら空 */
+function lastNoun(line: LineReading): string {
+  const token = line.tokens.filter((t) => t.kind !== 'symbol').at(-1)
+  if (!token) return ''
+  return token.kind === 'word' || token.kind === 'english' || (token.kind === 'kana' && /^[ァ-ヺー]+$/.test(token.surface)) ? token.surface : ''
+}
+
+/** 後ろから count 個の母音に当たるかな */
+function kanaTail(kana: string, count: number): string {
+  let out = kana
+  while (out.length > 1 && vowelsOf(out.slice(1)).length >= count) out = out.slice(1)
+  return out
 }
 
 /** 後ろからいくつ同じか */
@@ -99,8 +115,14 @@ export function groupRhymes(lines: readonly LineReading[], minimum = 2): RhymeGr
     const vowels = tails[first].vowels.slice(-shared)
     const kana = [...tails[first].kana]
     // 「ていた」「だった」のように2文字以上まるごと同じなら、韻ではなく同じ言葉
-    const sameWord = near(first, (j) => commonTail(kana, [...tails[j].kana])).every((n) => n >= 2)
-    groups.push({ lines: members, vowels, label: vowels.map((v) => VOWEL_KANA[v]).join(''), kind: sameWord ? 'same-word' : 'vowel', depth })
+    // ただし「リリック」と「ロジック」のように、違う名詞どうしなら韻を踏んでいる
+    const nouns = members.map((i) => lastNoun(lines[i]))
+    const differentNouns = nouns.every(Boolean) && new Set(nouns).size === nouns.length
+    const sameWord = !differentNouns && near(first, (j) => commonTail(kana, [...tails[j].kana])).every((n) => n >= 2)
+    groups.push({
+      tails: members.map((i) => kanaTail(tails[i].kana, shared)),
+      lines: members, vowels, label: vowels.map((v) => VOWEL_KANA[v]).join(''), kind: sameWord ? 'same-word' : 'vowel', depth,
+    })
   }
   return groups
 }

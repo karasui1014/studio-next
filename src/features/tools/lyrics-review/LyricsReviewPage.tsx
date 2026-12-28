@@ -1,381 +1,242 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Check, RotateCcw, Sparkles, Undo2 } from 'lucide-react'
+import { ArrowLeft, ListChecks } from 'lucide-react'
 
+import { SUNO_LIMITS } from '@/core/facts/suno'
 import { recordActivity } from '@/core/storage/activity'
+import { useDraft } from '@/core/storage/draft'
 import { cn } from '@/core/ui/cn'
-import { reviewLyrics } from './lib/analyze'
-import { buildFinalLyrics, countDecisions, decisionFor, setDecision } from './lib/apply'
-import { createSampleInput } from './lib/sample'
-import {
-  createEmptyInput, REVIEW_INTENSITIES, REVIEW_MODES, validateInput,
-  type AxisLevel, type LineDecision, type LinePriority,
-  type LyricsReviewInput, type LyricsReviewResult,
-} from './lib/types'
+import { SongBar } from '../songLink'
+import { Field, inputClass, ToolHeader, useReveal } from '../ui'
+import { smallButton } from './LineList'
+import { ReviewResult } from './ReviewResult'
+import { startWork, workText } from './lib/document'
+import { overrideFor, readLine, type ReadToken } from './lib/reading'
+import { readReadings, writeReadings } from './lib/readingStore'
+import { reviewLyrics } from './lib/review'
+import { createSampleDraft } from './lib/sample'
+import { classifyLine } from './lib/structure'
+import { isRapGenre, parseBpm, secondsText, singingSeconds } from './lib/tempo'
+import { createEmptyDraft, isReviewWork, type ReviewDraft } from './lib/types'
 
-const PRIORITY_STYLE: Record<LinePriority, string> = {
-  high: 'bg-destructive/15 text-destructive',
-  medium: 'bg-premium/15 text-premium',
-  low: 'bg-muted text-muted-foreground',
-}
-const PRIORITY_LABEL: Record<LinePriority, string> = {
-  high: '優先度 高', medium: '優先度 中', low: '優先度 低',
-}
+const plain = (text: string): string => text.replace(/\r\n?/g, '\n')
+const tallInput = cn(inputClass, 'min-h-[44px]')
 
-const AXIS_STYLE: Record<AxisLevel, string> = {
-  good: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
-  ok: 'bg-muted text-muted-foreground',
-  needs_work: 'bg-premium/15 text-premium',
-}
-const AXIS_LABEL: Record<AxisLevel, string> = {
-  good: 'よい', ok: 'ふつう', needs_work: '伸ばせる',
-}
-
-function Field({
-  label, hint, children,
-}: { label: string; hint?: string; children: React.ReactNode }) {
+/** 文字数と、BPM があれば歌う長さの目安 */
+function LyricsMeter({ lyrics, bpm, genre }: { lyrics: string; bpm: string; genre: string }) {
+  const later = useDeferredValue(lyrics)
+  const count = [...later].length
+  const seconds = useMemo(() => {
+    if (!parseBpm(bpm)) return null
+    const moras = later.split('\n').map(classifyLine).map((l) => (l.type === 'lyric' ? readLine(l.sung).mora : 0))
+    return singingSeconds(moras, bpm, isRapGenre(genre))
+  }, [later, bpm, genre])
+  const over = count > SUNO_LIMITS.lyrics
   return (
-    <label className="block">
-      <span className="text-[12.5px] font-semibold">{label}</span>
-      {hint && <span className="ml-1.5 text-[11px] text-muted-foreground">{hint}</span>}
-      <div className="mt-1">{children}</div>
-    </label>
+    <div className={cn('mt-1 text-[11.5px] leading-relaxed text-muted-foreground', over && 'text-destructive')}>
+      <p className="tabular-nums">{count.toLocaleString()}／{SUNO_LIMITS.lyrics.toLocaleString()}字（目安）</p>
+      {over && <p>Suno に貼ると、後ろが入りきらないかもしれません。</p>}
+      {seconds !== null && seconds > 0 && (
+        <p>
+          歌っている所だけで約{secondsText(seconds)}（1行を2小節として。前奏や間奏は別）
+          {seconds > SUNO_LIMITS.songMinutes * 60 && `。1回で作れる長さ（最長${SUNO_LIMITS.songMinutes}分）を超えそうです`}
+        </p>
+      )}
+    </div>
   )
 }
-
-const inputClass =
-  'w-full rounded-lg border border-border bg-card px-3 py-2 text-[14px] outline-none ' +
-  'focus:border-primary focus:ring-2 focus:ring-primary/20'
 
 /**
  * 歌詞レビュー。
  *
- * 添削のロジックは Version 1 からそのまま移植したもの（テスト69件つき）。
- * 端末内のルールベースで動くので、外部へ歌詞を送信することは一切ない。
+ * 言い換えを書くのではなく、数えて確かめる。行ごとの拍数・1番と2番のずれ・行末の響き・読み違いしそうな語を、
+ * 同じ歌詞なら必ず同じ答えで出す。歌詞は端末の外へ出ない。
  */
 export function LyricsReviewPage() {
-  const [input, setInput] = useState<LyricsReviewInput>(createEmptyInput)
-  const [result, setResult] = useState<LyricsReviewResult | null>(null)
-  const [decisions, setDecisions] = useState<LineDecision[]>([])
-  const [errors, setErrors] = useState<string[]>([])
+  const { value: draft, setValue: setDraft, restored, clear } = useDraft('lyrics-review', createEmptyDraft)
+  const [readings, setReadings] = useState(() => readReadings())
+  const [asking, setAsking] = useState<'clear' | 'rerun' | null>(null)
+  const [empty, setEmpty] = useState(false)
+  /** 結果の開き閉じや取り消しを、レビューをやり直すたびに新しくする */
+  const [round, setRound] = useState(0)
+  const { ref, reveal } = useReveal<HTMLHeadingElement>()
 
-  const set = <K extends keyof LyricsReviewInput>(key: K, value: LyricsReviewInput[K]) =>
-    setInput((prev) => ({ ...prev, [key]: value }))
+  const patch = (next: Partial<ReviewDraft>) => setDraft((prev) => ({ ...prev, ...next }))
+  const work = isReviewWork(draft.work) ? draft.work : null
+  const { title, genre, bpm, keepPhrases, avoidWords } = draft
+
+  const review = useMemo(
+    () => (work ? reviewLyrics(work.lines, { lyrics: '', title, genre, bpm, keepPhrases, avoidWords }, readings) : null),
+    [work, title, genre, bpm, keepPhrases, avoidWords, readings],
+  )
+  const edited = work ? workText(work.lines) : ''
+  const hasEdits = work !== null && edited !== work.source
+  const stale = work !== null && draft.lyrics !== work.source
+
+  const start = (lyrics: string) => {
+    setAsking(null)
+    setEmpty(false)
+    patch({ lyrics, work: { source: lyrics, lines: startWork(lyrics) } })
+    setRound((n) => n + 1)
+    recordActivity({ id: 'lyrics-review', kind: 'tool', label: '歌詞レビュー', to: '/tools/lyrics-review', url: null })
+    reveal()
+  }
 
   const run = () => {
-    const found = validateInput(input)
-    setErrors(found)
-    if (found.length > 0) return
-
-    // 曲データとの連携は Phase 4 の後半（曲一覧）で繋ぐ。いまは単体で動かす。
-    const r = reviewLyrics(input, {
-      songTitle: '', sunoPrompt: '', mvPrompt: '', historyCount: 0, completed: false,
-    })
-    setResult(r)
-    setDecisions([])
-    recordActivity({
-      id: 'lyrics-review', kind: 'tool', label: '歌詞レビュー', to: '/tools/lyrics-review', url: null,
-    })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const sings = draft.lyrics.split('\n').some((l) => classifyLine(l).type === 'lyric')
+    setEmpty(!sings)
+    if (!sings) return
+    // 歌詞が同じなら、直した分を残したまま結果へ戻るだけにする
+    if (work && !stale) { reveal(); return }
+    if (hasEdits && draft.lyrics !== edited) { setAsking('rerun'); return }
+    start(draft.lyrics)
   }
 
-  const counts = useMemo(
-    () => (result ? countDecisions(result.lineSuggestions, decisions) : null),
-    [result, decisions],
-  )
-
-  const finalText = useMemo(() => {
-    if (!result) return ''
-    // 却下・保留の行は原文のまま残る（作者の意図を勝手に消さない）
-    return buildFinalLyrics(input.lyrics, result.lineSuggestions, decisions)
-  }, [result, input.lyrics, decisions])
-
-  const decide = (id: string, status: LineDecision['status']) => {
-    const current = decisionFor(decisions, id)
-    setDecisions(
-      setDecision(decisions, {
-        ...current,
-        status: current.status === status ? 'pending' : status,
-      }),
-    )
+  const keepReadings = (next: Record<string, string>) => {
+    setReadings(next)
+    writeReadings(next)
   }
+  const setReading = (token: ReadToken, value: string) => {
+    const { key, reading } = overrideFor(token, value)
+    keepReadings({ ...readings, [key]: reading })
+  }
+  const removeReading = (key: string) => {
+    const next = { ...readings }
+    delete next[key]
+    keepReadings(next)
+  }
+
+  const hasContent = draft.lyrics.trim() !== '' || hasEdits
 
   return (
     <div className="animate-fade-in pb-6">
-      <Link to="/tools" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
+      <Link to="/tools" className="inline-flex min-h-[44px] items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
         <ArrowLeft className="h-3.5 w-3.5" />
         制作ツール
       </Link>
 
-      <h1 className="mt-2 text-xl font-bold">歌詞レビュー</h1>
-      <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
-        字余り・韻・構成をチェックして、行ごとに直し方を出します。
-        処理はすべて端末内で行うので、歌詞が外部に送られることはありません。
-      </p>
+      <ToolHeader
+        title="歌詞レビュー"
+        description="行ごとの拍数・1番と2番のずれ・行末の韻・読み違いしそうな語を数えて、歌う前に確かめます。"
+      />
 
-      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <div className={cn('mt-5 grid items-start gap-6', work && 'xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]')}>
         {/* ---------------- 入力 ---------------- */}
-        <div className="rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[14px] font-bold">歌詞と条件</h2>
-            <button
-              type="button"
-              onClick={() => { setInput(createSampleInput()); setErrors([]) }}
-              className="rounded-lg border border-border px-2.5 py-1 text-[11.5px] font-semibold text-muted-foreground"
-            >
-              サンプルを入れる
-            </button>
-          </div>
+        <div className="min-w-0 space-y-3">
+          <SongBar
+            songId={draft.songId}
+            hasContent={hasContent}
+            isSame={(song) => plain(song.lyrics) === draft.lyrics || (work !== null && plain(song.lyrics) === edited)}
+            onLoad={(song) => {
+              setAsking(null)
+              setEmpty(false)
+              patch({ lyrics: plain(song.lyrics), title: song.title, genre: song.genre, songId: song.id, work: null })
+            }}
+          />
 
-          <div className="mt-3 space-y-3">
-            <Field label="歌詞" hint="必須">
-              <textarea
-                value={input.lyrics}
-                onChange={(e) => set('lyrics', e.target.value)}
-                rows={10}
-                placeholder={'[Verse]\n夜の高速 灯りが流れる\n…'}
-                className={cn(inputClass, 'resize-y font-mono text-[13px] leading-relaxed')}
-              />
-            </Field>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="ジャンル" hint="必須">
-                <input className={inputClass} value={input.genre}
-                  onChange={(e) => set('genre', e.target.value)} placeholder="Lo-fi" />
-              </Field>
-              <Field label="感情" hint="必須">
-                <input className={inputClass} value={input.emotion}
-                  onChange={(e) => set('emotion', e.target.value)} placeholder="切なさ" />
-              </Field>
-              <Field label="聴き手" hint="必須">
-                <input className={inputClass} value={input.audience}
-                  onChange={(e) => set('audience', e.target.value)} placeholder="夜に作業する人" />
-              </Field>
+          <div className="rounded-xl border border-border bg-card p-4">
+            <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[14px] font-bold">歌詞</h2>
+              {!hasContent && (
+                <button type="button" className={smallButton} onClick={() => setDraft(createSampleDraft())}>見本を入れる</button>
+              )}
+              {hasContent && asking !== 'clear' && (
+                <button type="button" className={cn(smallButton, 'text-muted-foreground')} onClick={() => setAsking('clear')}>まっさらにする</button>
+              )}
             </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="添削モード">
-                <select className={inputClass} value={input.mode}
-                  onChange={(e) => set('mode', e.target.value as LyricsReviewInput['mode'])}>
-                  {REVIEW_MODES.map((m) => (
-                    <option key={m.id} value={m.id}>{m.label}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="添削の強さ">
-                <select className={inputClass} value={input.intensity}
-                  onChange={(e) => set('intensity', e.target.value as LyricsReviewInput['intensity'])}>
-                  {REVIEW_INTENSITIES.map((m) => (
-                    <option key={m.id} value={m.id}>{m.label}</option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-
-            <details className="rounded-lg border border-border px-3 py-2">
-              <summary className="cursor-pointer text-[12.5px] font-semibold">
-                さらに条件を足す（任意）
-              </summary>
-              <div className="mt-3 space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="テーマ">
-                    <input className={inputClass} value={input.theme}
-                      onChange={(e) => set('theme', e.target.value)} />
-                  </Field>
-                  <Field label="ボーカル">
-                    <input className={inputClass} value={input.vocal}
-                      onChange={(e) => set('vocal', e.target.value)} />
-                  </Field>
+            {restored && hasContent && <p className="mb-1.5 text-[11.5px] text-muted-foreground">前回の続きから始めています。</p>}
+            {asking === 'clear' && (
+              <div role="alert" className="mb-2.5 rounded-lg bg-muted p-3">
+                <p className="text-[12.5px] leading-relaxed">ここに書いた歌詞と条件、直した内容を消します（曲一覧の歌詞は消えません）。</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className={smallButton} onClick={() => { clear(); setAsking(null); setEmpty(false) }}>消す</button>
+                  <button type="button" className={smallButton} onClick={() => setAsking(null)}>やめる</button>
                 </div>
-                <Field label="残したい表現" hint="改行か読点で区切る">
-                  <input className={inputClass} value={input.keepPhrases}
-                    onChange={(e) => set('keepPhrases', e.target.value)} />
-                </Field>
-                <Field label="使いたくない表現">
-                  <input className={inputClass} value={input.avoidWords}
-                    onChange={(e) => set('avoidWords', e.target.value)} />
-                </Field>
-                <Field label="自分で気になっているところ">
-                  <input className={inputClass} value={input.concern}
-                    onChange={(e) => set('concern', e.target.value)} />
-                </Field>
               </div>
-            </details>
-
-            {errors.length > 0 && (
-              <ul className="rounded-lg bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">
-                {errors.map((e) => <li key={e}>・{e}</li>)}
-              </ul>
             )}
 
-            <button
-              type="button"
-              onClick={run}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-[14px] font-bold text-primary-foreground"
-            >
-              <Sparkles className="h-4 w-4" />
-              歌詞をレビューする
-            </button>
+            <div className="mt-1 space-y-3">
+              <div>
+                <textarea
+                  aria-label="歌詞"
+                  value={draft.lyrics}
+                  onChange={(e) => { patch({ lyrics: plain(e.target.value) }); setEmpty(false) }}
+                  rows={12}
+                  placeholder={'[Verse 1]\nここに歌詞を貼ってください\n\n[Chorus]\n見出しは無くても大丈夫です'}
+                  className={cn(inputClass, 'resize-y leading-relaxed')}
+                />
+                <LyricsMeter lyrics={draft.lyrics} bpm={bpm} genre={genre} />
+              </div>
+
+              <details className="rounded-lg border border-border px-3">
+                <summary className="flex min-h-[44px] cursor-pointer items-center text-[12.5px] font-semibold">くわしく伝える（任意）</summary>
+                <div className="space-y-3 pb-3">
+                  <div className={cn('grid gap-3 sm:grid-cols-3', work && 'xl:grid-cols-1')}>
+                    <Field label="曲名">
+                      <input className={tallInput} value={title} onChange={(e) => patch({ title: e.target.value })} />
+                    </Field>
+                    <Field label="ジャンル" hint="ラップなら長めに見ます">
+                      <input className={tallInput} value={genre} onChange={(e) => patch({ genre: e.target.value })} placeholder="J-POP" />
+                    </Field>
+                    <Field label="BPM" hint="曲の速さ">
+                      <input className={tallInput} inputMode="numeric" value={bpm} onChange={(e) => patch({ bpm: e.target.value })} placeholder="90" />
+                    </Field>
+                  </div>
+                  {bpm.trim() !== '' && !parseBpm(bpm) && (
+                    <p role="alert" className="text-[11.5px] text-destructive">BPMは40〜220の数字で入れてください。いまは使わずに数えています。</p>
+                  )}
+                  <Field label="残したい表現" hint="読点で区切る。直す候補を出しません">
+                    <input className={tallInput} value={keepPhrases} onChange={(e) => patch({ keepPhrases: e.target.value })} />
+                  </Field>
+                  <Field label="使いたくない表現" hint="読点で区切る。どこにあるか知らせます">
+                    <input className={tallInput} value={avoidWords} onChange={(e) => patch({ avoidWords: e.target.value })} />
+                  </Field>
+                </div>
+              </details>
+
+              {empty && (
+                <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">
+                  歌詞を入れてください。見出しや [ ] の指示だけでは数えられません。
+                </p>
+              )}
+
+              {asking === 'rerun' && (
+                <div role="alert" className="rounded-lg bg-muted p-3">
+                  <p className="text-[12.5px] leading-relaxed">結果の画面で直した内容が、まだ入力欄の歌詞に入っていません。どちらの歌詞で数えますか？</p>
+                  <div className="mt-2 flex flex-col gap-2">
+                    <button type="button" className={smallButton} onClick={() => start(draft.lyrics)}>入力欄の歌詞（直した分は消えます）</button>
+                    <button type="button" className={smallButton} onClick={() => start(edited)}>直した歌詞（入力欄と置き換わります）</button>
+                    <button type="button" className={smallButton} onClick={() => setAsking(null)}>やめる</button>
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button" onClick={run}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-primary text-[14px] font-bold text-primary-foreground"
+              >
+                <ListChecks className="h-4 w-4" />
+                {!work ? '歌詞をレビューする' : stale ? '変えた歌詞で数え直す' : '結果を見る'}
+              </button>
+            </div>
           </div>
         </div>
 
         {/* ---------------- 結果 ---------------- */}
-        <div>
-          {!result && (
-            <div className="rounded-xl border border-dashed border-border px-5 py-16 text-center">
-              <p className="text-sm font-semibold">結果はここに出ます</p>
-              <p className="mt-1 text-[12.5px] text-muted-foreground">
-                歌詞・ジャンル・感情・聴き手を入れて実行してください。
+        {work && review && (
+          <div className="min-w-0">
+            {stale && (
+              <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-[12.5px] leading-relaxed">
+                入力欄の歌詞が変わりました。下の結果は、変える前の歌詞のものです。「変えた歌詞で数え直す」を押すと新しくなります。
               </p>
-            </div>
-          )}
-
-          {result && (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
-                <p className="text-[13px] font-bold">まず直すならここ</p>
-                <p className="mt-1 text-[13px] leading-relaxed">{result.topPriority}</p>
-                <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted-foreground">
-                  {result.overallComment}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-border bg-card p-4">
-                <p className="mb-2.5 text-[13px] font-bold">項目別</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {result.axes.map((a) => (
-                    <div key={a.axis} className="flex items-start gap-2">
-                      <span className={cn('shrink-0 rounded px-1.5 py-px text-[10px] font-bold', AXIS_STYLE[a.level])}>
-                        {AXIS_LABEL[a.level]}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-[12.5px] font-semibold">{a.label}</span>
-                        <span className="block text-[11.5px] leading-relaxed text-muted-foreground">
-                          {a.comment}
-                        </span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {result.lineSuggestions.length > 0 && (
-                <div>
-                  <div className="mb-2 flex flex-wrap items-baseline gap-2">
-                    <h2 className="text-[14px] font-bold">行ごとの提案</h2>
-                    {counts && (
-                      <span className="text-[11.5px] text-muted-foreground">
-                        {result.lineSuggestions.length}件中 {counts.adopted}件を採用
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {result.lineSuggestions.map((s) => {
-                      const d = decisionFor(decisions, s.id)
-                      return (
-                        <div
-                          key={s.id}
-                          className={cn(
-                            'rounded-xl border bg-card p-3.5',
-                            d.status === 'adopted' && 'border-primary/50 bg-primary/[0.04]',
-                            d.status === 'rejected' && 'border-border opacity-60',
-                            d.status === 'pending' && 'border-border',
-                          )}
-                        >
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                            <span className={cn('rounded px-1.5 py-px font-bold', PRIORITY_STYLE[s.priority])}>
-                              {PRIORITY_LABEL[s.priority]}
-                            </span>
-                            <span>{s.sectionLabel}</span>
-                            <span className="tabular-nums">{s.lineNumber}行目</span>
-                          </div>
-
-                          <p className="mt-2 whitespace-pre-wrap rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[12.5px] line-through opacity-70">
-                            {s.original}
-                          </p>
-                          <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-primary/10 px-2.5 py-1.5 font-mono text-[12.5px] font-semibold">
-                            {s.suggestion}
-                          </p>
-
-                          <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-                            <span className="font-semibold text-foreground">なぜ: </span>
-                            {s.reason}
-                          </p>
-                          {s.keepNote && (
-                            <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
-                              <span className="font-semibold">残す場合: </span>{s.keepNote}
-                            </p>
-                          )}
-
-                          <div className="mt-2.5 flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => decide(s.id, 'adopted')}
-                              className={cn(
-                                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-semibold',
-                                d.status === 'adopted'
-                                  ? 'border-primary bg-primary text-primary-foreground'
-                                  : 'border-border',
-                              )}
-                            >
-                              <Check className="h-3.5 w-3.5" />
-                              採用
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => decide(s.id, 'rejected')}
-                              className={cn(
-                                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-semibold',
-                                d.status === 'rejected' ? 'border-foreground/40 bg-muted' : 'border-border',
-                              )}
-                            >
-                              <Undo2 className="h-3.5 w-3.5" />
-                              このままにする
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div className="rounded-xl border border-border bg-card p-4">
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <p className="text-[13px] font-bold">採用したものを反映した歌詞</p>
-                  <button
-                    type="button"
-                    onClick={() => setDecisions([])}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11.5px] font-semibold text-muted-foreground"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    選び直す
-                  </button>
-                </div>
-                <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-lg bg-muted px-3 py-2.5 font-mono text-[12.5px] leading-relaxed">
-                  {finalText}
-                </pre>
-                <button
-                  type="button"
-                  onClick={() => navigator.clipboard?.writeText(finalText)}
-                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-[12.5px] font-semibold"
-                >
-                  コピーする
-                </button>
-              </div>
-
-              {result.nextAdvice.length > 0 && (
-                <div className="rounded-xl border border-border bg-card p-4">
-                  <p className="text-[13px] font-bold">次に作るときに意識すること</p>
-                  <ul className="mt-1.5 space-y-1 text-[12.5px] leading-relaxed text-muted-foreground">
-                    {result.nextAdvice.map((a) => <li key={a}>・{a}</li>)}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+            )}
+            <ReviewResult
+              key={round} headingRef={ref} review={review} draft={draft} work={work} readings={readings}
+              setWork={(lines) => patch({ work: { ...work, lines } })} setDraft={patch}
+              setReading={setReading} removeReading={removeReading} restart={start}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

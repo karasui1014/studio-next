@@ -34,6 +34,15 @@ export const SUNO_LIMITS = {
   songMinutes: 8,
 } as const
 
+/**
+ * 出来た曲の歌詞を直すとき（Edit Lyrics。2026-12-07 に独立したメニューになった。Web 版だけ）。
+ * 「5か所」は公式の接続口（MCP）の説明による。サイトの Edit Lyrics が同じかは確かめられていないので「目安」と書くこと。
+ */
+export const SUNO_EDIT_LYRICS = {
+  /** 言葉を変える場所がこれより多いと、直した所の周りだけでなく、曲全体の歌い直しになる */
+  maxPlaces: 5,
+} as const
+
 /** 消費するクレジット */
 export const SUNO_CREDITS = {
   /** 1回の生成（2曲できる） */
@@ -55,4 +64,5 @@ export const SUNO_SOURCES = {
   mcp: 'https://suno.com/mcp',
   visuals: 'https://suno.com/visuals',
   studio: 'https://suno.com/blog/studio-2-1',
+  editLyrics: 'https://help.suno.com/en/articles/15021953',
 } as const
