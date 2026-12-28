@@ -127,7 +127,7 @@ export function InputPanel({
     <section aria-label="曲の情報" className={cn(
       'rounded-xl border border-border bg-card p-4 xl:sticky xl:top-20 xl:overflow-y-auto xl:overscroll-contain',
       // 帯が出ている間は、下の「企画案を出す」が帯のうしろに隠れて押せなくならないよう、短くする
-      noticeBelow ? 'xl:max-h-[calc(100vh-18rem)]' : 'xl:max-h-[calc(100vh-6.5rem)]',
+      noticeBelow ? 'xl:max-h-[calc(100vh-22rem)]' : 'xl:max-h-[calc(100vh-6.5rem)]',
     )}>
       <div className="flex min-h-[44px] items-center gap-2">
         <h2 className="text-[14px] font-bold">曲の情報</h2>

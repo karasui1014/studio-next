@@ -443,7 +443,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     // 「夜が明けると、相手はもういない」。つぎのできごとの「いつ」として読む（laterOf）
     if (r.form === 'cond' && c.plain === '夜が明ける') return 'skip'
     // 「星が落ちてきそうな夜」。落ちてはいない
-    if (/^(き|いき)?そうな/.test(text.slice(c.reading.end)) || (c.aside && /そうな$/.test(text.slice(c.verbAt, c.reading.end)))) return 'skip'
+    if (/^(き|いき)?そうな/.test(text.slice(c.reading.end)) || (c.aside && text.slice(c.verbAt, c.reading.end).endsWith('そうな'))) return 'skip'
     // 「地球に残した娘の写真」。だれの物かの説明で、いま起きていることではない
     if (c.aside && c.plain === '残す' && c.head && c.head.kind !== 'who') return 'skip'
     // 「飛ぶように泳ぐ」。つぎの動きの、ようす
