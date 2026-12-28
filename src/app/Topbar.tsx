@@ -86,7 +86,8 @@ function UnsavedMark() {
       className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg border border-destructive/50 px-2.5 text-xs font-bold text-red-700 hover:bg-destructive/10 dark:text-red-300 lg:h-9"
     >
       <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
-      未保存
+      {/* とても狭い画面では、検索のボタンがつぶれないよう、印だけにする */}
+      <span className="max-[359px]:hidden">未保存</span>
     </button>
   )
 }
@@ -116,7 +117,7 @@ export function Topbar() {
           type="button"
           onClick={() => setSearching(true)}
           aria-haspopup="dialog"
-          className="flex h-11 min-w-0 max-w-[420px] flex-1 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-left text-[13px] text-muted-foreground transition-colors hover:border-primary/40 lg:h-9"
+          className="flex h-11 min-w-11 max-w-[420px] flex-1 items-center gap-2 rounded-lg border border-border bg-muted px-3 text-left text-[13px] text-muted-foreground transition-colors hover:border-primary/40 lg:h-9"
         >
           <Search className="h-4 w-4 shrink-0" />
           <span className="truncate sm:hidden">検索</span>
