@@ -110,6 +110,7 @@ const has = (o: Record<string, string>, k: string) => Object.hasOwn(o, k)
 
 /** 言葉そのものの英語。辞書に無ければ null */
 function wordEn(word: string, motif?: Motif): string | null {
+  if (word === '主人公') return 'the main character'
   if (has(PEOPLE_EN, word)) return PEOPLE_EN[word]
   if (has(THINGS_EN, word)) return THINGS_EN[word]
   const own = matchMotifs(word).filter((m) => m.motif.kind !== 'act')
@@ -175,6 +176,10 @@ export function nounEn(n: Pick<Noun, 'head' | 'mods' | 'motif' | 'text'> & { onl
   // 「水槽の外の花火」
   const outside = n.mods.length === 2 && n.mods[1] === '外の' ? wordEn(n.mods[0].replace(/の$/, '')) : null
   if (outside) return `${nounEn({ ...n, mods: [] })} outside ${outside}`
+  // 「雪の上」「木の下」
+  const side = n.mods.length === 0 ? n.head.match(/^(.+)の(上|下)$/) : n.mods.length === 1 && /^[上下]$/.test(n.head) ? [n.text, n.mods[0].replace(/の$/, ''), n.head] : null
+  const base0 = side ? wordEn(side[1]) : null
+  if (side && base0) return `${side[2] === '上' ? 'on top of' : 'under'} ${base0}`
   if (n.text === '窓の外') return 'the view outside the window'
   // 「歌う人のまわりに」
   const middle = /^(まわり|周り)$/.test(n.head) ? wordEn(n.mods[n.mods.length - 1]?.replace(/の$/, '') ?? '') : null
@@ -333,7 +338,7 @@ function verbJa(c: Clause): string {
 type Slots = Partial<Record<'o' | 't' | 'w' | 'f', { ja: string; en: string; short: string; bare?: boolean }>>
 
 /** 「the flowers bloom」。複数の名詞には、s の付かない動詞を合わせる */
-const agree = (subject: string, verb: string): string => (/^(only )?(the )?([\w’-]+ )*?(people|children|\w*[^su’\W]s)( (of|in|on|from|around|under) .*)?$/.test(subject.replace(/ (carrying|that|where|left|whose) .*$/, '')) ? bareVerb(verb) : verb)
+const agree = (subject: string, verb: string): string => (/^the [^,]+ & the /.test(subject) || /^(only )?(the )?([\w’-]+ )*?(people|children|\w*[^su’\W]s)( (of|in|on|from|around|under) .*)?$/.test(subject.replace(/ (carrying|that|where|left|whose) .*$/, '')) ? bareVerb(verb) : verb)
 function fillEn(template: string, slots: Slots, b: string, each: boolean): string {
   // 「友達と出会う」。だれと、が書いてあるときは、「someone new」を続けない
   const wording = template.replace(/\{([wo])(?:\|[^}]*)?\}\{t\|[^}]+\}/, (all, first: 'w' | 'o') => (slots[first] ? `{${first}}` : all))
@@ -875,6 +880,8 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     }
     // 「瓶に入った手紙」「海の底に沈んだ街」は、物のようすを言っているだけ
     const busy = c.head?.kind === 'time' && def && (def.rel || def.big || def.travel) && c.args.some((a) => a.kind === 'who' && CASE.test(a.particle))
+    // 「会えない夜、」「眠れない夜、」。どんな夜かを言っていて、会えないことが見せ場の話ではない
+    if (!fromLyrics && r.neg && c.head && /^(夜|日|朝|日々|夜中|季節|冬|夏|春|秋)$/.test(c.head.head) && c.args.length === 0 && text[c.head.end] === '、') return told0()
     if (c.aside && !busy && c.head && r.neg && c.head.kind !== 'who' && c.head.kind !== 'time' && !c.args.some((a) => a.kind === 'who')) return told0()
     if (c.aside && !busy && c.head && /^(prop|place|nature)$/.test(c.head.kind) && !/^(ある|いる|なる)$/.test(c.plain) && !(verbEn(c.plain, def) ?? '{o').includes('{o') && c.args.every((a) => a.kind !== 'who')) return told0()
     if (c.aside && !busy && c.head && c.head.kind !== 'who' && (!(verbEn(c.plain, def) ?? '').includes('{o') || c.head.kind === 'abstract' || c.head.kind === 'time' || /^(enter|hide|fall|climb|godown|swim|stop|move|vanish)$/.test(def?.id ?? ''))) return 'skip'
@@ -1144,7 +1151,8 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       if (n.kind === 'place' && p === 'に' && def?.rel) return
       if (n.kind === 'abstract' && key === 'o' && !def?.inner && def?.id !== 'teach' && c.plain !== 'ぶつける') vague = true
       slots[key] ??= { ja, en, short: n.kind === 'who' ? ja : n.head }
-      phrase.push({ at: n.start, text: `${ja}${p}` })
+      phrase.push({ at: n.start, text: `${ja}${n.toward ? 'に向かって' : p}` })
+      if (n.toward && !def?.en.includes('{t')) how = `${how}, facing ${en}`
     }
     // 「母の名前を呼ぶ」「父の手をにぎる」の相手
     const owned = c.owner ? one(c.owner, null)[0] : undefined
@@ -1153,6 +1161,8 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       if (n.comma && /^(で|では)$/.test(n.particle)) continue
       // 「敵同士として再会する」。どんな立場で、を言う言葉
       if (n.particle === 'として') { phrase.push({ at: n.start, text: `${n.text}として` }); role = nounEn(n); continue }
+      // 「星を頼りに」「思い出を胸に」
+      if (/^を(頼りに|たよりに|手がかりに|胸に)$/.test(n.particle)) { phrase.push({ at: n.start, text: `${n.text}${n.particle}` }); how = `${how}, ${n.particle === 'を胸に' ? `holding on to ${nounEn(n)}` : `guided by ${nounEn(n)}`}`; continue }
       if (/^の(代|か)わりに$/.test(n.particle)) { phrase.push({ at: n.start, text: `${n.text}${n.particle}` }); instead = nounEn(n); continue }
       if (n.particle.startsWith('のため')) {
         const whos = n.kind === 'who' ? resolve(n, actors[0] ?? null).filter((x) => !actors.includes(x)) : []
@@ -1264,6 +1274,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       : c.plain === '乗せる' && !slots.t ? 'picks up {o|someone}'
       // 「少女を背中に乗せる」。前の人の背中ではなく、乗せる者の背中
       : /^(乗せる|のせる)$/.test(c.plain) && slots.t?.short === '背中' ? `lifts {o|someone} onto ${actors[0]?.creature ? 'its' : 'their'} back`
+      : c.plain === 'かかる' && (thingSubj?.head ?? '').endsWith('電話') ? 'rings'
       : c.plain === '見る' && slots.o?.short === '夢' ? 'dreams {o}'
       : c.plain === '折る' && !/(紙|鶴|指)$/.test(slots.o?.short ?? '') ? 'breaks {o|it}'
       : c.plain === '回す' && /^(レコード|皿|ターンテーブル)$/.test(slots.o?.short ?? '') ? 'spins {o}'
@@ -1282,8 +1293,8 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     if (kept === '歌を') en = `sings${slots.t ? ` to ${slots.t.en}` : ''}`
     if (def?.id === 'answercall') said = b ? `${b.short}からの電話に出る` : '電話に出る'
     if (def?.show && !r.neg) {
-      ja = def.show.ja.replace('{p}', p).replace('{vte}', teForm(c.plain)).replace(/\{o\}/g, slots.o?.ja ?? slots.t?.ja ?? b?.short ?? 'あの日').replace(/\{B\}/g, b?.short ?? '遠く')
-      en = fillEn(def.show.en, slots.o ? slots : { ...slots, o: slots.t }, b?.en ?? 'the distance', each && def.rel)
+      ja = def.id === 'love' && !b ? '胸に手を当てて、そっと笑う' : def.show.ja.replace('{p}', p).replace('{vte}', teForm(c.plain)).replace(/\{o\}/g, slots.o?.ja ?? slots.t?.ja ?? b?.short ?? 'あの日').replace(/\{B\}/g, b?.short ?? '遠く')
+      en = def.id === 'love' && !b ? 'puts a hand to the chest and smiles softly, newly in love' : fillEn(def.show.en, slots.o ? slots : { ...slots, o: slots.t }, b?.en ?? 'the distance', each && def.rel)
     }
     // 「さよならと言う」「好きだと言えない」。何と言うのかが、いちばん大事なところ
     const words = adverbs.map((a) => SAID.find(([re]) => re.test(a) && /(と|って)$/.test(a))?.[1]).find(Boolean)
@@ -1352,7 +1363,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
       else if (/^(もう一度|もういちど)$/.test(a) && !/again|once more/.test(en)) en = `${en} once more`
       else if (/^(ひとり|一人)(で|きりで)?$/.test(a) && !/alone/.test(en)) en = `${en}${/ that | where /.test(en) ? ',' : ''} alone`
     }
-    for (const n of withs) en = /^(膝|ひざ|腕|腕の中|胸)$/.test(n.head) ? `${en} ${/^(膝|ひざ)$/.test(n.head) ? 'on' : 'in'} ${nounEn(n)}` : /(放送|授業|試合|休み時間|番組)$/.test(n.head) ? `${en} during ${nounEn(n)}` : n.head === '耳元' ? `${en} close to ${nounEn(n)}` : /(机|ソファ|ベンチ|いす|椅子|ベッド|こたつ|テーブル|カウンター)$/.test(n.head) ? `${en} at ${nounEn(n)}` : n.motif && TOOL.has(n.motif.id) ? `${en}, riding ${nounEn(n)}` : `${en} ${/(靴|くつ|服|ドレス|着物|制服|衣装|帽子|スーツ|ユニフォーム|浴衣|タキシード)$/.test(n.head) ? 'in' : 'with'} ${nounEn(n)}`
+    for (const n of withs) en = /^(膝|ひざ|腕|腕の中|胸)$/.test(n.head) ? `${en} ${/^(膝|ひざ)$/.test(n.head) ? 'on' : 'in'} ${nounEn(n)}` : /(旅行|旅|練習|合宿|遠足|放送|授業|試合|休み時間|番組)$/.test(n.head) ? `${en} during ${nounEn(n)}` : n.head === '耳元' ? `${en} close to ${nounEn(n)}` : /(机|ソファ|ベンチ|いす|椅子|ベッド|こたつ|テーブル|カウンター)$/.test(n.head) ? `${en} at ${nounEn(n)}` : n.motif && TOOL.has(n.motif.id) ? `${en}, riding ${nounEn(n)}` : `${en} ${/(靴|くつ|服|ドレス|着物|制服|衣装|帽子|スーツ|ユニフォーム|浴衣|タキシード)$/.test(n.head) ? 'in' : 'with'} ${nounEn(n)}`
     if (adverbs.some((a) => /^(裸足|はだし)で$/.test(a))) en = `${en} barefoot`
     if (adverbs.includes('遠くから')) en = `${en} from far away`
     if (instead) en = `${en} instead of ${instead}`

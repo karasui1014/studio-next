@@ -31,6 +31,8 @@ export interface Noun {
   mates: Noun[]
   /** 「足跡だけが残る」の「だけ」 */
   only?: boolean
+  /** 「海に向かって」。「海に」だけにすると、何をしているのか分からなくなる */
+  toward?: boolean
   /** 「君がくれたギター」のように、説明まで入れた呼び名にしたときの英語（relative.ts） */
   en?: string
 }
@@ -83,7 +85,7 @@ export interface Parsed {
   same: { from: Noun; to: Noun }[]
 }
 
-const PARTICLES = /^(に向かって(?=[一-龯])|のために|のため(?=[、。])|の代わりに|のかわりに|として|からの|までの|への|での|との|とは|には|では(?!ぐれ|じめて)|じゃ(?=な[くい])|へは|からは|まで|から|だけを|だけが|だけの|だけ|しか|より|って|が|は|を|に|で|と|へ|も|の|や)/
+const PARTICLES = /^(を頼りに|をたよりに|を手がかりに|を胸に(?=、|[一-龯])|に向かって(?=[一-龯])|のために|のため(?=[、。])|の代わりに|のかわりに|として|からの|までの|への|での|との|とは|には|では(?!ぐれ|じめて)|じゃ(?=な[くい])|へは|からは|まで|から|だけを|だけが|だけの|だけ|しか|より|って|が|は|を|に|で|と|へ|も|の|や)/
 const SPACE = /[\s\u3000]/
 const STOP = /[、。,.!！?？「」『』()（）\n・…―—〜~]/
 
@@ -275,7 +277,7 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
     let person = false
     for (let guard = 0; guard < 6; guard++) {
       // 「片思いの相手」は、これで1つの言葉。「片思いの」で切らない
-      const whole = EXTRA_NOUNS.some((w) => src.startsWith(w, p)) ? undefined : WHOLE_MODS.find((w) => src.startsWith(w, p))
+      const whole = !/^通り(がか|すが|か)/.test(src.slice(p)) && EXTRA_NOUNS.some((w) => src.startsWith(w, p)) ? undefined : WHOLE_MODS.find((w) => src.startsWith(w, p))
       if (whole && /[一-龯ァ-ヴぁ-んA-Za-z]/.test(src[p + whole.length] ?? '')) { mods.push(whole); p += whole.length; continue }
       const adj = src.slice(p).match(ADJ_WORD)?.[0]
       if (adj && (startsNoun(p + adj.length) || KANA_NOUN.test(src.slice(p + adj.length)))) { mods.push(adj); p += adj.length; continue }
@@ -354,7 +356,7 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
     // 「子ども向けの歌」の子どもは、聞く人のこと
     const kind = src.startsWith('向け', p) ? 'song' : particle === 'として' ? 'abstract' : person ? 'who' : nounKind(head, motif, particle)
     const text = `${mods.join('')}${head}${only > 0 ? 'だけ' : ''}`
-    return { text, head, mods, kind, motif: motif?.kind === 'act' ? undefined : motif, start: at, end: p + (toward || only || particle.length), ...(only > 0 ? { only: true } : {}), particle, comma: STOP.test(rest) || rest === '', mates: [] }
+    return { text, head, mods, kind, motif: motif?.kind === 'act' ? undefined : motif, start: at, end: p + (toward || only || particle.length), ...(only > 0 ? { only: true } : {}), ...(toward > 0 && kind !== 'who' ? { toward: true } : {}), particle, comma: STOP.test(rest) || rest === '', mates: [] }
   }
   /** 「の」のうしろが動詞なら、名詞をつながない */
   function readVerbOnly(at: number): boolean {
@@ -404,7 +406,7 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
       continue
     }
     // 「昔の日記」。「昔」だけで切らず、つぎの名詞につなぐ
-    const front = WHOLE_MODS.find((w) => /^((昔|あの日|あのころ|あの頃)の|呪われた|解雇された|いじめられ|通りがかりの|通りかかった)/.test(w) && rest.startsWith(w) && startsNoun(i + w.length))
+    const front = WHOLE_MODS.find((w) => /^((昔|あの日|あのころ|あの頃)の|呪われた|解雇された|いじめられ|通りがかりの|通りすがりの|通りかかった)/.test(w) && rest.startsWith(w) && startsNoun(i + w.length))
     const whole = front ? readNoun(i) : null
     if (whole) { out.push({ type: 'noun', noun: whole }); i = whole.end; continue }
     // 「実は優しくて、」「足が速くて、」。ようすだけを言っている所。「優しく」までで切らない

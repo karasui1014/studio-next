@@ -198,3 +198,42 @@ describe('新しく作った文でも、主役と見せ場が合う', () => {
     expect(list).toEqual(['付き合って五年の'])
   })
 })
+
+describe('仕上げの最後に初めて読ませた文', () => {
+  it.each([
+    ['絶交した友達から、誕生日に無言電話がかかってくる', /^友達から無言電話がかかる$/, /the silent phone call rings/],
+    ['冬眠から覚めた熊が、春の川で魚をとる', /^熊が、魚をとる$/, /the bear catches a fish/],
+    ['ハムスターが、夜中にかごから脱走する', /かごから脱走する$/, /slips away from the basket/],
+    ['海賊船の少年が、星を頼りに宝島を目指す', /星を頼りに宝島を目指す$/, /guided by the stars/],
+    ['彼女が海に向かって叫ぶ', /海に向かって叫ぶ$/, /shouts .*toward the sea/],
+    ['会えない夜、彼女が受話器を持ったまま眠る', /受話器を持つ$/, /the phone receiver/],
+    ['人間に化けたタヌキが、縁日で恋をする', /^タヌキが、胸に手を当てて、そっと笑う$/, /newly in love/],
+    ['ベーシストが、弦の切れたベースで弾き続ける', /弦の切れたベースで弾く$/, /the bass that snapped/],
+    ['シンガーが、書きかけの歌詞を海に投げ捨てる', /書きかけの歌詞を海に投げ捨てる$/, /the half-written lyrics/],
+    ['町の鼓笛隊が、雨の中を行進する', /行進する$/, /marching band from the town marches/],
+    ['盗賊の娘が、王子の命を助ける', /王子の命を助ける$/, /the life of the prince/],
+    ['祖母の葬式で、孫が下手なハーモニカを吹く', /^孫が、下手なハーモニカを吹く$/, /the grandchild plays/],
+    ['友達から電話がかかってくる', /友達からの電話に出る$/, /./],
+  ])('%s', (d, want, en) => {
+    expect(peak(d)).toMatch(want)
+    expect(english(d)).toMatch(en)
+    expect(english(d)).not.toMatch(JA)
+  })
+  it('読めなかった部分は、使えていない所に出る', () => {
+    expect(unused('余命を告げられた彼女が、最後の旅行で海に向かって笑う')).toMatch(/余命/)
+    expect(unused('友達の少ない少年が、ギターと出会う')).toMatch(/友達の少ない/)
+  })
+})
+
+describe('英語の形が崩れない', () => {
+  it.each([
+    ['亡くなった祖母の手紙を読む', /reads the letter of the late grandmother/],
+    ['直ったラジオから、亡くなった祖母の歌声が流れる', /the singing voice of the late grandmother drifts out of the repaired radio/],
+    ['路上ライブの少年に、通りがかりの女性が千円札を渡す', /the passing woman gives/],
+  ])('%s', (d, want) => {
+    expect(english(d)).toMatch(want)
+    // 「亡くなった」を2回言わない。副詞（slowly）を過去形にしない
+    expect(english(d)).not.toMatch(/slowlied|late singing voice|fades into the light/)
+    expect(english(d)).not.toMatch(JA)
+  })
+})

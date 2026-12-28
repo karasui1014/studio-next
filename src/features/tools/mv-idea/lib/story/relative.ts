@@ -23,8 +23,11 @@ const PAST: Record<string, string> = {
   breaks: 'broke', buys: 'bought', eats: 'ate', drinks: 'drank', takes: 'took', teaches: 'taught', wears: 'wore', sends: 'sent', sleeps: 'slept', stands: 'stood', sits: 'sat', hides: 'hid', goes: 'went', comes: 'came',
   sees: 'saw', says: 'said', puts: 'put', lets: 'let', sets: 'set', cuts: 'cut', hits: 'hit', steals: 'stole', forgets: 'forgot', falls: 'fell', flies: 'flew', swims: 'swam', drives: 'drove', gets: 'got', is: 'was', brings: 'brought', catches: 'caught', meets: 'met', fights: 'fought', has: 'had', tells: 'told', spends: 'spent',
 }
+/** 「slowly fades」の slowly は動詞ではない。先にある副詞を、形を変えずに動詞のうしろへ回す */
+const verbFirst = (words: string[]): string[] => (words.length > 1 && words[0].endsWith('ly') ? [words[1], ...words.slice(2), words[0]] : words)
 const pastOf = (verb: string): string => PAST[verb] ?? (() => {
   const base = bareVerb(verb)
+  if (/^(snap|stop|drop|clap|grab|hug|nod|slip|wrap|step|trip|rub|beg)$/.test(base)) return `${base}${base.slice(-1)}ed`
   return base.endsWith('e') ? `${base}d` : /[^aeiou]y$/.test(base) ? `${base.slice(0, -1)}ied` : `${base}ed`
 })()
 
@@ -37,7 +40,7 @@ function describeEn(c: Clause, thing: string, who: string, place: boolean): stri
   if (/^(いる|ある)$/.test(c.plain)) return `${thing} where ${who} ${old ? 'used to be' : 'is'}`
   const en = verbEn(c.plain, c.def)
   if (!en || c.reading.passive || c.reading.neg) return null
-  const words = en.replace(/\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim().split(' ')
+  const words = verbFirst(en.replace(/\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim().split(' '))
   const rest = words.slice(1).join(' ')
   // 「笑っていた」「口ずさんだ」。くり返していたことは、いつもの姿として言う
   const habit = old && (c.reading.going || place || /^(hum|sing|play)/.test(words[0]))
@@ -68,7 +71,7 @@ export function markRelatives(parsed: Parsed, text: string, nounEn: (n: Noun) =>
     if (!c.aside && !used) continue
     // 「時計の針が止まった町」「星が降る丘」。人ではないものの説明も、場所の名前に残す
     // 「燃える家」「海の底に沈んだ街」「子どものころに住んでいた家」。する人の書いていない説明も、呼び名に残す
-    const nobody = used && c.aside && !/^(なる|する|ある|いる|見える|聞こえる)$/.test(c.plain) && !c.args.some((a) => a.kind === 'who' && !a.comma) && /^(place|prop|nature|other)$/.test(head.kind)
+    const nobody = used && c.aside && !(c.def?.id === 'passaway' && head.mods.length > 0) && !/^(なる|する|ある|いる|見える|聞こえる)$/.test(c.plain) && !c.args.some((a) => a.kind === 'who' && !a.comma) && /^(place|prop|nature|other)$/.test(head.kind)
     // 「波にさらわれた王冠」。受け身の説明は、したものを主語にして言う
     const around = c.args.filter((a) => a.kind !== 'who')
     const cause = nobody && c.reading.passive && around.length === 1 && /^(に|から)$/.test(around[0].particle) ? around[0] : undefined
@@ -105,7 +108,7 @@ export function markRelatives(parsed: Parsed, text: string, nounEn: (n: Noun) =>
         const lives = /^(住む|暮らす|過ごす|通う|遊ぶ|待つ|泊まる|働く)$/.test(c.plain)
         const child = /子ども|子供|幼い/.test(text.slice(from, c.verbAt)) ? ' as a child' : ''
         const to = spots.find((a) => /^(に|へ|まで)$/.test(a.particle) && a.kind !== 'time')
-        const body = raw.replace(/\{t: ([^}]*)\}/, to ? ` $1${nounEn(to).replace(/^(at|in|on) /, '')}` : '').replace(/\{[^}]*\}/g, '').trim().split(' ')
+        const body = verbFirst(raw.replace(/\{t: ([^}]*)\}/, to ? ` $1${nounEn(to).replace(/^(at|in|on) /, '')}` : '').replace(/\{[^}]*\}/g, '').trim().split(' '))
         const old = c.reading.form === 'past'
         const verb = lives && old ? `they used to ${bareVerb(body[0])}` : lives ? `they ${bareVerb(body[0])}` : old ? pastOf(body[0]) : body[0]
         const named: Noun = { ...head, text: ja, en: `${nounEn(head)} ${lives ? 'where' : 'that'} ${[verb, ...body.slice(1)].join(' ')}${child}` }

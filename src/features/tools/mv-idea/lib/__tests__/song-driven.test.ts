@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { VIDEO_MODELS } from '@/core/facts/video'
 
 import { makeGenerationsText, resultToMarkdown, shotsToCsv } from '../export'
@@ -10,6 +10,9 @@ import {
   type MvConcept, type MvIdeaInput, type MvPlanDetail, type MvPlanMode,
 } from '../types'
 import { SONGS } from './songs'
+
+// 何百通りもの企画を続けて作る試験。計算は2秒ほどだが、機械が混んでいると5秒を超えて止まるので、待つ時間だけ長くする
+vi.setConfig({ testTimeout: 30_000 })
 
 const CONTEXT = {
   songTitle: '', sunoPrompt: '', latestMvPrompt: '', existingMvPromptCount: 0,
