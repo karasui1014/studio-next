@@ -182,7 +182,7 @@ function contextReading(text: string, at: number, surface: string, fallback: str
     case '術': {
       // 「なす術もない」「知る術は」は すべ。「魔法の術」「変身の術」は じゅつ
       const before = text.slice(0, at)
-      return /[うくすつぬぶむるぐ]$/.test(before) || (/^[がもはを]?(?:な[いくかし]|無[いくかし]|知ら|持た)/.test(rest) && !/の$/.test(before)) ? 'すべ' : fallback
+      return /[うくすつぬぶむるぐ]$/.test(before) || (/^[がもはを]?(?:な[いくかし]|無[いくかし]|知ら|持た)/.test(rest) && !before.endsWith('の')) ? 'すべ' : fallback
     }
     case '上手':
       // 「上手から光が差す」は舞台の かみて。「上手に笑う」は じょうず
