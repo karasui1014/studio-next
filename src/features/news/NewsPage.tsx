@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { useNews } from '@/core/content/load'
-import type { NewsCategory } from '@/core/content/types'
+import { headline, newsFields, type NewsCategory, type NewsItem } from '@/core/content/types'
+import { matchesQuery } from '@/core/search/search'
 import { cn } from '@/core/ui/cn'
 import { CATEGORY_LABEL } from './format'
 import { NewsCard } from './NewsCard'
@@ -12,6 +13,13 @@ type Filter = 'all' | NewsCategory
 
 /** 最初に出す件数と、「もっと見る」で足す件数。全部を一度に出すとスマホで6万pxを超えていた */
 const PAGE = 30
+
+/** 種類と言葉で絞り込む。言葉の比べ方は、上の検索の窓と同じ */
+export function filterNews(items: NewsItem[], filter: Filter, query: string): NewsItem[] {
+  return items.filter((item) =>
+    (filter === 'all' || item.category === filter) &&
+    matchesQuery([headline(item), ...newsFields(item).map((f) => f.text)], query))
+}
 
 export function NewsPage() {
   const { data, error, loading } = useNews()
@@ -28,16 +36,7 @@ export function NewsPage() {
 
   const items = data?.items ?? []
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return items.filter((item) => {
-      if (filter !== 'all' && item.category !== filter) return false
-      if (!q) return true
-      const hay = [item.title, item.titleJa, item.summary, item.summaryJa, item.source]
-        .filter(Boolean).join(' ').toLowerCase()
-      return q.split(/\s+/).every((w) => !w || hay.includes(w))
-    })
-  }, [items, filter, query])
+  const visible = useMemo(() => filterNews(items, filter, query), [items, filter, query])
 
   const ranked = useMemo(() => {
     if (!data) return []
@@ -99,7 +98,7 @@ export function NewsPage() {
       {!loading && !error && (
         <div className="mt-4 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex flex-col gap-2.5">
-            {filter === 'all' && !query && <NewsRanking items={ranked} />}
+            {filter === 'all' && !query.trim() && <NewsRanking items={ranked} />}
             {(filter !== 'all' || query.trim()) && visible.length > 0 && (
               <p className="text-[12px] text-muted-foreground" aria-live="polite">{visible.length}件見つかりました</p>
             )}

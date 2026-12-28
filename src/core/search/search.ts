@@ -91,6 +91,16 @@ function contains(haystack: string, term: string): boolean {
   return term.length >= 3 && toHiragana(haystack).includes(toHiragana(term))
 }
 
+/**
+ * 言葉が全部ふくまれるか。1つずつの一覧を絞り込む画面（ニュースなど）でも、
+ * 検索と同じ比べ方（全角・大文字・カタカナ・別の呼び名）にするために使う。
+ * 比べ方が画面ごとに違うと、「102件をすべて見る」の先が1件になる。
+ */
+export function matchesQuery(texts: string[], query: string): boolean {
+  const all = fold(texts.join('\n'))
+  return searchTerms(query).every((t) => contains(all, t))
+}
+
 /** 見つかった所の前後を切り出す */
 function excerpt(text: string, term: string): string {
   const flat = text.replace(/\s+/g, ' ').trim()

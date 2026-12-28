@@ -1,4 +1,4 @@
-import { digest, headline, type HomeContent, type NewsItem } from '@/core/content/types'
+import { headline, newsFields, type HomeContent, type NewsItem } from '@/core/content/types'
 import type { SearchDoc } from '@/core/search/search'
 import { SONG_STATUS, songTitle, type Song } from '@/core/storage/songs'
 import { relativeTime } from '@/features/news/format'
@@ -112,7 +112,7 @@ export function buildSearchDocs({
     group: 'news',
     title: headline(n),
     sub: [n.source, relativeTime(n.published)].filter(Boolean).join('・'),
-    fields: [{ text: digest(n) }, { label: '原文', text: n.titleJa ? n.title : '' }, { text: n.source }],
+    fields: newsFields(n),
     url: n.url,
   }))
 

@@ -56,6 +56,15 @@ export function digest(item: NewsItem): string {
   return item.titleJa ? item.summaryJa || '' : item.summary
 }
 
+/** 記事の中で、言葉を探す所。検索の窓とニュースの画面で、同じ所を見る（件数を合わせるため） */
+export function newsFields(item: NewsItem): { label?: string; text: string }[] {
+  return [
+    { text: digest(item) },
+    { label: '原文', text: item.titleJa ? item.title : '' },
+    { text: item.source },
+  ]
+}
+
 // ---------------------------------------------------------------
 // トップページの手書きコンテンツ（public/content/home.json）
 // ---------------------------------------------------------------
