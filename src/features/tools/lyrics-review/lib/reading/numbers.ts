@@ -182,3 +182,20 @@ export function readJoinedThing(digits: string, rest: string): { length: number;
   const hit = head && JOINED_THINGS.find(([surface, , not]) => rest.startsWith(surface) && !not?.test(rest.slice(surface.length)))
   return hit ? { length: hit[0].length, reading: head + hit[1] } : null
 }
+
+/**
+ * 「1/2の約束」「12/25」「24/7」。
+ * 同じ形でも、割合・日付・決まり文句のどれかで読みが変わる。どれとも言えない形（9/7 など）は、日付として読む。
+ */
+export function readSlash(text: string): { length: number; reading: string } | null {
+  const hit = /^(\d{1,2})\/(\d{1,2})(?![\d/])/.exec(text)
+  if (!hit) return null
+  const [a, b] = [Number(hit[1]), Number(hit[2])]
+  const length = hit[0].length
+  if (a === 24 && b === 7) return { length, reading: 'とぅえんてぃーふぉーせぶん' }
+  if (a >= 1 && a < b && b <= 10) return { length, reading: `${readInteger(String(b))}ぶんの${readInteger(String(a))}` }
+  if (a >= 1 && a <= 12 && b >= 1 && b <= 31) {
+    return { length, reading: readCounted(String(a), '月') + (b === 1 ? 'ついたち' : readCounted(String(b), '日')) }
+  }
+  return null
+}

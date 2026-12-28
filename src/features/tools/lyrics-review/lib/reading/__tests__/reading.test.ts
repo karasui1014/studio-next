@@ -312,3 +312,48 @@ describe('辞書', () => {
     }
   })
 })
+
+describe('英字と記号でつながった言葉', () => {
+  const read = (line: string) => readLine(line).reading.replace(/\s+/g, '')
+
+  it('Wi-Fi・Lo-fi・X\'mas を、つないで1語として読む', () => {
+    expect(read('Wi-Fiが切れた部屋')).toBe('わいふぁいがきれたへや')
+    expect(read('WiFiが切れた部屋')).toBe('わいふぁいがきれたへや')
+    expect(read('Lo-fiな夜更け')).toBe('ろーふぁいなよふけ')
+    expect(read("X'masの夜")).toBe('くりすますのよる')
+    expect(readLine('Wi-Fiが切れた部屋').hasGuess).toBe(false)
+  })
+
+  it('AM・PM は、時刻のときだけ文字の名前で読む', () => {
+    expect(read('AM2時のコンビニ')).toBe('えーえむにじのこんびに')
+    expect(read('11PMの電話')).toBe('じゅういちぴーえむのでんわ')
+    expect(read('I AM the storm')).toBe('あいあむざすとーむ')
+  })
+
+  it('斜線の数字は、割合・日付・決まり文句で読み分ける', () => {
+    const cases: [string, string][] = [
+      ['1/2の約束', 'にぶんのいちのやくそく'], ['1/3の純情', 'さんぶんのいちのじゅんじょう'], ['12/25の約束', 'じゅうにがつにじゅうごにちのやくそく'],
+      ['7/7に会おう', 'しちがつなのかにあおう'], ['2/14のチョコ', 'にがつじゅうよっかのちょこ'], ['24/7愛してる', 'とぅえんてぃーふぉーせぶんあいしてる'],
+    ]
+    for (const [line, kana] of cases) expect(read(line), line).toBe(kana)
+  })
+
+  it('歌詞によく出る英単語を、推定ではなく表で読む', () => {
+    for (const line of ['Raindrops falling on my umbrella', 'We are the champions of the night', 'Detective in the midnight city', 'Bluetoothが切れた', 'TikTokで流行る', 'hip hopで揺れる']) {
+      expect(readLine(line).hasGuess, line).toBe(false)
+    }
+  })
+})
+
+describe('前後の言葉で読みが決まるもの（12月に追加した分）', () => {
+  it('まちがえやすい言葉を、歌詞でふつうの読みにする', () => {
+    const cases: [string, string][] = [
+      ['なす術もない', 'なすすべもない'], ['知る術はない', 'しるすべはない'], ['魔法の術', 'まほうのじゅつ'], ['話術が冴える', 'わじゅつがさえる'],
+      ['上手から光が差す', 'かみてからひかりがさす'], ['舞台の上手に立つ', 'ぶたいのかみてにたつ'], ['上手に笑えない', 'じょうずにわらえない'], ['下手から主役が現れる', 'しもてからしゅやくがあらわれる'], ['下手な嘘', 'へたなうそ'],
+      ['夜を越えて', 'よるをこえて'], ['夜を明かす', 'よをあかす'], ['夜を徹して', 'よをてっして'],
+      ['搭乗口で振り返る', 'とうじょうぐちでふりかえる'], ['お前と飲んだ安酒が沁みる', 'おまえとのんだやすざけがしみる'], ['涙酒', 'なみだざけ'], ['光を発した', 'ひかりをはっした'],
+    ]
+    for (const [line, kana] of cases) expect(reading(line).replace(/\s+/g, ''), line).toBe(kana)
+  })
+})
+

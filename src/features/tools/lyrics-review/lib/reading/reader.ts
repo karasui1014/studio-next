@@ -1,8 +1,8 @@
 import type { Dictionary, VerbEntry } from './dictionary'
 import { readEnglish } from './english'
-import { LETTERS } from './data/english'
+import { HYPHENATED, LETTERS } from './data/english'
 import { isDigit, isHiragana, isKana, isKanji, isKatakana, isLatin, joinOn, kanaMora, normalizeChars, toHiragana, voiced } from './kana'
-import { matchCounter, parseKanjiNumber, readCounted, readDigits, readInteger, readJoinedThing, readUncounted } from './numbers'
+import { matchCounter, parseKanjiNumber, readCounted, readDigits, readInteger, readJoinedThing, readSlash, readUncounted } from './numbers'
 import { createPairGuess } from './pairGuess'
 import type { LineReading, ReadingOverrides, ReadingSource, ReadToken, TokenKind } from './types'
 
@@ -179,6 +179,16 @@ function contextReading(text: string, at: number, surface: string, fallback: str
     case '夜':
       // 「夜が明ける」「夜を明かす」は よ。「夜」だけなら よる
       return /^[がもはを](明|更|ふけ|あけ|徹)/.test(rest) ? 'よ' : fallback
+    case '術': {
+      // 「なす術もない」「知る術は」は すべ。「魔法の術」「変身の術」は じゅつ
+      const before = text.slice(0, at)
+      return /[うくすつぬぶむるぐ]$/.test(before) || (/^[がもはを]?(?:な[いくかし]|無[いくかし]|知ら|持た)/.test(rest) && !/の$/.test(before)) ? 'すべ' : fallback
+    }
+    case '上手':
+      // 「上手から光が差す」は舞台の かみて。「上手に笑う」は じょうず
+      return /^(?:から|へ)/.test(rest) || (/^[にのをで]/.test(rest) && /(?:舞台|ステージ|客席|花道|幕)[のに]$/.test(text.slice(0, at))) ? 'かみて' : fallback
+    case '下手':
+      return /^(?:から|へ)/.test(rest) || (/^[にのをで]/.test(rest) && /(?:舞台|ステージ|客席|花道|幕)[のに]$/.test(text.slice(0, at))) ? 'しもて' : fallback
     case '間':
       return /^も?(な|無)く/.test(rest) ? 'ま' : fallback
     case '後':
@@ -278,6 +288,16 @@ export function createReader(dictionary: Dictionary): Reader {
       let end = at + 1
       while (end < text.length && (isLatin(text[end]) || (text[end] === "'" && (isLatin(text[end + 1] ?? '') || text[end - 1] === 'n')))) end += 1
       const word = text.slice(at, end)
+      // Wi-Fi・Lo-fi・X'mas は、つないで1語
+      const joined = HYPHENATED.exec(text.slice(at))
+      if (joined) {
+        const whole = readEnglish(joined[0].toLowerCase().replace(/[^a-z]/g, ''))
+        return [...edges, { end: at + joined[0].length, cost: 1, reading: whole.reading, source: 'dict', kind: whole.kind, mora: whole.mora }]
+      }
+      // 「AM2時」「11PM」は時刻。「I AM」は英語の am
+      if (/^[AP]M$/.test(word) && (/^\s?\d/.test(text.slice(end)) || /\d\s?$/.test(text.slice(0, at)))) {
+        return [...edges, { end, cost: 1, reading: `${LETTERS[word[0]]}えむ`, source: 'rule', kind: 'acronym' }]
+      }
       // R&B・D&D のような略語
       const amp = /^[A-Z]&[A-Z](?![A-Za-z])/.exec(text.slice(at))
       if (amp) return [...edges, { end: at + 3, cost: 1, reading: `${LETTERS[amp[0][0]]}あんど${LETTERS[amp[0][2]]}`, source: 'rule', kind: 'acronym' }]
@@ -435,6 +455,8 @@ export function createReader(dictionary: Dictionary): Reader {
         const minutes = Number(clock[2])
         return [{ end: at + clock[0].length, cost: 5, reading: readCounted(String(Number(clock[1])), '時') + (minutes ? readCounted(String(minutes), '分') : ''), source: 'rule', kind: 'number' }]
       }
+      const slash = readSlash(text.slice(at))
+      if (slash) return [{ end: at + slash.length, cost: 5, reading: slash.reading, source: 'rule', kind: 'number' }]
       const decimal = /^\.(\d+)/.exec(text.slice(end))
       if (decimal) {
         const whole = readInteger(digits)
