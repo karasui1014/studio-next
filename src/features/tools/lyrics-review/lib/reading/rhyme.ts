@@ -37,6 +37,11 @@ export function lineTail(line: LineReading): LineTail {
   for (let i = spoken.length - 1; i >= 0; i -= 1) {
     const token = spoken[i]
     let reading = token.reading
+    // 読みの分からない語と、それより前は、響きも分からない
+    if (token.unknown) {
+      kana = reading + kana
+      break
+    }
     if (token.kind === 'english') {
       // 表に無い英単語はつづりのままなので、響きは分からない
       if (isLatin(reading[0] ?? '')) break

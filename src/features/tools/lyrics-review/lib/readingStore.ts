@@ -6,8 +6,8 @@ import { toHiragana } from './reading'
  */
 export const READINGS_KEY = 'studio-next:lyrics-review:readings:v1'
 
-/** ひらがな・カタカナ・のばす音だけ。漢字や記号が混ざると拍を数えられない */
-export const isKanaReading = (text: string): boolean => /^[ぁ-ゖー]+$/.test(toHiragana(text.trim()))
+/** ひらがな・カタカナ・のばす音だけ（「ー」だけは不可）。漢字や記号が混ざると拍を数えられない */
+export const isKanaReading = (text: string): boolean => /^[ぁ-ゖー]*[ぁ-ゖ][ぁ-ゖー]*$/.test(toHiragana(text.trim()))
 
 export function cleanReadings(raw: unknown): Record<string, string> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}

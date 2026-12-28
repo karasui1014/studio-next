@@ -1,4 +1,4 @@
-import { englishHeading, type ParsedStructure } from './structure'
+import { englishHeading, rewriteHeading, type ParsedStructure } from './structure'
 
 /**
  * 構成と、角かっこの指示について気づいたこと。
@@ -7,7 +7,7 @@ import { englishHeading, type ParsedStructure } from './structure'
  * 「こう書いてあります」「こういう書き方も試せます」までにとどめる。
  */
 export interface StructureNote {
-  id: 'broken' | 'no-chorus' | 'no-headings' | 'headings-style' | 'empty' | 'paren-direction' | 'preamble'
+  id: 'broken' | 'no-chorus' | 'no-headings' | 'headings-style' | 'empty' | 'paren-direction' | 'preamble' | 'skipped'
   title: string
   detail: string
   /** 関係する行（いまの並びの番号） */
@@ -26,7 +26,7 @@ function toStandard(structure: ParsedStructure, index: number): string | null {
   const section = structure.sections.find((s) => s.headingLine === index)
   // 「1番」だけの行のすぐ後に「Aメロ」が続くときは、2つの見出しが並んでしまうので触らない
   if (!section || (heading.base === '番' && section.endLine < section.startLine)) return null
-  return englishHeading({ kind: heading.kind, num: heading.num, label: heading.label }, heading.direction)
+  return rewriteHeading(heading)
 }
 
 export function structureNotes(structure: ParsedStructure): StructureNote[] {
@@ -65,12 +65,15 @@ export function structureNotes(structure: ParsedStructure): StructureNote[] {
     const text = info[index].broken ? null : toStandard(structure, index)
     return text ? [{ index, text }] : []
   })
+  // 英語にすると言葉が落ちてしまう見出しは、変えずに残していることを伝える
+  const left = headings.filter((i) => !info[i].broken && !info[i].heading!.standard && !odd.some((o) => o.index === i) && info[i].heading!.base !== '番')
   if (odd.length > 0) {
     const bare = odd.some((o) => !/^[[［]/.test(lines[o.index].trim()))
     notes.push({
       id: 'headings-style', title: bare ? '角かっこの無い見出しがあります' : '日本語の見出しがあります',
       detail: `${bare ? '[ ] で囲んでいないと、見出しの言葉が歌詞として歌われることがあります。' : '日本語の見出しがどこまで効くかは、公式に書かれていません。'}`
-        + 'サビがうまく分かれないときは、英語の見出しを試せます。',
+        + 'サビがうまく分かれないときは、英語の見出しを試せます。'
+        + (left.length > 0 ? `${left.map((i) => `「${lines[i].trim()}」`).join('')}は、英語にすると言葉が落ちるので、そのまま残します。` : ''),
       lines: odd.map((o) => o.index),
       fix: { label: '見出しを [Chorus] の形にそろえる', edits: odd },
     })
@@ -103,6 +106,15 @@ export function structureNotes(structure: ParsedStructure): StructureNote[] {
         label: '[ ] に替える',
         edits: parens.map((index) => ({ index, text: lines[index].trim().replace(/^[（(]\s*/, '[').replace(/\s*[)）]$/, ']') })),
       },
+    })
+  }
+
+  const skipped = info.flatMap((l, i) => (l.type === 'note' ? [i] : []))
+  if (skipped.length > 0) {
+    notes.push({
+      id: 'skipped', title: '歌わない行として、数えていない行があります',
+      detail: '作詞・作曲の名前や、番号だけの行などです。Suno に貼ると歌われることがあるので、貼るときは消しておくと安心です。歌う行がまざっていたら、「1」を「いち」にするなど、書き方を少し変えると数えます。',
+      lines: skipped,
     })
   }
 

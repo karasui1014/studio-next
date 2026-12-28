@@ -23,6 +23,7 @@ interface Edge {
   verb?: VerbEntry
   mora?: number
   ruby?: boolean
+  unknown?: boolean
 }
 
 /** ほかの漢字とくっついて並んでいても、1語として立ちやすい字（「今君に会いたい」「全部夢だった」） */
@@ -137,6 +138,9 @@ function contextReading(text: string, at: number, surface: string, fallback: str
   const rest = text.slice(at + surface.length)
   const prev = at > 0 ? text[at - 1] : ''
   switch (surface) {
+    case '人気':
+      // 「人気のない道」は ひとけ。「人気の店」は にんき
+      return /^[のがも]?(?:な[いくか]|無[いくか])/.test(rest) ? 'ひとけ' : fallback
     case '何':
       return /^[でとだのなてら]|^って|^[一二三四五六七八九十百千万億]/.test(rest) ? 'なん' : 'なに'
     case '方':
@@ -344,15 +348,17 @@ export function createReader(dictionary: Dictionary): Reader {
     while (run < text.length && isKanji(text[run]) && text[run] !== '々') run += 1
     for (let end = at + 2; end <= run; end += 1) {
       const parts = Array.from(text.slice(at, end), singleOn)
+      // 1字でも読めない字があれば、残りの字の読みも出さない。「惣菜」を「さい」と読んだことにしてしまうため
+      const unknown = parts.some((p) => !p)
       // 「高鳴る」は 高＋鳴る。後ろの字が動詞として読めるなら、まとめて音読みにしない
       const splitsVerb = end === run && isHiragana(text[end] ?? '') && (verbs.get(text[end - 1]) ?? []).some((v) => verbEdge(text, end, v, false))
-      edges.push({ end, cost: 22 + 5 * (end - at) + (splitsVerb ? 8 : 0), reading: joinOn(parts), source: 'guess', kind: 'word', mora: guessMora(parts, joinOn(parts)) })
+      edges.push({ end, cost: 22 + 5 * (end - at) + (splitsVerb ? 8 : 0), reading: unknown ? '' : joinOn(parts), source: 'guess', kind: 'word', mora: guessMora(parts, joinOn(parts)), ...(unknown ? { unknown } : {}) })
     }
     const okuri = isHiragana(text[at + 1] ?? '')
     const single = prevKanji && !okuri ? singleOn(ch) : singleKun(ch)
     const own = okuri ? overrides[`${ch}〜`] : undefined
     if (own !== undefined) edges.push({ end: at + 1, cost: 27, reading: toHiragana(own), source: 'user', kind: 'verb' })
-    else edges.push({ end: at + 1, cost: 27, reading: single, source: 'guess', kind: okuri ? 'verb' : 'word', mora: guessMora([single], single) })
+    else edges.push({ end: at + 1, cost: 27, reading: single, source: 'guess', kind: okuri ? 'verb' : 'word', mora: guessMora([single], single), ...(single ? {} : { unknown: true }) })
     return edges
   }
 
@@ -408,7 +414,9 @@ export function createReader(dictionary: Dictionary): Reader {
     if (counter) {
       let reading = readCounted(digits, counter)
       if (counter === '日' && digits === '1' && /[月]$/.test(text.slice(0, at))) reading = 'ついたち'
-      edges.push({ end: end + counter.length, cost: base, reading, source: 'rule', kind: 'number' })
+      // 「3周目」「2段目」の目は、どの数え方に付いても め（「1日目」のように表にあるものは、そちらで読む）
+      const nth = text[end + counter.length] === '目' && !counter.endsWith('目')
+      edges.push({ end: end + counter.length + (nth ? 1 : 0), cost: base, reading: nth ? `${reading}め` : reading, source: 'rule', kind: 'number' })
     }
     edges.push({ end, cost: arabic ? 14 : 16, reading: readInteger(digits), source: 'rule', kind: 'number' })
     return edges
@@ -518,10 +526,10 @@ export function createReader(dictionary: Dictionary): Reader {
             reading += kana.slice(0, tail)
             i += tail
           }
-          push(at, end, reading, edge.source, 'verb', { stem, ...(edge.mora !== undefined ? { mora: edge.mora + kanaMora(kana.slice(0, tail)) } : {}) })
+          push(at, end, reading, edge.source, 'verb', { stem, ...(edge.unknown ? { unknown: true } : {}), ...(edge.mora !== undefined ? { mora: edge.mora + kanaMora(kana.slice(0, tail)) } : {}) })
           continue
         }
-        push(at, end, reading, edge.source, edge.kind, edge.mora !== undefined ? { mora: edge.mora } : {})
+        push(at, end, reading, edge.source, edge.kind, { ...(edge.unknown ? { unknown: true } : {}), ...(edge.mora !== undefined ? { mora: edge.mora } : {}) })
       }
     }
 
@@ -557,7 +565,7 @@ export function createReader(dictionary: Dictionary): Reader {
     return {
       text: line,
       tokens,
-      reading: tokens.map((t) => (t.kind === 'symbol' ? (/\s/.test(t.surface) ? ' ' : '') : t.reading)).join('').replace(/ +/g, ' ').trim(),
+      reading: tokens.map((t) => (t.kind === 'symbol' ? (/\s/.test(t.surface) ? ' ' : '') : t.unknown ? t.surface : t.reading)).join('').replace(/ +/g, ' ').trim(),
       mora: tokens.reduce((sum, t) => sum + t.mora, 0),
       hasGuess: tokens.some((t) => t.source === 'guess'),
     }

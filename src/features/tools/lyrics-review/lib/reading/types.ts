@@ -40,12 +40,17 @@ export interface ReadToken {
   stem?: { surface: string; reading: string }
   /** 作者が「宇宙（そら）」のように読みを書きそえていた */
   ruby?: boolean
+  /**
+   * 表に無い漢字をふくみ、読みが分からない。reading には、読めた送りがなだけが入る（無ければ空）。
+   * 途中までの読みを正しい読みのように見せたり、歌詞に入れたりしないための印。拍数は1字2拍の仮の数
+   */
+  unknown?: boolean
 }
 
 export interface LineReading {
   text: string
   tokens: ReadToken[]
-  /** 行全体の読み。空白は半角1つにまとめる */
+  /** 行全体の読み。空白は半角1つにまとめる。読みの分からない語は、もとの漢字のまま入れる */
   reading: string
   mora: number
   /** 推定の読みが混ざっているか */

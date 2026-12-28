@@ -1,3 +1,4 @@
+import { isKanaReading } from './readingStore'
 import { findMisreads, readLine, type LineReading, type MisreadReason, type ReadingCandidate } from './reading'
 
 /**
@@ -19,15 +20,17 @@ export interface MisreadGroup {
 
 const FIXED_NOTE = 'あなたが直した読みです。歌詞は元の書き方のままなので、音楽AIはふつうの読みで歌うかもしれません。かなにすると伝わりやすくなります'
 
-const ORDER: Record<MisreadGroup['reason'], number> = { fixed: 0, ruby: 1, guess: 2, ambiguous: 3, number: 4, acronym: 5 }
+const ORDER: Record<MisreadGroup['reason'], number> = { fixed: 0, unknown: 1, ruby: 2, guess: 3, ambiguous: 4, number: 5, acronym: 6 }
 
 export function groupMisreads(lines: readonly { index: number; reading: LineReading }[]): MisreadGroup[] {
   const groups = new Map<string, MisreadGroup>()
   const add = (group: Omit<MisreadGroup, 'key' | 'at'>, line: number, token: number) => {
     const key = `${group.surface}|${group.current}`
-    const found = groups.get(key)
+    // 「鈴の音」と「足音の音」のように、行によってありえる読みが違うときは、まとめない
+    const same = `${key}|${group.reason}|${group.candidates.map((c) => c.reading).join('/')}`
+    const found = groups.get(same)
     if (found) found.at.push({ line, token })
-    else groups.set(key, { ...group, key, at: [{ line, token }] })
+    else groups.set(same, { ...group, key, at: [{ line, token }] })
   }
   for (const item of findMisreads(lines.map((l) => l.reading))) {
     const { line, token, ...group } = item
@@ -50,8 +53,12 @@ export function groupMisreads(lines: readonly { index: number; reading: LineRead
     ORDER[a.reason] - ORDER[b.reason] || a.at[0].line - b.at[0].line || a.at[0].token - b.at[0].token)
 }
 
-/** 行の中の語を、かなに置きかえる。ほかの文字は1つも変えない（raw は [ ] をふくむもとの行） */
+/**
+ * 行の中の語を、かなに置きかえる。ほかの文字は1つも変えない（raw は [ ] をふくむもとの行）。
+ * かなの読みでないもの（空・漢字まじり）が来たら、何もしない。語が歌詞から消えるのを、いちばん奥でも止めるため。
+ */
 export function openTokens(raw: string, reading: LineReading, tokens: readonly number[], kana: string): string {
+  if (!isKanaReading(kana)) return raw
   let out = raw
   for (const i of [...tokens].sort((a, b) => b - a)) {
     const token = reading.tokens[i]
