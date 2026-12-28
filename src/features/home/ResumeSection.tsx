@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom'
 import { Clock, ExternalLink, Music4, Sparkles, Star, Wrench } from 'lucide-react'
 
+import type { PromptPick } from '@/core/content/types'
 import { useActivity, type Activity, type ActivityKind } from '@/core/storage/activity'
 import { nextStepFor, songTitle, useSongs } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
+
+import { promptLink } from './sections'
 
 const ICON: Record<ActivityKind, typeof Music4> = {
   song: Music4,
@@ -92,18 +95,27 @@ function Row({
 }
 
 /**
+ * ホームのおすすめプロンプトは、ホームでその全文を開く。
+ * 以前の版で付けた★や、書き出したファイルから戻した★には、行き先として
+ * プロンプト工房（そこには載っていない）が入っているので、ここで読み替える。
+ */
+export function withPromptLink(a: Activity, prompts: Pick<PromptPick, 'id'>[]): Activity {
+  return a.kind === 'prompt' && prompts.some((p) => p.id === a.id) ? { ...a, to: promptLink(a.id) } : a
+}
+
+/**
  * 続きから。
  *
  * 前回さわったものとお気に入りを、制作の入口のすぐ下に置く。
  * 履歴がまだ無い人には何も出さない（初回は入口だけを見せたいため）。
  */
-export function ResumeSection() {
+export function ResumeSection({ prompts }: { prompts: PromptPick[] }) {
   const activity = useActivity()
   const { songs } = useSongs()
   // もう無い曲は出さない（以前の版で削除した曲が、履歴にだけ残っていることがある）
   const alive = (a: Activity) => a.kind !== 'song' || songs.some((s) => s.id === a.id)
-  const recent = activity.recent.filter(alive)
-  const favorites = activity.favorites.filter(alive)
+  const recent = activity.recent.filter(alive).map((a) => withPromptLink(a, prompts))
+  const favorites = activity.favorites.filter(alive).map((a) => withPromptLink(a, prompts))
   const latest = songs[0]
 
   if (!latest && recent.length === 0 && favorites.length === 0) return null
@@ -114,7 +126,7 @@ export function ResumeSection() {
 
       {latest && (
         <Link
-          to={`/songs/${latest.id}`}
+          to={`/songs/${encodeURIComponent(latest.id)}`}
           className="mt-3 flex items-center gap-3 rounded-xl border border-primary/25 bg-primary/[0.06] px-3.5 py-3 transition-colors hover:border-primary/50"
         >
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15">

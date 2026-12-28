@@ -14,6 +14,7 @@ import { TodayPick } from '../picks/TodayPick'
 import { CreateHero } from './CreateHero'
 import { DataSafety } from './DataSafety'
 import { DailyTipCard } from './DailyTip'
+import { OpenedPrompt } from './OpenedPrompt'
 import { ResumeSection } from './ResumeSection'
 import { PromptCard, SectionHead, SubstackCard } from './sections'
 
@@ -54,7 +55,8 @@ export function HomePage() {
       <SecretaryCard />
 
       {/* ⑤ 続きから */}
-      <ResumeSection />
+      <ResumeSection prompts={home.data?.prompts ?? []} />
+      <OpenedPrompt prompts={home.data?.prompts ?? null} />
 
       {/* ⑥ ニュース。3件だけ、控えめな見た目にして「読む場所」に見せない */}
       <section className="mt-8">

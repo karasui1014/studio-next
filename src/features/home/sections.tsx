@@ -30,15 +30,20 @@ export function SectionHead({
 
 /* ---------------- おすすめプロンプト ---------------- */
 
+/** ホームで、そのプロンプトの全文を開く行き先 */
+export function promptLink(id: string): string {
+  return `/?prompt=${encodeURIComponent(id)}`
+}
+
 /**
  * 今日のおすすめプロンプト1件。
  *
  * 見えているのは「どんな曲になるか」と、スタイル欄に貼る文だけ。
  * 歌詞欄に足す指示と、外す音は、開けば出る（最初から全部見せると、どれを貼るのか迷うため）。
  */
-export function PromptCard({ prompt }: { prompt: PromptPick }) {
+export function PromptCard({ prompt, open = false }: { prompt: PromptPick; open?: boolean }) {
   const build = useCallback(
-    () => ({ id: prompt.id, kind: 'prompt' as const, label: prompt.title, to: '/prompts', url: null }),
+    () => ({ id: prompt.id, kind: 'prompt' as const, label: prompt.title, to: promptLink(prompt.id), url: null }),
     [prompt.id, prompt.title],
   )
   const fav = useFavorite('prompt', prompt.id, build)
@@ -72,7 +77,7 @@ export function PromptCard({ prompt }: { prompt: PromptPick }) {
       </div>
       <CopyButton text={prompt.text} label="スタイルをコピー" onCopied={used} />
 
-      <details className="group text-[12px]">
+      <details open={open} className="group text-[12px]">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-1 font-semibold text-primary [&::-webkit-details-marker]:hidden">
           <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
           全文と、歌詞欄に足す指示を見る
