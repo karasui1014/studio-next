@@ -19,19 +19,19 @@ export interface ToolEntry {
 export const TOOLS: ToolEntry[] = [
   {
     id: 'lyrics-review', emoji: '✍️', name: '歌詞レビュー',
-    desc: '字余り・韻・構成をチェックして、行ごとに直し方を出します', to: '/tools/lyrics-review',
+    desc: '拍数・1番と2番のずれ・韻・読み違いを、行ごとに確かめる', to: '/tools/lyrics-review',
   },
   {
     id: 'mv-idea', emoji: '🎬', name: 'MVアイデア',
-    desc: '企画案を3つ出し、ショットリストと生成プロンプトまで展開します', to: '/tools/mv-idea',
+    desc: '曲の説明と歌詞から、MVの企画・ショット表・動画AI用のプロンプトを作る', to: '/tools/mv-idea',
   },
   {
     id: 'ai-producer', emoji: '🎛', name: 'AIプロデューサー',
-    desc: '曲の狙いと素材から、直す順番を出します', to: '/tools/ai-producer',
+    desc: 'いまの段階と困りごとから、次にやることの順番と、公開前の確認を出す', to: '/tools/ai-producer',
   },
   {
     id: 'prompt-dex', emoji: '📚', name: 'プロンプト工房',
-    desc: '使えるプロンプトを探して、コピーして、★で貯めておけます', to: '/prompts',
+    desc: 'いまの Suno 向けの見本から探し、自分のプロンプトも貯める', to: '/prompts',
   },
 ]
 
@@ -56,14 +56,17 @@ export const TOOLS: ToolEntry[] = [
  *     （新設のStudio Creatorの目玉として、Masterのみ限定からCreator以上に引き下げた。
  *       Masterの差別化はDiscordコミュニティに一本化する）
  *
- * 名称・説明文・URLのうち7つは V1 の `src/lib/constants.ts`（EXTERNAL_TOOLS）と
- * 完全一致させている。シーダンス2.5 プロンプト工房のみV1に対応がない新規追加。
+ * 名称・URLのうち7つは V1 の `src/lib/constants.ts`（EXTERNAL_TOOLS）と同じ。
+ * 説明文は、実物の動きに合わせて 2026-12-28 に書き直した（V1とは違う）。
+ * 道具の中身を変えたら、ここの説明も合わせること。
  */
 export interface ExternalTool {
   id: string
   emoji: string
   name: string
   desc: string
+  /** 使う前に知らせておくこと（入力の送り先など）。鍵つきでも見せる */
+  note?: string
   url: string
   requires: Role
 }
@@ -71,49 +74,50 @@ export interface ExternalTool {
 export const EXTERNAL_TOOLS: ExternalTool[] = [
   {
     id: 'storyboard-external', emoji: '🎬', name: '絵コンテツール',
-    desc: 'MVのカット割り・構成を考える',
+    desc: '曲と歌詞から、絵コンテと動画用のプロンプトを作る',
     url: 'https://karasui1014.github.io/lofi-detective-website/storyboard.html',
     requires: 'premium',
   },
   {
     id: 'mastering', emoji: '🎚', name: 'マスタリング自動生成ツール',
-    desc: '楽曲のマスタリング設定を作る',
+    desc: '曲を読み込んで仕上がりを選ぶだけで音を整え、WAVで保存する',
     url: 'https://karasui1014.github.io/lofi-detective-website/mastering/',
     requires: 'premium',
   },
   {
     id: 'guitar-chord-tab', emoji: '🎸', name: 'ギターコードTAB',
-    desc: 'ギター音源からコード進行とTAB譜を作る',
+    desc: '分離したギターの音源から、コード進行とTAB譜を作る',
     url: 'https://karasui1014.github.io/guitar-chord-tab/',
     requires: 'premium',
   },
   {
     id: 'subtitle', emoji: '💬', name: '字幕自動生成ツール',
-    desc: '歌詞から字幕を自動生成する',
+    desc: '曲と歌詞から、歌うタイミングに合った歌詞テロップの動画を作る',
     url: 'https://karasui1014.github.io/lofi-detective-website/lyric/',
     requires: 'master',
   },
   {
     id: 'style-prompt', emoji: '🎵', name: 'スタイルプロンプト工房',
-    desc: 'Sunoのスタイルプロンプトを研究する',
+    desc: 'ジャンルや楽器を選ぶだけで、Suno のスタイルプロンプトを組み立てる',
     url: 'https://karasui1014.github.io/lofi-detective-website/style-prompt-koubou/',
     requires: 'free',
   },
   {
     id: 'review', emoji: '📝', name: '楽曲批評ツール',
-    desc: '完成した楽曲をAIにレビューしてもらう',
+    desc: '曲と歌詞を解析して、3つの視点の批評と改善案を出す',
     url: 'https://karasui1014.github.io/gakkyoku-hihyou/',
     requires: 'master',
   },
   {
     id: 'seedance', emoji: '🎞', name: 'Seedance Batch Studio',
-    desc: '動画素材をまとめてバッチ生成する',
+    desc: 'Seedance に渡す画像素材をまとめて作り、順番に並べる',
+    note: '別サイトのサーバーで処理します。入力した言葉と画像は、そのサイトに送られます',
     url: 'https://seedance-batch-studio.karasui.chatgpt.site/',
     requires: 'creator',
   },
   {
     id: 'seedance-prompt-koubou', emoji: '🎥', name: 'シーダンス2.5 プロンプト工房',
-    desc: 'Seedance 2.5用のプロンプトを香盤表形式で組み立てる',
+    desc: 'Seedance 用のプロンプトを、秒ごとの表で組み立てる',
     url: 'https://karasui1014.github.io/lofi-detective-website/seedance-prompt-koubou/',
     requires: 'creator',
   },

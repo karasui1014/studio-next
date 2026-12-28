@@ -83,43 +83,45 @@ export interface PicksContent {
   items: SubstackPick[]
 }
 
-export interface Pick {
-  id: string
-  date: string
-  tag: string
-  topic: string
-  title: string
-  /** 無料プランで読める範囲。全文は公開JSONに置かず、APIからのみ取得する */
-  free: string
-  author: string
-}
-
+/** 図鑑の1件 */
 export interface ToolPick {
   id: string
   name: string
   emoji: string
   /** サービスのロゴ画像URL（任意）。読み込めない場合はemojiにフォールバックする */
   logo?: string
-  /** 公式サイトに載っている紹介動画ファイルの直接URL（任意）。カードにホバーすると再生される */
+  /** 公式サイトに載っている紹介動画ファイルの直接URL（任意） */
   video?: string
   description: string
   url: string
-  /** 図鑑での分類（今日のツールでは空） */
+  /** 図鑑での分類 */
   category: string
+  /** いまの版。確かめていなければ書かない */
+  version?: string
+  /** 無料でできること */
+  free?: string
+  /** 使う前に知っておきたいこと */
+  caution?: string
+  /** いまは勧めにくいもの（ダウンロードできない、など）。ホームには出さない */
+  warn: boolean
+  /** 確かめた日（YYYY-MM-DD）。無ければ画面に「未確認」と出す */
+  checkedAt?: string
+  /** どこで確かめたか */
+  sourceUrl?: string
 }
 
+/** 今日のおすすめプロンプト */
 export interface PromptPick {
   id: string
   title: string
+  /** どんな曲になるか（日本語） */
+  note: string
+  /** スタイル欄に貼る文 */
   text: string
-  premium: boolean
-}
-
-export interface VideoPick {
-  id: string
-  title: string
-  url: string
-  meta: string
+  /** 歌詞欄に足す、角かっこの指示 */
+  cue: string
+  /** Exclude 欄に入れる、外したい音 */
+  exclude: string
 }
 
 export interface SubstackConfig {
@@ -132,25 +134,26 @@ export interface SubstackConfig {
   buttonLabel: string
 }
 
-/** Studioからの今日の一言 */
+/** 今日試すこと。1日に1つだけ出す */
 export interface DailyTip {
   id: string
   /** 日付を指定した固定の一言（YYYY-MM-DD）。空なら日替わりの「たね」として扱う */
   date: string
   label: string
+  title: string
   message: string
+  /** 「無料でできます」「有料」など。分からないものは「未確認」と書く */
+  plan: string
   actionLabel: string
   to: string | null
   url: string | null
+  checkedAt?: string
+  sourceUrl?: string
 }
 
 export interface HomeContent {
   daily: DailyTip[]
-  picks: Pick[]
-  todayTools: ToolPick[]
   toolsGuide: ToolPick[]
   prompts: PromptPick[]
-  youtube: VideoPick[]
-  youtubeChannelUrl: string | null
   substack: SubstackConfig | null
 }

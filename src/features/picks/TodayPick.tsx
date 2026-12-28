@@ -59,7 +59,7 @@ export function TodayPick({ pick }: { pick: SubstackPick }) {
             target="_blank"
             rel="noopener noreferrer external"
             referrerPolicy="no-referrer"
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-[13.5px] font-bold text-primary-foreground"
+            className="mt-4 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-[13.5px] font-bold text-primary-foreground"
           >
             続きを読む
             <ArrowRight className="h-4 w-4" />

@@ -41,10 +41,14 @@ function tierTone(required: PaidRole) {
 function LockedCard({
   emoji,
   name,
+  desc,
+  note,
   requires,
 }: {
   emoji: string
   name: string
+  desc: string
+  note?: string
   requires: PaidRole
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -59,6 +63,7 @@ function LockedCard({
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
         className="flex w-full items-start gap-3.5 text-left"
       >
         <span className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl', tone.chip)}>
@@ -69,7 +74,9 @@ function LockedCard({
             {name}
             <Lock className={cn('h-3.5 w-3.5', tone.text)} />
           </span>
-          <span className="mt-1 block text-[12px] leading-relaxed text-muted-foreground">
+          {/* 何の道具かが分からないと、使いたいかどうかも決められない */}
+          <ToolDesc desc={desc} note={note} />
+          <span className="mt-1.5 block text-[12px] leading-relaxed text-muted-foreground">
             <span className={cn('font-semibold', tone.text)}>{plan}</span>
             で利用できます。タップで詳しく
           </span>
@@ -91,7 +98,7 @@ function LockedCard({
           <Link
             to="/plans"
             className={cn(
-              'mt-3 inline-flex h-9 items-center justify-center rounded-lg px-4 text-[12.5px] font-bold text-white',
+              'mt-3 inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-[12.5px] font-bold text-white',
               tone.bg,
             )}
           >
@@ -100,6 +107,20 @@ function LockedCard({
         </div>
       )}
     </div>
+  )
+}
+
+/** 道具の説明。入力の送り先など、先に知らせておくことがあれば続けて出す */
+function ToolDesc({ desc, note }: { desc: string; note?: string }) {
+  return (
+    <>
+      <span className="mt-1 block text-[12px] leading-relaxed text-muted-foreground">{desc}</span>
+      {note && (
+        <span className="mt-1 block text-[11.5px] leading-relaxed text-amber-700 dark:text-amber-400">
+          {note}
+        </span>
+      )}
+    </>
   )
 }
 
@@ -124,16 +145,22 @@ function ExternalToolCard({ tool, role }: { tool: ExternalTool; role: Role }) {
             {tool.name}
             <SquareArrowOutUpRight className="h-3.5 w-3.5 text-muted-foreground" />
           </span>
-          <span className="mt-1 block text-[12px] leading-relaxed text-muted-foreground">
-            {tool.desc}
-          </span>
+          <ToolDesc desc={tool.desc} note={tool.note} />
         </span>
       </a>
     )
   }
 
   // requires が 'free' なら誰にとってもロックされない（above の !locked 分岐で必ず拾われる）
-  return <LockedCard emoji={tool.emoji} name={tool.name} requires={tool.requires as PaidRole} />
+  return (
+    <LockedCard
+      emoji={tool.emoji}
+      name={tool.name}
+      desc={tool.desc}
+      note={tool.note}
+      requires={tool.requires as PaidRole}
+    />
+  )
 }
 
 export function ToolsPage() {
@@ -161,8 +188,8 @@ export function ToolsPage() {
   return (
     <div className="animate-fade-in">
       <h1 className="text-xl font-bold">制作ツール</h1>
-      <p className="mt-1 text-[12.5px] text-muted-foreground">
-        すべて端末内で動きます。入力した内容が外部に送られることはありません。
+      <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+        ここにある4つは、すべて端末の中だけで動きます。この4つに入力した内容が、外部に送られることはありません。
       </p>
 
       <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
@@ -224,6 +251,9 @@ export function ToolsPage() {
       <p className="mt-8 flex items-center gap-2 text-[10.5px] font-bold tracking-wide text-muted-foreground">
         外部ツール（別サイトが開きます）
         <span className="h-px flex-1 bg-border" />
+      </p>
+      <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+        Studio の外にある道具です。歌詞や音源の扱いは、開いた先の画面の説明も見てください。
       </p>
       <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
         {sortedExternalTools.map((t) => (

@@ -60,16 +60,18 @@ src/                    アプリ（滅多に変わらない）
 public/content/         コンテンツ（毎日変わる）
 ├── news.json           GitHub Actions が1日4回更新（ニュース）
 ├── picks.json          GitHub Actions が1日4回更新（Substackの記事）
-└── home.json           手で書く（今日のおすすめ・プロンプト・ツール図鑑・制作メモ）
+└── home.json           手で書く（今日試すこと・プロンプト・ツール図鑑）
 
 scripts/collect-news.mjs   ニュース収集（外部ライブラリ0）
 scripts/collect-picks.mjs  Substack記事の取り込み
 ```
 
 **コンテンツ更新にアプリのビルドは要りません。** `public/content/home.json` を
-編集するだけで、Picks・今日のおすすめ・プロンプト・ツール図鑑が変わります。
+編集するだけで、今日試すこと・おすすめプロンプト・ツール図鑑が変わります。
+版・料金・ルールが変わったときの直し方と確かめ方は
+**`docs/情報の見直し手順.md`** にまとめています。
 
-「今日のおすすめ」は `date` を書けばその日に必ず出て、書かなければ日替わりで
+「今日試すこと」は `date` を書けばその日に必ず出て、書かなければ日替わりで
 巡回します。毎日書かなくても毎日変わるので、運営が止まりません。
 
 ### Substack連携（カラスイ Picks）
@@ -90,7 +92,12 @@ Studioのホームと「カラスイ Picks」に自動で出る
 一緒に育たなくなるためです。
 
 Premium の価値は「本文の続き」ではなく、記事ごとの **制作メモ** に置いています。
-`public/content/home.json` の `pickNotes` に、記事URLの `/p/` 以降をキーにして書きます。
+本文は **`content/premium.json`（Git管理外・公開されない場所）** の `pickNotes` に、
+記事URLの `/p/` 以降をキーにして書きます。
+
+> ⚠️ **`public/` の中には、限定の本文を絶対に書かないでください。**
+> `public/content/home.json` は、URLを開けばだれでも全文を読めます。
+> 公開側に書いてよいのは `pickNoteIds`（どの記事にメモがあるか、の id だけ）です。
 
 ```json
 "pickNotes": {
@@ -100,6 +107,9 @@ Premium の価値は「本文の続き」ではなく、記事ごとの **制作
   }
 }
 ```
+
+書いたら `node scripts/push-premium-content.mjs` で配信側へ送り、
+`home.json` の `pickNoteIds` にその記事の id を足します（くわしくは `PROJECT_SPEC.md` §7）。
 
 `npm run picks` を実行すると、メモがまだ無い記事を教えてくれます。
 別の刊行物を使う場合は環境変数 `SUBSTACK_FEED` で切り替えられます。

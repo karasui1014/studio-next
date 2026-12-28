@@ -8,8 +8,9 @@
  * ■ 設計方針
  * Studio に全文は載せません。Studio は入口、本文は Substack で読んでもらいます。
  * そうしないと Substack の読者が育たず、3つの場所が一緒に育たないためです。
- * Premium の追加価値（制作メモ・関連プロンプト）は content/home.json の
- * pickNotes に手で書き、記事のURLで紐づけます。
+ * Premium の追加価値（制作メモ・関連プロンプト）は、公開されない
+ * content/premium.json の pickNotes に手で書き、記事のURLで紐づけます。
+ * public/ の中には本文を書かないこと（だれでも読めてしまいます）。
  *
  * 使い方:  npm run picks
  */
@@ -235,12 +236,13 @@ async function main() {
   // 手書きメモが無い記事を知らせる（Premiumの価値になる部分）
   try {
     const home = JSON.parse(await readFile(join(ROOT, '..', 'public', 'content', 'home.json'), 'utf-8'));
-    const notes = home.pickNotes || {};
-    const missing = items.filter((i) => !notes[i.id]).map((i) => i.id);
+    // 公開側にあるのは「どの記事にメモがあるか」の id だけ
+    const noted = new Set(home.pickNoteIds || []);
+    const missing = items.filter((i) => !noted.has(i.id)).map((i) => i.id);
     if (missing.length) {
       console.log('💡 制作メモ（Premium向け）がまだ無い記事:');
       missing.forEach((id) => console.log(`   - ${id}`));
-      console.log('   public/content/home.json の pickNotes に追記できます。\n');
+      console.log('   本文は content/premium.json（公開されない場所）の pickNotes に書きます。public/ には書かないでください。\n');
     }
   } catch {
     /* home.json が読めなくても収集は成功とする */

@@ -85,11 +85,11 @@ export function buildSearchDocs({
   }))
 
   const prompts: SearchDoc[] = [
-    ...ownPrompts.map((p) => ({ id: `own:${p.id}`, title: p.title, text: p.prompt, sub: '自分用プロンプト' })),
+    ...ownPrompts.map((p) => ({ id: `own:${p.id}`, title: p.title, text: p.prompt, sub: '自分用プロンプト', note: '' })),
     ...(home?.prompts ?? []).filter((p) => p.text)
-      .map((p) => ({ id: `home:${p.id}`, title: p.title, text: p.text, sub: 'ホームのおすすめ' })),
+      .map((p) => ({ id: `home:${p.id}`, title: p.title, text: p.text, sub: 'ホームのおすすめ', note: p.note })),
   ].map((p) => ({
-    id: p.id, group: 'prompt', title: p.title, sub: p.sub, fields: [{ text: p.text }], copy: p.text,
+    id: p.id, group: 'prompt', title: p.title, sub: p.note || p.sub, fields: [{ text: p.text }], keywords: p.note, copy: p.text,
   }))
 
   const guide: SearchDoc[] = (home?.toolsGuide ?? []).map((t) => ({
@@ -97,7 +97,13 @@ export function buildSearchDocs({
     group: 'guide',
     title: t.name,
     sub: t.description,
-    fields: [{ text: t.description }, { text: t.category }],
+    fields: [
+      { text: t.description },
+      { label: '版', text: t.version ?? '' },
+      { label: '無料', text: t.free ?? '' },
+      { label: '注意', text: t.caution ?? '' },
+      { text: t.category },
+    ],
     url: t.url,
   }))
 

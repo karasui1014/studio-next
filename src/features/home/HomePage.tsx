@@ -1,40 +1,34 @@
 import { Link } from 'react-router-dom'
 import { ExternalLink } from 'lucide-react'
 
+import { pickOfDay } from '@/core/content/daily'
 import { useHome, useNews, usePicks } from '@/core/content/load'
 import { headline } from '@/core/content/types'
+import { SUNO_MODELS } from '@/core/facts/suno'
 import { recordActivity } from '@/core/storage/activity'
 import { CATEGORY_CLASS, CATEGORY_LABEL, relativeTime } from '@/features/news/format'
 import { cn } from '@/core/ui/cn'
+import { TOOLS } from '@/features/tools/catalog'
 import { SecretaryCard } from '../secretary/SecretaryCard'
 import { TodayPick } from '../picks/TodayPick'
 import { CreateHero } from './CreateHero'
 import { DataSafety } from './DataSafety'
-import { DailyTipCard, pickDailyTip } from './DailyTip'
+import { DailyTipCard } from './DailyTip'
 import { ResumeSection } from './ResumeSection'
 import { PromptCard, SectionHead, SubstackCard } from './sections'
-
-/** 制作ツールの入口 */
-const STUDIO_TOOLS = [
-  { id: 'lyrics-review', emoji: '✍️', name: '歌詞レビュー', desc: '字余り・韻・構成をチェック', to: '/tools/lyrics-review' },
-  { id: 'mv-idea', emoji: '🎬', name: 'MVアイデア', desc: '絵コンテとショットリストを生成', to: '/tools/mv-idea' },
-  { id: 'ai-producer', emoji: '🎛', name: 'AIプロデューサー', desc: '曲の方向性を整理して比較', to: '/tools/ai-producer' },
-  { id: 'prompt-dex', emoji: '📚', name: 'プロンプト工房', desc: '使えたプロンプトを貯める', to: '/prompts' },
-]
 
 /**
  * ホーム（制作ファースト）。
  *
  * 並び順に意味がある：
  *   ① 今日は何を作りますか？＋制作タイル … 制作の入口。いちばん大きく
- *      ＋ 今日試すAI音楽機能           … 開く理由になる一言
  *   ② AI秘書のひとこと                 … 有料プランのみ。次の一歩を名指しする
  *   ③ 続きから                         … 前回のつづき
  *   ④ 今日の重要ニュース（3件）        … 情報収集。ただし主役ではない
  *   ⑤ 今日のカラスイ Picks（1件）      … 迷わせないよう1本だけ。一覧は Picks ページ
  *   ⑥ おすすめプロンプト               … ふたたび制作へ
  *   ⑦ 制作ツール
- *   ⑧ AIツール図鑑
+ *   ⑧ 今日試すこと＋AIツール図鑑      … 開く理由になる一言。どちらも日替わり
  *
  * 「制作 → 情報収集 → 学習 → ふたたび制作」の流れになるようにしている。
  */
@@ -45,10 +39,11 @@ export function HomePage() {
 
   const topNews = (news.data?.items ?? []).slice(0, 3)
   const todayPick = picks.data?.items[0]
-  const prompts = home.data?.prompts.slice(0, 3) ?? []
-  const guide = home.data?.toolsGuide.slice(0, 4) ?? []
+  const prompts = pickOfDay(home.data?.prompts ?? [], 3)
+  // いまは勧めにくいもの（ダウンロードできない、など）は、ホームでは勧めない
+  const guide = pickOfDay((home.data?.toolsGuide ?? []).filter((t) => !t.warn), 4)
   const substack = home.data?.substack
-  const tip = pickDailyTip(home.data?.daily ?? [])
+  const tips = home.data?.daily ?? []
 
   return (
     <div className="animate-fade-in pb-4">
@@ -124,8 +119,13 @@ export function HomePage() {
       {/* ⑧ おすすめプロンプト */}
       {prompts.length > 0 && (
         <section className="mt-8">
-          <SectionHead title="今日のおすすめプロンプト" moreTo="/prompts" moreLabel="工房へ" />
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          <SectionHead
+            title="今日のおすすめプロンプト"
+            note={`Suno ${SUNO_MODELS.latest} 向け・日替わり`}
+            moreTo="/prompts"
+            moreLabel="工房へ"
+          />
+          <div className="grid items-start gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
             {prompts.map((p) => <PromptCard key={p.id} prompt={p} />)}
           </div>
         </section>
@@ -135,10 +135,10 @@ export function HomePage() {
       <section className="mt-8">
         <SectionHead title="制作ツール" moreTo="/tools" />
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-          {STUDIO_TOOLS.map((t) => (
+          {TOOLS.map((t) => (
             <Link
               key={t.id}
-              to={t.to}
+              to={t.to ?? '/tools'}
               onClick={() =>
                 recordActivity({ id: t.id, kind: 'tool', label: t.name, to: t.to, url: null })
               }
@@ -158,19 +158,17 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ⑩ 今日試すAIツール */}
-      <section className="mt-8">
-        <SectionHead
-          title="今日試すAIツール"
-          note="毎日ひとつ、実際に使ったものだけ"
-          moreTo="/tools-guide"
-          moreLabel="図鑑へ"
-        />
-        {tip && <DailyTipCard tip={tip} />}
-      </section>
+      {/* ⑩ 今日試すこと。曲・歌詞・MVのどれかが、毎日1つ出る */}
+      {tips.length > 0 && (
+        <section className="mt-8">
+          <SectionHead title="今日試すこと" note="毎日ひとつ、曲・歌詞・MVから" />
+          <DailyTipCard tips={tips} />
+        </section>
+      )}
 
       {guide.length > 0 && (
-        <section className="mt-4">
+        <section className="mt-8">
+          <SectionHead title="今日のAIツール" note="図鑑から日替わりで4つ" moreTo="/tools-guide" moreLabel="図鑑へ" />
           <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
             {guide.map((t) => (
               <a

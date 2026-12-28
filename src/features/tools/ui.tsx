@@ -146,8 +146,8 @@ export function useReveal<T extends HTMLElement>() {
  * 版・料金・ルールのように変わりやすい情報には、必ず一緒に出すこと。
  */
 export function CheckedAt({
-  date, sourceUrl, className,
-}: { date: string; sourceUrl?: string; className?: string }) {
+  date, sourceUrl, sourceLabel = '公式を見る', className,
+}: { date: string; sourceUrl?: string; sourceLabel?: string; className?: string }) {
   const old = isStale(date)
   return (
     <span className={cn('text-[11px]', old ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground', className)}>
@@ -157,7 +157,7 @@ export function CheckedAt({
         <>
           {' '}
           <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-            公式を見る
+            {sourceLabel}
           </a>
         </>
       )}
