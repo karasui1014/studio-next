@@ -40,7 +40,7 @@ export function ExportPanel({ run, detail, lang }: { run: MvRun; detail: MvPlanD
         note={generations.length > 0 ? `${generations.length}回ぶんのプロンプトを、渡す画像の番号つきで並べます。1回ぶんずつ貼ってください。` : `${detail.shots.length}枚ぶんの絵のプロンプトを並べます。`}>
         <CopyButton label="全部のプロンプトをコピー" text={generations.length > 0 ? makeGenerationsText(detail, lang) : makeImagePromptsText(detail.shots, lang)} />
       </Item>
-      <Item title="AIチャットに相談する" note="ChatGPT・Claude・Gemini などに貼ると、曲に合わないカットを一緒に直せます。入力した曲の説明と歌詞も入ります。">
+      <Item title="このショット表を、AIチャットで直す" note="ChatGPT・Claude・Gemini などに貼ると、曲に合わないカットを一緒に直せます。入力した曲の説明と歌詞も入ります。">
         <CopyButton label="AIチャットに渡す文をコピー" text={makeChatBrief(input, detail)} />
       </Item>
       <Item title="Suno の Visuals で組む"

@@ -16,16 +16,33 @@ const OLD_DAYS = /侍|武士|忍者|剣士|殿様|浪人|花魁|舞妓|芸者|�
 const HANDED = /人魚|マーメイド|セイレーン|妖精|天使|悪魔|女神|神|鬼|幽霊|ゴースト|死神|吸血鬼|ヴァンパイア|ロボット|アンドロイド|AI|人形|ぬいぐるみ|雪だるま|おもちゃ|巨人|小人|宇宙人|エルフ|精霊|雪女|ゾンビ|女|男|少年|少女|姫|王/
 const SEA = /人魚|マーメイド|セイレーン|魚|イルカ|クジラ|くじら|クラゲ|サメ/
 
-const MODERN = /スマホ|イヤホン|ヘッドホン|ヘッドフォン|電話|通話|自転車|バイク|電車|列車|地下鉄|新幹線|バス停|バスの|バスを|バスに|車の|車を|車が|車で|改札|コンビニ|自動販売機|自販機|信号|横断歩道|スーツ|ネクタイ|ネオン|パソコン|キーボード|カメラ|リュック|かばん|カバン|ポケット|ホームの|ビル|レジ|エレベーター|テレビ|ラジオ|レコード|スニーカー|タクシー|パーカー|フード|ヘルメット|アクセル|ハンドル|高速|街灯|電線|電球|缶|ストロー|ペットボトル|エスカレーター|マイク|名刺|教科書|ランドセル|制服|時計の針|腕時計|チケット|切符/g
-const HUMAN_ONLY = /両手|片手|手を|手に|手の|手で|手もと|手首|手のひら|手まね|指|こぶし|拳|腕|そで|えり|コート|上着|マフラー|手袋|帽子|くつ|靴|はだし|服|ドレス|リボン|髪|ひざ|腰に|肩で|ページ|本を|手紙を|日記|カップ|グラス|コーヒー|傘を|鍵を|ドアを|窓を開|ノート|ペン|弾く|書く|めくる|ハンカチ|歌詞|メイク|口紅|ネックレス|拍手|にぎ|いすに|椅子に|涙をふ|踊|ステップ/
-const ON_FEET = /歩|走|階段|足|靴|くつ|はだし|ひざ|しゃが|立ち上が|立ちあが|跳|ジャンプ|ステップ|踊|坂|またぐ|またが|こぐ|つま先/
+const MODERN = /スマホ|イヤホン|ヘッドホン|ヘッドフォン|電話|通話|自転車|バイク|電車|列車|地下鉄|新幹線|バス停|バスの|バスを|バスに|車の|車を|車が|車で|改札|コンビニ|室外機|自動販売機|自販機|信号|横断歩道|スーツ|ネクタイ|ネオン|パソコン|キーボード|カメラ|リュック|かばん|カバン|ポケット|ホームの|ビル|レジ|エレベーター|テレビ|ラジオ|レコード|スニーカー|タクシー|パーカー|フード|ヘルメット|アクセル|ハンドル|高速|街灯|電線|電球|缶|ストロー|ペットボトル|エスカレーター|マイク|名刺|教科書|ランドセル|制服|上着を|時計の針|腕時計|チケット|切符/g
+const HUMAN_ONLY = /両手|片手|手を|手に|手の|手で|手もと|手首|手のひら|手まね|指|こぶし|拳|腕|そで|えり|コート|上着|マフラー|手袋|帽子|くつ|靴|はだし|服|ドレス|リボン|髪|ひざ|腰に|肩で|ページ|本を|手紙を|日記|カップ|グラス|コーヒー|傘を|鍵を|ドアを|窓を開|ノート|ペン|弾く|書く|めくる|ハンカチ|歌詞|メイク|口紅|ネックレス|拍手|にぎ|いすに|椅子に|ベンチに|腰かけ|腰を下ろ|ひじ|もたれ|涙をふ|踊|ステップ/
+const ON_FEET = /歩|走|階段|足|靴|くつ|はだし|ひざ|しゃが|立ち上が|立ちあが|立ち止ま|立って|座|道を|丘の|坂|跳|ジャンプ|ステップ|踊|またぐ|またが|こぐ|つま先/
+
+const nameOf = (h: CastMember): string => `${h.ja}${h.word}`
+const isAnimal = (h: CastMember): boolean => h.creature && !HANDED.test(nameOf(h))
+
+/**
+ * 場所や物が書かれていないときに、仮に置いてよいもの（motifs.ts の id）。
+ * ジャンルから選ぶと「人魚が草原にいる」「侍がトンネルを走る」になるので、主役のいる世界から選ぶ。
+ */
+const WORLDS: [RegExp, { place: string[]; prop: string[] }][] = [
+  [SEA, { place: ['underwater', 'beach', 'sunkencity', 'cave'], prop: ['shell', 'gem', 'bottle'] }],
+  [/侍|武士|忍者|剣士|殿様|浪人|花魁|江戸|戦国|平安/, { place: ['bamboo', 'shrine', 'castle', 'battlefield', 'riverside', 'mountain'], prop: ['sword', 'lantern', 'leaf'] }],
+  [FANTASY, { place: ['castle', 'deepforest', 'ruins', 'mountain', 'meadow', 'cave'], prop: ['lantern', 'candle', 'flower'] }],
+]
+export function worldIds(kind: 'place' | 'prop', hero: CastMember, input: MvIdeaInput): string[] | null {
+  const own = WORLDS.find(([re]) => re.test(nameOf(hero)) || (re !== SEA && re !== FANTASY && re.test(`${input.description}${input.era}`)))
+  if (own) return own[1][kind]
+  // 犬や猫は、町のどこにいてもよい。ただし自転車や手紙は使わない
+  return kind === 'prop' && isAnimal(hero) ? ['leaf', 'dandelion', 'flower'] : null
+}
 
 const written = (k: Scene): string => [k.input.title, k.input.description, k.input.lyrics, k.input.characters, k.input.stage].join('\n').normalize('NFKC')
-const nameOf = (h: CastMember): string => `${h.ja}${h.word}`
 
 /** 今の道具が似合わない世界の話か */
 const oldWorld = (k: Scene): boolean => FANTASY.test(nameOf(k.hero)) || OLD_DAYS.test(`${nameOf(k.hero)}${k.input.description}${k.input.stage}${k.input.characters}`)
-const isAnimal = (h: CastMember): boolean => h.creature && !HANDED.test(nameOf(h))
 
 /** その動き（または物のカット）が、この曲の主役と世界に合うか。body は主役の体を映すカットか */
 export function suitsHero(ja: string, k: Scene, body: boolean): boolean {

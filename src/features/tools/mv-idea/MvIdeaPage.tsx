@@ -7,6 +7,7 @@ import type { Song } from '@/core/storage/songs'
 import { useDraft } from '@/core/storage/draft'
 import { cn } from '@/core/ui/cn'
 import { ToolHeader, useReveal } from '../ui'
+import { buildConsult } from './lib/consult'
 import { castOf, copyShot, dropShot, fitToSong, sectionDrift, setShotSeconds, setShotText, splitShot, swapShot } from './lib/edit'
 import { UNREADABLE, editPlan, expandConcept, generateResult, rerollShot } from './lib/generate'
 import { removeNames } from './lib/names'
@@ -14,6 +15,7 @@ import { motifLabel } from './lib/motifPick'
 import { createRun, deleteRun, latestRunOf, listRuns, loadRun, storeRun, type MvRun, type MvRunSummary } from './lib/runs'
 import { validateInput, type MvConcept, type MvEvidence, type MvIdeaInput, type MvPlanDetail, type MvShot } from './lib/types'
 import { ConceptCards } from './parts/ConceptCards'
+import { ConsultCard } from './parts/ConsultCard'
 import { createDraft, hasWriting, isStaleInput, toDraft, toInput, withSong, type MvDraft } from './parts/draft'
 import { InputPanel } from './parts/InputPanel'
 import { MotifTags } from './parts/MotifTags'
@@ -390,6 +392,11 @@ export function MvIdeaPage() {
                     <button type="button" className={buttonClass} onClick={() => { again({ seed: run.input.seed - 1 }); revealConcepts() }}>前の3案に戻る</button>
                   )}
                 </div>
+
+                <ConsultCard
+                  text={buildConsult(run.input, run.result, detail, (detail ? detail.modelId : run.input.videoModelId) ?? '')}
+                  hasLyrics={Boolean(run.input.lyrics.trim() || run.input.timedLyrics?.trim())} chosen={Boolean(detail)}
+                />
               </section>
             </>
           )}

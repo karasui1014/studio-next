@@ -1,4 +1,5 @@
 import { hashText, TIMES, type CastMember, type Found } from './extract'
+import { suitsHero } from './heroFit'
 import { matchMotifs, type CutLine, type Line, type Material } from './motifs'
 import { actsOf, cutsOf, firstFit, isIndoor, type SongKit } from './songKit'
 import { parseStory } from './story/parse'
@@ -238,7 +239,7 @@ export const DEVICES: Device[] = [
     how: () => '動かない人と、変わっていく光の差',
     openTail: () => '3秒間、だれも入ってこない。待つ時間の長さを先に見せる',
     chorusLead: () => 'サビで、待っていたものが来たように光が強くなる。',
-    endTail: (k) => `冒頭と同じ構図で、${k.hero.short}が立ち上がったところで終わる`,
+    endTail: (k) => (suitsHero('立ち上がる', k, true) && !k.hero.creature ? `冒頭と同じ構図で、${k.hero.short}が立ち上がったところで終わる` : `冒頭と同じ構図で、${k.hero.short}が動きだしたところで終わる`),
     flow: (k, b) => [
       b.open.ja,
       `${k.prop.short}を見て、また顔を上げる。人と影だけが通りすぎる`,
@@ -257,7 +258,7 @@ export const DEVICES: Device[] = [
     endTail: (k) => `冒頭に見せた景色へ、${k.hero.short}がたどり着いている`,
     flow: (k, b) => [
       `行き先の${k.p1.short}。${b.open.ja}`,
-      `${k.p2.ja}で、${k.hero.short}が立ち上がる`,
+      `${k.p2.ja}で、${k.hero.short}が${suitsHero('立ち上がる', k, true) && !k.hero.creature ? '立ち上がる' : '動きだす'}`,
       `${k.p1.ja}で、${withHero(k, b.climax)}`,
       b.endText],
   },

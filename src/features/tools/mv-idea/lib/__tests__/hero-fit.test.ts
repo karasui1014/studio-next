@@ -29,3 +29,19 @@ describe('主役に合わない動きを出さない', () => {
     expect(moves('人魚が、海の底でスマホを拾う').join()).toMatch(/スマホ/)
   })
 })
+
+describe('場所や物を仮に決めるときも、主役のいる世界から選ぶ', () => {
+  const all = (description: string) => {
+    const input: MvIdeaInput = { ...createEmptyInput(), description, durationText: '3:20', mode: 'ai-video' }
+    return generateConcepts(input, CONTEXT).concepts.flatMap((c) => expandConcept(input, CONTEXT, c).shots.map((s) => `${s.scene}${s.background}`)).join('\n')
+  }
+  it.each([
+    ['人魚のせつないバラード', /草原|駅|ベランダ|古い写真|スマホ|村の道|いすに/],
+    ['江戸の侍のロック', /トンネル|室外機|街灯|駅|くつひも/],
+    ['竜のロック', /トンネル|ベランダ|駅|自転車/],
+    ['猫のワルツ。のんびりした曲', /自転車|手すりにひじ|腰かけ/],
+  ])('%s', (d, never) => { expect(all(d)).not.toMatch(never) })
+  it('舞台を書いた曲では、書いた場所のまま', () => {
+    expect(all('人魚が、駅のホームで歌う')).toMatch(/駅/)
+  })
+})

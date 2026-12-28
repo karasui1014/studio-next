@@ -1,6 +1,6 @@
 import { extractSong, hashText, maskMeta, TIMES, type CastMember, type Extraction, type Found, type TimeSetting } from './extract'
 import { motifById, type CutLine, type Line, type Material, type Motif, type TimeOfDay } from './motifs'
-import { heroActs, suitsHero } from './heroFit'
+import { heroActs, suitsHero, worldIds } from './heroFit'
 import type { Mood } from './moods'
 import { readStory, type Story } from './story/story'
 import type { MvIdeaInput } from './types'
@@ -181,8 +181,11 @@ export function buildKit(input: MvIdeaInput): SongKit {
     return m !== undefined && !(input.motifOff ?? []).includes(id) && !ex.isAvoided(m.ja)
       && !m.keys.some((k) => k.length >= 2 && ex.isAvoided(k))
   }
-  const choose = (ids: string[], n: number, kind: 'place' | 'prop' = 'place'): string => {
-    const all = ids.filter(usable)
+  const choose = (ids: string[], n: number, kind: 'place' | 'prop' = 'place', taken = ''): string => {
+    // 人魚の曲に草原、侍の曲にトンネルを仮に置かない
+    const world = worldIds(kind, ex.hero, input)
+    const same = world ? ids.filter((id) => world.includes(id)) : ids
+    const all = (same.length > 0 ? same : world ?? ids).filter((id) => id !== taken && usable(id))
     // 昼や朝の曲に、夜の街を仮に置かない
     const day = ex.daytime ? all.filter((id) => motifById(id)?.time !== 'night') : all
     const open = day.length > 0 ? day : all
@@ -227,7 +230,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
     && !story?.away.some((w) => p.word === w || p.ja.includes(w))
     // 「街が見える」の街は、見えているもの。カメラを置く場所ではない
     && !story?.events.some((e) => e.thing && e.cast.length === 0 && e.thing.ja.includes(p.word)))
-    ?? (story ? p1 : null) ?? fallbackFound(choose(contrastPlaces(p1, ex).filter((id) => id !== p1.id), (h >>> 3) + seed))
+    ?? (story ? p1 : null) ?? fallbackFound(choose(contrastPlaces(p1, ex), (h >>> 3) + seed, 'place', p1.id))
   // 小道具が無いときは、まず場所のそばにありそうな物から選ぶ（駅なら時計、喫茶店ならコーヒー）
   const nearProps = p1.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')
   // 部屋の中の曲に、仮の「傘」や「自転車」を持ちこまない
@@ -241,7 +244,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
   // 曲の中に物が見つかっているときは、ジャンルの物を足さない。書いていない物が急に映ると、別の話に見える
   const spare2 = ex.props.length > 0 ? [...nearProps, ...prop.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')] : spare
   const prop2 = props.find((p) => p.id !== prop.id)
-    ?? fallbackFound(choose((spare2.some((id) => id !== prop.id) ? spare2 : ['clock', 'lamp']).filter((id) => id !== prop.id), (h >>> 7) + seed, 'prop'))
+    ?? fallbackFound(choose((spare2.some((id) => id !== prop.id) ? spare2 : ['clock', 'lamp']), (h >>> 7) + seed, 'prop', prop.id))
 
   const other = story ? story.other : ex.others[0] ?? null
   const hero = story?.hero ?? ex.hero
