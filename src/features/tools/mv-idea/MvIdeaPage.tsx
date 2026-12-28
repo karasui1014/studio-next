@@ -316,7 +316,7 @@ export function MvIdeaPage() {
 
       <div className="mt-4 grid items-start gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <InputPanel
-          draft={draft} set={set} errors={errors} restored={restored} stale={stale} saveFailed={draftFailed && !saveFailed} descriptionRef={descriptionRef}
+          draft={draft} set={set} errors={errors} restored={restored} stale={stale} saveFailed={draftFailed && !saveFailed} noticeBelow={draftFailed || saveFailed} descriptionRef={descriptionRef}
           onSong={loadSong} onRun={start} onClear={startOver}
         />
 

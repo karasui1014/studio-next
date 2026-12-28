@@ -33,7 +33,7 @@ const DETAIL_FIELDS: { key: 'characters' | 'stage' | 'colorMood' | 'visualStyle'
 ]
 
 export function InputPanel({
-  draft, set, errors, restored, stale, saveFailed, descriptionRef, onSong, onRun, onClear,
+  draft, set, errors, restored, stale, saveFailed, noticeBelow, descriptionRef, onSong, onRun, onClear,
 }: {
   draft: MvDraft
   set: Setter
@@ -43,6 +43,8 @@ export function InputPanel({
   stale: boolean
   /** 書いたことを、端末に残せていないか */
   saveFailed: boolean
+  /** 画面の下に「保存できませんでした」の帯が出ているか */
+  noticeBelow: boolean
   descriptionRef: RefObject<HTMLTextAreaElement | null>
   onSong: (song: Song) => void
   onRun: () => void
@@ -122,7 +124,11 @@ export function InputPanel({
 
   return (
     // 広い画面では、右の結果を下へ見ていっても左が空かないよう、入力欄を横に置いたままにする
-    <section aria-label="曲の情報" className="rounded-xl border border-border bg-card p-4 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)] xl:overflow-y-auto xl:overscroll-contain">
+    <section aria-label="曲の情報" className={cn(
+      'rounded-xl border border-border bg-card p-4 xl:sticky xl:top-20 xl:overflow-y-auto xl:overscroll-contain',
+      // 帯が出ている間は、下の「企画案を出す」が帯のうしろに隠れて押せなくならないよう、短くする
+      noticeBelow ? 'xl:max-h-[calc(100vh-18rem)]' : 'xl:max-h-[calc(100vh-6.5rem)]',
+    )}>
       <div className="flex min-h-[44px] items-center gap-2">
         <h2 className="text-[14px] font-bold">曲の情報</h2>
         {restored && <span className="text-[11.5px] text-muted-foreground">前回の続きです</span>}

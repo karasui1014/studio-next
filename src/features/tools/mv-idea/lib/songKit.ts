@@ -20,6 +20,8 @@ export interface SongKit {
   /** 主な場所と、対になる場所 */
   p1: Found
   p2: Found
+  /** 曲名にはあるが、舞台には使わなかった場所。画面で知らせる */
+  titlePlaces: string[]
   places: Found[]
   prop: Found
   prop2: Found
@@ -186,6 +188,12 @@ export function buildKit(input: MvIdeaInput): SongKit {
     usable: (id) => !(input.motifOff ?? []).includes(id) && !(motifById(id) && motifById(id)?.keys.some((x) => x.length >= 2 && ex.isAvoided(x))),
     isAvoided: ex.isAvoided,
   })
+  // 「ディスコでディストーション」という曲名でも、説明が駅の話なら、舞台は駅だけ
+  const fromTitle = story && ex.places.some((p) => p.source !== 'title') ? ex.places.filter((p) => p.source === 'title') : []
+  if (fromTitle.length > 0) {
+    ex.places = ex.places.filter((p) => !fromTitle.includes(p))
+    ex.evidence = ex.evidence.filter((e) => !fromTitle.some((p) => p.id === e.id))
+  }
   // 話の舞台になっている場所を、先に使う。「舞台」の欄に書いた場所があれば、それがいちばん
   const staged = ex.places[0]?.source === 'input'
   const scene = staged ? null : story?.journey?.from ?? story?.core.place ?? null
@@ -230,7 +238,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
 
   return {
     input, ex, h, seed,
-    hero, other, p1, p2, places: placesOf([p1, ...ex.places, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, cast: story?.cast ?? [hero, ...(other ? [other] : [])],
+    hero, other, p1, p2, titlePlaces: fromTitle.map((p) => p.ja), places: placesOf([p1, ...ex.places, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, cast: story?.cast ?? [hero, ...(other ? [other] : [])],
     prop, prop2, props, mood: { ...ex.moods[0], light: lightAt(ex.moods[0].light, time.id, p1) }, mood2: ex.moods[1] ?? null,
     time, timeEnd, material, excerpt: excerptOf(input.description),
     listener: input.audience.trim() || (ex.genre.id === 'kids' ? '小さな子どもと、いっしょに見る大人' : ex.moods[0].listener),

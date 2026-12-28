@@ -47,7 +47,7 @@ export function StoryNote({ story, unused, onWriteMore }: { story?: MvStory; unu
           <ul className="mt-1 space-y-0.5">{left.map((u) => <li key={u}>・{u}</li>)}</ul>
           <p className="mt-1.5">
             「だれが、どこで、何をする」の形に書き直すと、使えるようになります。
-            たとえば「返事は来ない」なら「女性が、空の郵便受けをのぞく」のように、目に見える動きで書いてください。
+            たとえば「さびしい」なら「女性が、空の郵便受けをのぞく」のように、目に見える動きで書いてください。
           </p>
           <button type="button" className={cn(buttonClass, 'mt-2 bg-card')} onClick={onWriteMore}>曲の説明を書き直す</button>
         </div>

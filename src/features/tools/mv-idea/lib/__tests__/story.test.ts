@@ -186,6 +186,13 @@ describe('言葉の取り違えと、だまって捨てないこと', () => {
     for (const p of read('最初は静かで、最後のサビで爆発する曲', { genre: 'ロック' }).plans) expect(p.peaks[0].scene).toContain('両腕を大きく広げる')
     for (const p of read('失恋の歌だけど、最後は温かい気持ちになる').plans) expect(p.concept.ending).toMatch(/笑顔になる/)
   })
+  it('曲名だけにある場所を、説明の話に混ぜない', () => {
+    const r = read('少女が、駅で手紙を読む', { title: 'ディスコでディストーション' })
+    expect(r.all).not.toMatch(/ディスコ|ミラーボール/)
+    expect(r.story?.assumed.join('')).toContain('曲名の「ディスコ」は、舞台には使っていません')
+    // 説明に場所が無ければ、曲名の場所を使う
+    expect(read('少女が、手紙を読む', { title: '港の灯り' }).all).toContain('港')
+  })
   it('書いていないことは、決めたこととして見せる', () => {
     const s = readSong(song('少女が駅で手紙を読む')).story
     expect(s?.assumed.join('')).toContain('終わり方が書いていないので')

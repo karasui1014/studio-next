@@ -716,6 +716,7 @@ function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
   const assumed: string[] = []
   const last = taleEnd(k)
   if (!s.end) assumed.push(`終わり方が書いていないので、「${last.cast.length > 0 ? `${last.cast.map((c) => c.short).join('と')}が、` : ''}${last.line.ja}」で終わらせています`)
+  if (k.titlePlaces.length > 0) assumed.push(`曲名の「${k.titlePlaces.join('」「')}」は、舞台には使っていません。使うときは「場所や物を足す」から足せます`)
   const guessed = k.places.filter((p) => p.id.startsWith('free:') && k.ex.unread.some((w) => p.ja.includes(w)))
   if (guessed.length > 0) assumed.push(`「${guessed.map((p) => p.ja).join('」「')}」は、場所として読みました`)
   if (k.time.source === 'fallback') assumed.push(`時間帯が書いていないので、「${k.time.ja}」にしています`)
