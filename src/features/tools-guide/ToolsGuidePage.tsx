@@ -125,7 +125,7 @@ function ToolCard({ tool: t }: { tool: ToolPick }) {
               </span>
             )}
             {t.warn && (
-              <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-px font-bold text-amber-700 dark:text-amber-400">
+              <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-px font-bold text-amber-800 dark:text-amber-400">
                 <TriangleAlert className="h-3 w-3" />
                 いまは注意が必要
               </span>

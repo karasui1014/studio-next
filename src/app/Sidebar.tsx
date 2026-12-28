@@ -22,7 +22,7 @@ export function Sidebar() {
         {NAV_GROUPS.map((group, i) => (
           <div key={group.label ?? i} className="py-1">
             {group.label && (
-              <p className="px-2.5 pb-1 pt-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-foreground/75">
+              <p className="px-2.5 pb-1 pt-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-foreground">
                 {group.label}
               </p>
             )}
@@ -49,7 +49,7 @@ export function Sidebar() {
       </nav>
 
       <div className="border-t border-border p-3">
-        <p className="text-[10.5px] leading-snug text-muted-foreground/80">
+        <p className="text-[10.5px] leading-snug text-muted-foreground">
           制作データは端末内のみに保存されます。
         </p>
       </div>

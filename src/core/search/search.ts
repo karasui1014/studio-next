@@ -30,6 +30,8 @@ export interface SearchDoc {
   keywords?: string
   to?: string
   url?: string
+  /** 探した文が丸ごとこれと同じなら出す（「公開済みの曲」）。一部だけの一致では出さない */
+  tags?: string[]
   /** 行き先ではなく、その場でコピーするもの */
   copy?: string
   /** 頼みごととして読めたときだけ出すもの（普通の検索では出さない） */
@@ -144,6 +146,7 @@ function excerpt(text: string, term: string): string {
 }
 
 function match(doc: SearchDoc, terms: string[]): { hit: SearchHit; rank: number } | null {
+  if (doc.tags?.includes(terms.join('').replace(/(だけ|[をはが])$/, ''))) return { hit: { doc }, rank: 0 }
   const title = even(doc.title)
   const fields = doc.fields.map((f) => even(f.text))
   const everything = [title, even(doc.keywords ?? ''), ...fields].join('\n')

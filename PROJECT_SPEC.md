@@ -2249,7 +2249,12 @@ AIが新たに書き起こした要約ではありません。フッターにも
 | 自分用プロンプト | `studio-next:prompt-dex:user:v1` | `src/features/tools/prompt-dex/lib/` |
 | 直した読み（歌詞レビューが使う予約名） | `studio-next:lyrics-review:readings:v1` | `src/features/tools/lyrics-review/` |
 | MVの企画（MVアイデアが使う予約名） | `studio-next:mv-idea:runs:v1` | `src/features/tools/mv-idea/` |
+| MVアイデアで自分が入れた英語 | `studio-next:mv-idea:words:v1` | `src/features/tools/mv-idea/` |
 | ツールの書きかけ | `studio-next:draft:<ツール名>:v1` | `src/core/storage/draft.ts` |
+| 別のタブで書いていた書きかけ | `studio-next:draft:<ツール名>--other:v1` | `src/core/storage/draft.ts` |
+| 読めなかった保存データの控え（壊れたときだけできる） | もとのキー＋`:unreadable`（2つ目からは`:unreadable:2`…） | `src/core/storage/write.ts`・`prompt-dex/lib/repository.ts` |
+| 読めなかった知らせを閉じた印 | `studio-next:songs:unreadable-seen`・`studio-next:prompt-dex:unreadable-seen` | `src/core/storage/songs.ts`・`PromptDexPage.tsx` |
+| 今日の無料体験で使ったツール | `studio-next:trial:<日付>` | `src/core/entitlement/trial.ts` |
 | AI秘書の設定・祝った節目 | `studio-next:secretary:v1`・`studio-next:secretary:milestones:v1` | `src/core/secretary/store.ts` |
 | 前回書き出した日 | `studio-next:last-export:v1` | `src/core/storage/backup.ts` |
 
@@ -2356,7 +2361,7 @@ scripts/
 | 状態管理 | Zustand |
 | ルーティング | react-router-dom（**HashRouter**） |
 | アイコン | lucide-react |
-| テスト | Vitest（**141件**） |
+| テスト | Vitest（件数は増え続けるので、ここには書かない。`npm test` で全部が通ること） |
 | **限定コンテンツ配信API** | **Cloudflare Workers + Workers KV**（`worker/api/`） |
 
 **HashRouterを使う理由**：GitHub Pagesのような静的ホスティングで動かすためです。
@@ -2375,7 +2380,8 @@ Worker が扱うのは**権限判定と限定コンテンツの配信だけ**で
 
 ### パフォーマンス
 
-制作ツールは `lazy()` で遅延読み込みします。ホームのJSは **約98KB（gzip）** に保っています。
+制作ツールは `lazy()` で遅延読み込みします。ホームのJSは **約135KB（gzip）** です（2026-12-28 実測。`index.html` が最初に読む `.js` の合計）。
+ここが目立って増えたら、ホームで使わないものが混ざっていないかを確かめます。
 
 「毎日開きたくなるホーム」を目指す以上、ホームの表示速度は落とせません。
 

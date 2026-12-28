@@ -36,8 +36,8 @@ export function NewsCard({ item }: { item: NewsItem }) {
         </h3>
 
         {item.titleJa && (
-          <p className="mt-1 line-clamp-2 text-[11.5px] leading-snug text-muted-foreground/85 [overflow-wrap:anywhere]">
-            <span className="font-bold opacity-70">原文 </span>
+          <p className="mt-1 line-clamp-2 text-[11.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+            <span className="font-bold">原文 </span>
             {item.title}
           </p>
         )}

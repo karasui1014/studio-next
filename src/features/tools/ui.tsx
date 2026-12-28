@@ -102,7 +102,7 @@ export function CopyButton({
         className={cn(
           'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border px-3.5 text-[12.5px] font-semibold transition-colors',
           'hover:border-primary/40 disabled:opacity-40',
-          state === 'done' && 'border-emerald-500/50 text-emerald-600 dark:text-emerald-400',
+          state === 'done' && 'border-emerald-500/50 text-emerald-700 dark:text-emerald-400',
           className,
         )}
       >
@@ -150,7 +150,7 @@ export function CheckedAt({
 }: { date: string; sourceUrl?: string; sourceLabel?: string; className?: string }) {
   const old = isStale(date)
   return (
-    <span className={cn('text-[11px]', old ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground', className)}>
+    <span className={cn('text-[11px]', old ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground', className)}>
       {formatChecked(date)} 確認
       {old && '（日がたっています。変わっているかもしれません）'}
       {sourceUrl && (

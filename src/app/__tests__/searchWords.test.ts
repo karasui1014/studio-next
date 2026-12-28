@@ -6,7 +6,8 @@ import { INTENT_IDS, intentsOf } from '@/app/searchIntents'
 import { parseHome } from '@/core/content/load'
 import type { NewsItem } from '@/core/content/types'
 import { clueWords, lookUp, matchesQuery } from '@/core/search/search'
-import { createSong } from '@/core/storage/songs'
+import { createSong, SONG_STATUS } from '@/core/storage/songs'
+import { TROUBLES } from '@/features/tools/ai-producer/lib/fixRoutes'
 
 vi.stubGlobal('window', { location: { href: 'https://example.com/' } })
 
@@ -83,6 +84,31 @@ describe('やりたいこと・困りごとで探す', () => {
     expect(ids(q, 'screen')).toContain(id)
   })
 
+  // 音の大きさと読み違いは、先に専用のツールへ送る（前からの決めごと）
+  const OTHER_FIRST: Record<string, string> = { misread: 'tool:lyrics-review', muffled: 'external:mastering', quiet: 'external:mastering' }
+  it.each(TROUBLES.map((t) => [t.label, OTHER_FIRST[t.id] ?? 'tool:ai-producer']))('AIプロデューサーの札の言葉「%s」→ %s', (q, id) => {
+    expect(ids(q, 'screen')[0]).toBe(id)
+  })
+
+  it.each([
+    'なんか思ってたのと違う', '2曲とも似たような曲になっちゃう', 'サビが盛り上がらない', '同じ歌詞を2回歌われた', '声はいいのに伴奏がうるさい', 'ピアノソロが長すぎる',
+    'ギターソロを入れたい', 'サビだけもっと盛り上げたい', '2番の歌詞だけ変えたい', '曲が途中で終わる', '曲が短すぎる', 'プロンプトどおりにならない', 'イメージと違う曲になる',
+  ])('ふだんの言い方「%s」でも、AIプロデューサーが先頭に出る', (q) => {
+    expect(ids(q, 'screen')[0]).toBe('tool:ai-producer')
+  })
+
+  it('名詞で終わる曲の頼み方や歌詞は、困りごととして読まない', () => {
+    for (const q of [
+      'イントロが長い曲', 'サビが盛り上がるアニソン', '同じメロディをくり返す曲', 'ノイズが入ったローファイ', '発音のいい英語の歌', '静かに終わる曲',
+      '途中で終わる夢', '急に終わった恋', '君の歌が聞こえない夜', '夢が途中で終わる', '最後のキスを忘れない', '全部同じ空', '同じ空の下で', '君の声が聞こえない',
+    ]) expect(intentsOf(q), q).toEqual([])
+  })
+
+  it('同じ行き先を、2回出さない', () => {
+    const got = ids('曲が安っぽいしサビが地味で単調', 'screen')
+    expect(got).toEqual([...new Set(got)])
+  })
+
   it('動きの言葉だけで、関係のない画面を出さない', () => {
     for (const q of ['予定を管理したい', '文字を大きくしたい', 'TikTokに出したい']) expect(ids(q, 'screen'), q).not.toContain('screen:/data')
     expect(ids('文字を大きくしたい', 'screen')).not.toContain('tool:lyrics-review')
@@ -102,6 +128,25 @@ describe('やりたいこと・困りごとで探す', () => {
 
   it('普通の検索では、画面の色の案内を出さない', () => {
     expect(ids('色', 'screen')).not.toContain('tip:theme')
+  })
+})
+
+describe('進み具合で曲を探す', () => {
+  const list = buildSearchDocs({
+    songs: SONG_STATUS.map((s) => ({ ...createSong(`${s.id}の題`), id: s.id, status: s.id, lyrics: s.id === 'idea' ? '読みかけの手紙' : '' })),
+    ownPrompts: [], home: null, news: [],
+  })
+  const found = (q: string) => lookUp(list, q, intentsOf(q)).results.find((r) => r.group === 'song')?.hits.map((h) => h.doc.id) ?? []
+
+  it('「公開済みの曲」「作りかけの曲」で、その曲が出る', () => {
+    for (const q of ['公開済み', '公開済みの曲', '公開した曲', '公開済みの曲を']) expect(found(q), q).toEqual(['published'])
+    for (const q of ['作りかけの曲', '制作中', '制作中の曲', '未公開の曲', '作りかけの曲だけ']) expect(found(q), q).toEqual(['idea', 'lyrics', 'suno', 'mv'])
+    expect(found('構想の曲')).toEqual(['idea'])
+  })
+
+  it('一部だけ同じ言葉では、進み具合の曲を出さない', () => {
+    expect(found('公開')).toEqual([])
+    expect(found('歌詞')).toEqual([])
   })
 })
 

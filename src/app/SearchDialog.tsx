@@ -1,10 +1,10 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ExternalLink, Info, Search, Sparkles, X } from 'lucide-react'
 
 import { loadHome, loadNews } from '@/core/content/load'
 import type { HomeContent, NewsItem } from '@/core/content/types'
-import { GROUP_LABEL, highlight, lookUp, type SearchHit, type SearchResult } from '@/core/search/search'
+import { GROUP_LABEL, highlight, lookUp, type SearchGroup, type SearchHit, type SearchResult } from '@/core/search/search'
 import { recordActivity } from '@/core/storage/activity'
 import { readOwnPrompts } from '@/core/storage/backup'
 import { byRecent, readSongs } from '@/core/storage/songs'
@@ -21,7 +21,7 @@ function Marked({ text, query }: { text: string; query: string }) {
   return (
     <>
       {highlight(text, query).map((p, i) =>
-        p.on ? <mark key={i} className="rounded-sm bg-premium/30 text-inherit">{p.text}</mark> : p.text)}
+        p.on ? <mark key={i} className="rounded-sm bg-premium/30 text-foreground">{p.text}</mark> : p.text)}
     </>
   )
 }
@@ -88,7 +88,20 @@ function Hit({ hit, query, onDone }: { hit: SearchHit; query: string; onDone: ()
   )
 }
 
-function Results({ results, query, onDone }: { results: SearchResult[]; query: string; onDone: () => void }) {
+function Results({ results, query, onDone, onMore }: {
+  results: SearchResult[]
+  query: string
+  onDone: () => void
+  /** その種類を、全部見る */
+  onMore: (group: SearchGroup) => void
+}) {
+  const more = (e: MouseEvent<HTMLButtonElement>, group: SearchGroup) => {
+    // 押したボタンは消えるので、続きの1件目へ移す（キーボードの人が、窓の先頭からやり直しにならないように）
+    const section = e.currentTarget.parentElement
+    const at = [...(section?.querySelectorAll<HTMLElement>(`[${HIT}]`) ?? [])].indexOf(e.currentTarget)
+    onMore(group)
+    requestAnimationFrame(() => section?.querySelectorAll<HTMLElement>(`[${HIT}]`)[at]?.focus())
+  }
   return (
     <>
       {results.map((r) => (
@@ -109,9 +122,14 @@ function Results({ results, query, onDone }: { results: SearchResult[]; query: s
             </Link>
           )}
           {r.group !== 'news' && r.total > r.hits.length && (
-            <p className="px-3 py-1.5 text-[11.5px] text-muted-foreground">
-              ほかに{r.total - r.hits.length}件あります。言葉を足すと絞り込めます。
-            </p>
+            <button
+              type="button"
+              onClick={(e) => more(e, r.group)}
+              className="flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-[12.5px] font-semibold text-primary outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary/40"
+              {...{ [HIT]: '' }}
+            >
+              ほかの{r.total - r.hits.length}件も見る
+            </button>
           )}
         </section>
       ))}
@@ -170,13 +188,24 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   )
   const intents = useMemo(() => intentsOf(deferred), [deferred])
   const samples = useMemo(() => (countSamples && intents.length === 0 ? countSamples(deferred) : 0), [countSamples, intents, deferred])
-  const { results, clues, unused } = useMemo(
+  const { results: first, clues, unused } = useMemo(
     () => lookUp(docs, deferred, intents, { music: samples > 0 }),
     [docs, deferred, intents, samples],
   )
+  /** 「ほかの○件も見る」を押した種類。言葉を変えたら、また5件からにする */
+  const [wide, setWide] = useState<{ query: string; groups: SearchGroup[] }>({ query: '', groups: [] })
+  const results = useMemo(() => {
+    const groups = wide.query === deferred ? wide.groups : []
+    if (groups.length === 0) return first
+    const all = lookUp(docs, deferred, intents, { music: samples > 0, limit: Infinity }).results
+    return first.map((r) => (groups.includes(r.group) ? all.find((a) => a.group === r.group) ?? r : r))
+  }, [wide, first, docs, deferred, intents, samples])
   // 言葉を取り出して探したときは、光らせる所も「すべて見る」の先も、その言葉に合わせる
   const words = clues ? clues.join(' ') : deferred
   const loading = !failed && (home === null || news === null)
+
+  /** 窓そのものを閉じる（親へは onClose で伝わる）。親だけに伝えると、開く前にいた場所へ焦点が戻らない */
+  const close = () => ref.current?.close()
 
   /** 上下の矢印で結果を移る */
   const onKeyDown = (e: KeyboardEvent) => {
@@ -198,7 +227,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       onKeyDown={onKeyDown}
       // 枠の外を押したら閉じる
-      onClick={(e) => { if (e.target === ref.current) onClose() }}
+      onClick={(e) => { if (e.target === ref.current) close() }}
       className="m-0 h-[100dvh] max-h-none w-full max-w-none bg-transparent p-0 text-foreground backdrop:bg-black/50 sm:mx-auto sm:mt-[8vh] sm:h-auto sm:max-w-[640px]"
     >
       <div className="flex h-full flex-col overflow-hidden bg-card sm:max-h-[80vh] sm:rounded-2xl sm:border sm:border-border sm:shadow-2xl">
@@ -218,7 +247,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
           />
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="検索を閉じる"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent"
           >
@@ -261,7 +290,12 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
                   {unused.length > 0 && `「${unused.join('」「')}」は使っていません。`}
                 </p>
               )}
-              <Results results={results} query={words} onDone={onClose} />
+              <Results
+                results={results}
+                query={words}
+                onDone={onClose}
+                onMore={(group) => setWide((v) => ({ query: deferred, groups: [...(v.query === deferred ? v.groups : []), group] }))}
+              />
               {samples > 0 && (
                 <Link
                   to={`/prompts?q=${encodeURIComponent(deferred.trim())}`}

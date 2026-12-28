@@ -68,7 +68,7 @@ export function ConsistencyPanel({
         </div>
         <div className="mt-3.5 flex flex-wrap items-center gap-3">
           <button type="submit" disabled={!changed} className={cn(primaryClass, 'text-[13px]')}>全部のカットに反映する</button>
-          <span aria-live="polite" className="text-[12px] text-emerald-600 dark:text-emerald-400">
+          <span aria-live="polite" className="text-[12px] text-emerald-700 dark:text-emerald-400">
             {applied && !changed && <span className="inline-flex items-center gap-1"><Check className="h-3.5 w-3.5" />反映しました</span>}
           </span>
         </div>

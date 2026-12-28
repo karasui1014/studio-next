@@ -32,6 +32,11 @@ export default {
         premium: 'hsl(var(--premium-text))',
         creator: 'hsl(var(--creator-text))',
         master: 'hsl(var(--master-text))',
+        primary: { DEFAULT: 'hsl(var(--primary-text))', foreground: 'hsl(var(--primary-foreground))' },
+        destructive: { DEFAULT: 'hsl(var(--destructive-text))', foreground: 'hsl(var(--destructive-foreground))' },
+        suno: 'hsl(var(--suno-text))',
+        mv: 'hsl(var(--mv-text))',
+        youtube: 'hsl(var(--youtube-text))',
       },
       borderRadius: {
         lg: 'var(--radius)',

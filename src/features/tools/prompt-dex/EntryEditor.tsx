@@ -130,7 +130,7 @@ export function EntryEditor({
       )}
 
       {long && (
-        <p className="text-[12px] text-amber-600 dark:text-amber-400">
+        <p className="text-[12px] text-amber-700 dark:text-amber-400">
           {`スタイルが${SUNO_LIMITS.style.toLocaleString('ja-JP')}字を超えています。保存はできますが、Suno に貼ったとき、途中で切れていないか確かめてください。`}
         </p>
       )}

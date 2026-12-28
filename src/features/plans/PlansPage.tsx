@@ -170,6 +170,8 @@ function MembershipBox() {
   const sessionExpiresAt = usePremiumStore((s) => s.sessionExpiresAt)
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
+  /** 「無料に戻す」を押して、確かめている所か */
+  const [leaving, setLeaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
   const apply = async () => {
@@ -217,13 +219,13 @@ function MembershipBox() {
           placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
           autoComplete="off"
           spellCheck={false}
-          className="h-10 min-w-[240px] flex-1 rounded-lg border border-border bg-background px-3 font-mono text-[13px] outline-none focus:border-primary"
+          className="h-11 min-w-[240px] flex-1 rounded-lg border border-border bg-background px-3 font-mono text-[13px] outline-none focus:border-primary"
         />
         <button
           type="button"
           onClick={() => void apply()}
           disabled={busy || !key.trim()}
-          className="h-10 shrink-0 rounded-lg bg-primary px-4 text-[13.5px] font-bold text-primary-foreground disabled:opacity-50"
+          className="h-11 shrink-0 rounded-lg bg-primary px-4 text-[13.5px] font-bold text-primary-foreground disabled:opacity-50"
         >
           {busy ? '確認しています…' : '適用する'}
         </button>
@@ -259,11 +261,11 @@ function MembershipBox() {
       <p className="mt-2 text-[11.5px] text-muted-foreground">
         いまの権限: <span className="font-semibold text-foreground">{label}</span>
         {source === 'youtube' && <span className="ml-1.5">（YouTubeメンバーシップ経由）</span>}
-        {role !== 'free' && (
+        {role !== 'free' && !leaving && (
           <button
             type="button"
-            onClick={() => { signOut(); setMessage({ ok: true, text: '無料プランに戻しました。' }) }}
-            className="ml-2 underline"
+            onClick={() => setLeaving(true)}
+            className="ml-1 inline-flex min-h-[44px] items-center whitespace-nowrap px-2 underline underline-offset-2"
           >
             無料に戻す
           </button>
@@ -280,6 +282,32 @@ function MembershipBox() {
           </span>
         )}
       </p>
+      {/* 小さな文字を押しまちがえただけで権限が外れると、キーを探すところからやり直しになる。
+          「戻しました」だけでは、YouTube の支払いも止まったと思いこむので、止まらないことも先に伝える */}
+      {role !== 'free' && leaving && (
+        <div role="alert" className="mt-2 rounded-lg bg-muted p-3 text-[12.5px] leading-relaxed">
+          <p>
+            この端末を、無料プランの表示に戻します。もう一度使うときは、同じキーを入れ直してください。
+            <strong>YouTubeメンバーシップの解約にはなりません。</strong>戻しますか？
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => { setLeaving(false); signOut(); setMessage({ ok: true, text: '無料プランに戻しました。' }) }}
+              className="min-h-[44px] rounded-lg border border-border bg-card px-4 font-semibold hover:border-primary/40"
+            >
+              無料に戻す
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeaving(false)}
+              className="min-h-[44px] rounded-lg border border-border bg-card px-4 font-semibold hover:border-primary/40"
+            >
+              やめる
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

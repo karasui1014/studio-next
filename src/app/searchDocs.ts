@@ -27,6 +27,16 @@ const TOOL_KEYWORDS: Record<string, string> = {
   'ai-producer': '相談 分析 方向性 アドバイス',
 }
 
+/** 「公開済みの曲」「作りかけの曲」のように、進み具合で曲を探すときの言い方 */
+function statusTags(status: Song['status']): string[] {
+  const label = SONG_STATUS.find((v) => v.id === status)?.label
+  const state = status === 'published'
+    ? ['公開済み', '公開した', '公開中の', '公開ずみの', '発表した', '出した', '完成した']
+    : ['作りかけ', '作りかけの', '制作中', '制作中の', '作っている', '作ってる', '途中の', '書きかけの', '未公開の', '公開していない', 'まだ公開していない', '完成していない']
+  return [label && `${label}の`, ...state].filter((v): v is string => Boolean(v))
+    .flatMap((v) => (/[のたい]$|てる$/.test(v) ? [`${v}曲`] : [v, `${v}の曲`]))
+}
+
 export interface OwnPrompt { id: string; title: string; prompt: string }
 
 /** 探せるものをまとめる。並びは、そのまま「同じ強さのときの順番」になる */
@@ -50,6 +60,7 @@ export function buildSearchDocs({
       { label: 'MV', text: s.mvPrompt },
       { text: `${s.genre} ${s.mood}` },
     ],
+    tags: statusTags(s.status),
     to: `/songs/${encodeURIComponent(s.id)}`,
   }))
 

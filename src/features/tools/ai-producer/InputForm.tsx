@@ -324,7 +324,7 @@ export function InputForm({
           <button
             type="button"
             onClick={onRun}
-            className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-[14px] font-bold text-primary-foreground transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-[14px] font-bold text-primary-foreground transition-opacity hover:brightness-110"
           >
             <Sparkles className="h-4 w-4" aria-hidden />
             {hasResult ? 'もう一度見る' : '次にやることを見る'}

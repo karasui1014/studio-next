@@ -96,7 +96,7 @@ export function SecretaryPage() {
       </p>
 
       <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-border bg-muted/40 px-4 py-3">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
         <p className="text-[12.5px] leading-relaxed text-muted-foreground">
           画像や設定はすべて<strong className="font-semibold text-foreground">この端末の中だけ</strong>
           に保存されます。外部に送られることはありません。

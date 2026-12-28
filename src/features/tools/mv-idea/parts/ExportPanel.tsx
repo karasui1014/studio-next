@@ -56,7 +56,7 @@ export function ExportPanel({ run, detail, lang }: { run: MvRun; detail: MvPlanD
         <button type="button" className={buttonClass} onClick={() => save(`${base}_ショット表.csv`, shotsToCsv(detail.shots), 'text/csv')}><Download className="h-3.5 w-3.5" />CSV</button>
         <button type="button" className={buttonClass} onClick={() => save(`${base}_企画書.md`, resultToMarkdown(input, run.result, meta()), 'text/markdown')}><Download className="h-3.5 w-3.5" />Markdown</button>
         <button type="button" className={buttonClass} onClick={() => save(`${base}.json`, resultToJson(input, run.result, meta()), 'application/json')}><Download className="h-3.5 w-3.5" />JSON</button>
-        <p aria-live="polite" className="w-full text-[12px] text-emerald-600 dark:text-emerald-400">
+        <p aria-live="polite" className="w-full text-[12px] text-emerald-700 dark:text-emerald-400">
           {saved && <span className="inline-flex items-center gap-1 break-all"><Check className="h-3.5 w-3.5 shrink-0" />「{saved}」を書き出しました</span>}
         </p>
       </Item>

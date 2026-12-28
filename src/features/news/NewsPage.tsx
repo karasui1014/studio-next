@@ -87,7 +87,7 @@ export function NewsPage() {
             )}
           >
             {f === 'all' ? 'すべて' : CATEGORY_LABEL[f]}
-            <span className="text-[11px] tabular-nums opacity-75">{countFor(f)}</span>
+            <span className="text-[11px] tabular-nums">{countFor(f)}</span>
           </button>
         ))}
       </div>
@@ -96,7 +96,7 @@ export function NewsPage() {
       {error && <p className="mt-8 text-center text-sm text-destructive">{error}</p>}
 
       {!loading && !error && (
-        <div className="mt-4 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex flex-col gap-2.5">
             {filter === 'all' && !query.trim() && <NewsRanking items={ranked} />}
             {(filter !== 'all' || query.trim()) && visible.length > 0 && (
@@ -130,7 +130,7 @@ export function NewsPage() {
                   <li key={s.id} className="flex items-center gap-2 text-[11.5px]">
                     <span className={cn('h-[7px] w-[7px] shrink-0 rounded-full', s.ok ? 'bg-emerald-500' : 'bg-destructive')} />
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.name}</span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground/70">
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
                       {s.ok ? `${s.matched}件` : '失敗'}
                     </span>
                   </li>

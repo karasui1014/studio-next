@@ -19,7 +19,7 @@
     --primary-foreground: 0 0% 100%;
 
     --muted: 240 5% 96%;
-    --muted-foreground: 240 4% 46%;
+    --muted-foreground: 240 4% 43%;
 
     --accent: 240 5% 95%;
     --accent-foreground: 240 6% 10%;
@@ -44,6 +44,12 @@
     --premium-text: 34 92% 28%;
     --creator-text: 165 65% 24%;
     --master-text: 330 75% 40%;
+    /* ほかの色も同じ。うすい同じ色の地（bg-mv/15 など）に載せても読める濃さにする（明るさの比4.5以上） */
+    --primary-text: 243 75% 57%;
+    --suno-text: 271 81% 53%;
+    --mv-text: 199 89% 32%;
+    --youtube-text: 0 72% 44%;
+    --destructive-text: 0 72% 44%;
     /* プランの色の「面」に載せる文字。白だと薄い */
     --on-plan: 38 60% 8%;
 
@@ -88,6 +94,11 @@
     --premium-text: 38 92% 58%;
     --creator-text: 165 60% 55%;
     --master-text: 330 80% 66%;
+    --primary-text: 243 80% 74%;
+    --suno-text: 271 81% 71%;
+    --mv-text: 199 89% 60%;
+    --youtube-text: 0 72% 67%;
+    --destructive-text: 0 72% 67%;
 
     color-scheme: dark;
   }
@@ -133,6 +144,11 @@
     --premium-text: 38 80% 60%;
     --creator-text: 165 55% 52%;
     --master-text: 330 75% 70%;
+    --primary-text: 37 74% 56%;
+    --suno-text: 37 74% 56%;
+    --mv-text: 188 51% 53%;
+    --youtube-text: 4 69% 68%;
+    --destructive-text: 4 69% 68%;
   }
 
   * {
@@ -143,6 +159,11 @@
     @apply bg-background text-foreground font-sans antialiased;
     /* iOS のノッチ対応 */
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* 入力欄の見本の文字。はじめから付いている灰色は、白地では薄くて読みにくい（明るさの比2.5） */
+  input::placeholder, textarea::placeholder {
+    color: hsl(var(--muted-foreground));
   }
 
   /* 毎日開くサービスなので、指で押せる大きさを最低限確保する */
@@ -162,4 +183,8 @@
 .bg-substack.text-white,
 .dark .bg-master.text-white {
   color: hsl(var(--on-plan));
+}
+/* ライトの紅は、白い文字だと比が4.3でわずかに足りない。ボタンの面だけ、ほんの少し濃くする */
+:root:not(.dark) .bg-master.text-white {
+  background-color: hsl(330 75% 49%);
 }

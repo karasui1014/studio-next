@@ -4,8 +4,8 @@ import { relativeTime } from './format'
 
 const MEDAL = [
   'bg-premium text-[#1a1205]',
-  'bg-muted-foreground/60 text-card',
-  'bg-[#c97b3c]/75 text-[#1a1205]',
+  'bg-muted-foreground text-card',
+  'bg-[#c97b3c] text-[#1a1205]',
 ]
 
 /**

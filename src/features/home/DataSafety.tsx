@@ -34,7 +34,7 @@ export function DataSafety() {
         to="/data"
         className="flex min-h-[44px] items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-primary/40"
       >
-        <ShieldCheck className={overdue ? 'h-5 w-5 shrink-0 text-premium' : 'h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400'} />
+        <ShieldCheck className={overdue ? 'h-5 w-5 shrink-0 text-premium' : 'h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400'} />
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] font-bold">データを守る（書き出し・読み込み）</span>
           <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">{text}</span>

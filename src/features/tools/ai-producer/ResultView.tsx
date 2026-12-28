@@ -432,7 +432,7 @@ export function ResultView({
               <button
                 type="button"
                 onClick={() => onPass(first.id, 'done')}
-                className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-4 text-[13.5px] font-bold text-primary-foreground transition-opacity hover:opacity-90"
+                className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-4 text-[13.5px] font-bold text-primary-foreground transition-opacity hover:brightness-110"
               >
                 <Check className="h-4 w-4" aria-hidden />できた。次へ
               </button>

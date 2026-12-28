@@ -200,10 +200,15 @@ export function SaveToSong({
       )}
 
       {done && !asking && (
-        <p aria-live="polite" className="text-[12px] text-muted-foreground">
-          「{savedTo.title}」の{FIELD_LABEL[field]}に保存しました。{' '}
-          <Link to={`/songs/${savedTo.id}`} className="underline underline-offset-2">曲を開く</Link>
-        </p>
+        <div aria-live="polite" className="flex flex-wrap items-center gap-x-3 text-[12px] text-muted-foreground">
+          <p className="[overflow-wrap:anywhere]">「{savedTo.title}」の{FIELD_LABEL[field]}に保存しました。</p>
+          <Link
+            to={`/songs/${savedTo.id}`}
+            className="inline-flex min-h-[44px] items-center whitespace-nowrap px-1 font-semibold text-primary underline underline-offset-2"
+          >
+            曲を開く
+          </Link>
+        </div>
       )}
     </div>
   )

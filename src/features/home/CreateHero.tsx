@@ -104,7 +104,7 @@ export function CreateHero() {
             <span className="block text-[19px] font-extrabold tracking-tight lg:text-[22px]">
               {PRIMARY.label}
             </span>
-            <span className="mt-0.5 block text-[12px] opacity-80">{PRIMARY.hint}</span>
+            <span className="mt-0.5 block text-[12px]">{PRIMARY.hint}</span>
           </span>
         </Link>
 
@@ -117,7 +117,8 @@ export function CreateHero() {
                 recordActivity({ id: a.id, kind: 'tool', label: a.label, to: a.to, url: null })
               }
               className={cn(
-                'flex flex-col justify-between gap-4 rounded-2xl border p-3.5 transition-transform active:scale-[0.98] lg:p-4',
+                // いちばん細いスマホ（320px）では余白を減らす。「歌詞を書／く」と、最後の1文字だけが次の行に落ちていた
+                'flex flex-col justify-between gap-4 rounded-2xl border p-3.5 transition-transform active:scale-[0.98] max-[359px]:p-2.5 lg:p-4',
                 a.tint,
               )}
             >
