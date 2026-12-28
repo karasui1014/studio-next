@@ -41,6 +41,13 @@ describe('絞り込み(matchesFilters)', () => {
     expect(matchesFilters(lofi, filters({ keyword: 'lo-fi ギター' }), NONE)).toBe(false)
   })
 
+  it('声・速さ・言い換えの言葉でも見つかる', () => {
+    const hits = (keyword: string) => BUILTIN_PROMPTS.filter((e) => matchesFilters(e, filters({ keyword }), NONE))
+    for (const word of ['女性ボーカル', '男性ボーカル', 'インスト', 'スロー', '失恋', '卒業', 'クリスマス', 'ボカロ', 'ローファイ', 'シューゲイザー', '80年代'])
+      expect(hits(word).length, word).toBeGreaterThan(0)
+    expect(hits('失恋 弾き語り').some((e) => e.id === 'bp-piano-hikigatari')).toBe(true)
+  })
+
   it('お気に入りのみ表示は isFavorite に従う', () => {
     expect(matchesFilters(lofi, filters({ favoritesOnly: true }), NONE)).toBe(false)
     expect(matchesFilters(lofi, filters({ favoritesOnly: true }), (id) => id === lofi.id)).toBe(true)
@@ -137,12 +144,12 @@ describe('AIプロデューサー連携(criteriaToFilters / buildProducerSearchQ
 
   it('URLクエリを組み立てられる(未指定は載らない)', () => {
     const url = buildProducerSearchQuery({ genre: 'ロック', bpm: '150' })
-    expect(url.startsWith('/tools/prompt-dex?')).toBe(true)
+    expect(url.startsWith('/prompts?')).toBe(true)
     expect(url).toContain('genre=')
     expect(url).toContain('bpm=fast')
     expect(url).not.toContain('emotion=')
 
     const empty = buildProducerSearchQuery({})
-    expect(empty).toBe('/tools/prompt-dex')
+    expect(empty).toBe('/prompts')
   })
 })
