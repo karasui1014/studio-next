@@ -32,6 +32,13 @@ describe('場所に合わない小物を映さない', () => {
       }
     }
   })
+  it('夜の森に机の灯りや昼の光を頼まない', () => {
+    for (const [d, mood] of [['森で少女が歌う', '静か'], ['満月の夜、竹林で女侍が笑う', '楽しい'], ['夜の海で少年が待つ', '懐かしい']]) {
+      for (const { detail } of plans(song(d, { mood }))) {
+        for (const s of detail.shots) if (/森|竹林|海/.test(s.background)) expect(s.light, `${d} ${s.background}`).not.toMatch(/机|窓|街灯|昼の光|夕方/)
+      }
+    }
+  })
   it('辞書に無い場所は、名前の終わりで屋内か屋外かを見分ける', () => {
     const line = { ja: '机の上に、紙が一枚ある', en: 'a sheet of paper on the desk' }
     const at = (ja: string) => ({ ...fallbackFound('road'), ja, motifs: [] })

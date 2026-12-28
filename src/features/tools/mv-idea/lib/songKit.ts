@@ -53,12 +53,16 @@ const BOTH_IDS = new Set(['castle', 'mansion', 'church', 'ruins', 'village', 'st
 /** 建物や街灯の無い場所 */
 const NATURE_IDS = new Set(['bamboo', 'tropics', 'northland', 'beach', 'sea', 'breakwater', 'island', 'underwater', 'lake', 'waterfall', 'mountain', 'forest', 'deepforest', 'meadow', 'flowerfield', 'ricefield', 'desert', 'snowfield', 'cave', 'abovecloud', 'space', 'moonland', 'mars', 'battlefield', 'garden', 'lighthouse', 'shrine', 'graveyard'])
 
-const INDOOR_LINE = /机|部屋|棚|床|ベッド|テーブル|カーテン|天井|ひざ掛け|椅子|カップ|皿|鏡台|化粧台|グラス|玄関|湯のみ|台所|食器|となりの席|レジ|畳|引き出し|洗面|電球|窓辺|廊下|こたつ|ソファ|枕|壁に|壁の|壁が|フック|暖炉|レコード|ピアノ|冷蔵庫|流し台|オーブン|時計の針/
-const OUTDOOR_LINE = /波が|波の|草の|空から|砂(?!時計)|海|道の|道を|道に|地平|雪が|川の|川面|落ち葉|水たまり|土手|電線|ブランコ|自転車|信号|街灯|通りを|並木|街の|ビルの/
-const TOWN_LINE = /建物|ビル|街の|街灯|信号|ネオン|電線|看板|自動販売機|車の|車が|道路|シャッター|店の|扉|ドア|窓|部屋/
+const INDOOR_LINE = /机|部屋|棚|床|ベッド|テーブル|カーテン|天井|ひざ掛け|椅子|カップ|皿|鏡台|化粧台|グラス|玄関|湯のみ|台所|食器|となりの席|レジ|畳|引き出し|洗面|電球|窓辺|廊下|こたつ|ソファ|枕|壁に|壁の|壁が|フック|暖炉|レコード|ピアノ|冷蔵庫|流し台|オーブン|時計の針|窓から|障子|ふすま|扉から/
+const OUTDOOR_LINE = /波が|波の|草の|空から|砂(?!時計)|海|道の|道を|道に|地平|雪が|川の|川面|落ち葉|水たまり|土手|電線|ブランコ|自転車|信号|街灯|通りを|並木|街の|ビルの|坂を|坂の|草の上|寝ころんで、空/
+const TOWN_LINE = /建物|ビル|街の|街灯|信号|ネオン|電線|看板|自動販売機|車の|車が|道路|シャッター|店の|扉|ドア|窓|部屋|だれもいない道/
 /** 家の中だけの小物。オフィスや教室に、台所や布団を映さない */
 const HOME_LINE = /台所|食器|玄関|こたつ|畳|枕|ベッド|鏡台|冷蔵庫|流し台/
 const HOME_IDS = new Set(['room', 'kitchen', 'window', 'attic', 'dorm', 'hotel', 'bath', 'schooltrip', 'hospital', 'infirmary'])
+
+/** 地面から離れた場所に、道や自転車を映さない */
+const HIGH_IDS = new Set(['veranda', 'rooftop', 'footbridge'])
+const GROUND_LINE = /自転車|道を|道の|道に|車が|水たまり|土手/
 
 /**
  * その文に出てくる小物が、場所に合うか。駅のホームに机、竹林に窓、のような取り合わせを外す。
@@ -72,7 +76,20 @@ export function suits(line: CutLine, place: Found): boolean {
   const inside = isIndoor(place) || (ids.length === 0 && /(室|屋|店|館|ルーム|スタジオ|の中)$/.test(place.ja))
   if (inside && HOME_LINE.test(line.ja) && !ids.some((id) => HOME_IDS.has(id))) return false
   if (inside) return !OUTDOOR_LINE.test(line.ja) || /窓/.test(line.ja)
+  if (ids.some((id) => HIGH_IDS.has(id)) && GROUND_LINE.test(line.ja)) return false
   return !INDOOR_LINE.test(line.ja) && !(ids.some((id) => NATURE_IDS.has(id)) && TOWN_LINE.test(line.ja))
+}
+
+const MOONLIGHT: Line = { ja: '月明かりだけの、うす暗い光', en: 'dim moonlight only' }
+/**
+ * 感情に合わせた光を、時刻と場所に合わせる。
+ * 夜の曲に「昼の光」、森の中に「机の灯り」を頼まないように、合わないときはその時刻の光にする。
+ */
+export function lightAt(base: Line, time: TimeOfDay, place: Found): Line {
+  const off = time === 'night' || time === 'dawn' ? /昼の光|夕方|夕日|太陽/ : time === 'dusk' ? /昼の光/ : /夕日|夕方|灯り/
+  if (!off.test(base.ja) && suits(base, place)) return base
+  const own = TIMES[time].light
+  return time === 'night' && !suits(own, place) ? MOONLIGHT : own
 }
 
 /** 屋根のある場所か。場面に合わない小物（屋上の机、部屋の波）を避けるために見る */
@@ -105,6 +122,11 @@ const at = <T,>(list: T[], n: number): T => list[((n % list.length) + list.lengt
 function contrastPlaces(p1: Found, ex: Extraction): string[] {
   const id = p1.id
   if (ex.genre.id === 'kids') return KIDS
+  // 森や海の曲は、となりにありそうな場所と組にする（森の次に、急にベランダが映らないように）
+  if (NATURE_IDS.has(id) && !SPACE_IDS.has(id) && !FANTASY_IDS.has(id)) {
+    const near = p1.motifs.flatMap((m) => m.near).filter((n) => motifById(n)?.kind === 'place')
+    return near.length > 1 ? near : [...near, 'riverside', 'road', 'meadow']
+  }
   if (SPACE_IDS.has(id)) return SPACE
   if (FANTASY_IDS.has(id)) return FANTASY
   return INDOOR_IDS.has(id) ? OUTSIDE : INSIDE
@@ -173,7 +195,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
   return {
     input, ex, h, seed,
     hero: ex.hero, other, p1, p2, places: ex.places.length > 0 ? ex.places : [p1],
-    prop, prop2, props: ex.props, mood: ex.moods[0], mood2: ex.moods[1] ?? null,
+    prop, prop2, props: ex.props, mood: { ...ex.moods[0], light: lightAt(ex.moods[0].light, time.id, p1) }, mood2: ex.moods[1] ?? null,
     time, timeEnd, material, excerpt: excerptOf(input.description),
     listener: input.audience.trim() || (ex.genre.id === 'kids' ? '小さな子どもと、いっしょに見る大人' : ex.moods[0].listener),
   }
@@ -182,9 +204,9 @@ export function buildKit(input: MvIdeaInput): SongKit {
 /** その時間・天気の場面で使ってよい文か */
 /** その時間帯に見えるはずのない光。夜の祭りに「夕日」が差しこまないようにする */
 export const offHours = (ja: string, time: TimeOfDay): boolean => {
-  if (time === 'night') return /夕日|夕焼け|朝の|朝日|朝焼け|午後|日ざし|木もれ日|青空|影が足もと/.test(ja)
+  if (time === 'night') return /夕日|夕焼け|夕方の|朝の|朝日|朝焼け|午後|日ざし|木もれ日|青空|影が足もと/.test(ja)
   if (time === 'dusk') return /朝の|朝日|朝焼け|星|月が|月の|深夜|夜/.test(ja)
-  return /夕日|夕焼け|星|月が|月の|深夜|夜の|ネオン|街灯/.test(ja)
+  return /夕日|夕焼け|星|月が|月の|深夜|夜の|ネオン|街灯|暗い中|暗がり/.test(ja)
 }
 
 export function fits(line: CutLine, time: TimeOfDay, k: SongKit): boolean {

@@ -34,7 +34,7 @@ export const COMPOSITIONS = {
   scenery: { ja: '引きの風景', en: 'wide landscape view' },
   faceCloseUp: { ja: '寄りの表情カット', en: 'close-up portrait, emotional expression' },
   birdsEye: { ja: '俯瞰の全景', en: "bird's eye view of the whole location" },
-  throughFrame: { ja: '窓越し・隙間越しの構図', en: 'framed through a window, foreground framing' },
+  throughFrame: { ja: '窓越し・隙間越しの構図', en: 'seen through a gap in the foreground, natural foreground framing' },
   abstractCenter: { ja: '中央対称の抽象構図', en: 'abstract radial symmetry, centered' },
   fullTexture: { ja: '全面テクスチャ', en: 'full frame texture, macro abstract' },
   horizonMinimal: { ja: '地平線のあるミニマル構図', en: 'minimal horizon line composition' },

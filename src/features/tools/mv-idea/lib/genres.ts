@@ -54,7 +54,7 @@ export const GENRES: GenreFamily[] = [
     'maze classroom downtown mansion', 'mask cards mirror', 'comic', 'dark'),
   genre('metal', 'メタル', 'メタル metal ハードコア スクリーモ デスコア djent', 1, true,
     'ruins factory battlefield', 'fire chain guitar', 'film', 'hot'),
-  genre('punk', 'パンク', 'パンク punk メロコア スカ ガレージ', 1, true,
+  genre('punk', 'パンク', 'パンク punk メロコア スカ ガレージロック ガレージパンク', 1, true,
     'alley livehouse parking', 'guitar shoes newspaper', 'comic', 'angry'),
   genre('synthwave', 'シンセウェイブ・シティポップ', 'シンセウェイブ synthwave シティポップ citypop city vaporwave ヴェイパー レトロウェイブ 80年代 80s', 0, true,
     'highway downtown hotel', 'car neon cassette', 'retro', 'cool'),

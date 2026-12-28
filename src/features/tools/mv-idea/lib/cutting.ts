@@ -3,7 +3,7 @@ import { MATERIALS, MEMORY_LIGHT, type Device, type KeyBeats } from './devices'
 import { TIMES, hashText, type Found } from './extract'
 import { MOTIFS, motifById, type CutLine, type Line, type Motif, type TimeOfDay } from './motifs'
 import { CAMERA_MOVES as M, COMPOSITIONS as C, type Phrase } from './phrases'
-import { fits, offHours, suits, type SongKit } from './songKit'
+import { fits, lightAt, offHours, suits, type SongKit } from './songKit'
 import { assignLyrics, type Block } from './timeline'
 import type { MvApproach, MvConsistency, MvShot, MvSubject, MvWords } from './types'
 
@@ -390,9 +390,9 @@ function timeFor(slot: Slot, k: SongKit, d: Device, total: number): TimeOfDay {
 }
 
 /** 区間ごとの光。サビは明るく、終わりは弱く。値はどれも日本語と英語の組で持つ */
-function lightFor(slot: Slot, k: SongKit, d: Device, time: TimeOfDay, base: Line): Line {
+function lightFor(slot: Slot, k: SongKit, d: Device, time: TimeOfDay, place: Found, base: Line): Line {
   if (d.id === 'memory' && slot.block.kind === 'chorus') return MEMORY_LIGHT
-  const here = time !== k.time.id ? TIMES[time].light : base
+  const here = lightAt(time !== k.time.id ? TIMES[time].light : base, time, place)
   if (slot.block.kind === 'chorus') return { ja: `${here.ja}。いちばん明るく`, en: `${here.en}, at its brightest` }
   if (slot.block.kind === 'outro') return { ja: `${here.ja}。少しずつ弱まる`, en: `${here.en}, slowly fading` }
   return here
@@ -515,7 +515,7 @@ export function buildShotList(plan: CutPlan): MvShot[] {
     prevComp = comp.ja
     prevCam = cam.ja
 
-    const light = lightFor(slot, k, d, time, { ja: consistency.light, en: consistency.en?.[consistency.light] ?? consistency.light })
+    const light = lightFor(slot, k, d, time, place, { ja: consistency.light, en: consistency.en?.[consistency.light] ?? consistency.light })
     shots.push({
       id: newId(),
       no: i + 1,
