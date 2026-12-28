@@ -1,7 +1,7 @@
 /** いまの段階。選ぶと、聞くことと、出てくる順番が変わる */
 export const STAGES = [
   { id: 'make', label: 'これから作る', note: '足りない指定を決めて、作る前の準備をします' },
-  { id: 'fix', label: '曲はできたが、直したい', note: '困りごとごとに、Suno のどの機能で直すかを出します' },
+  { id: 'fix', label: '曲はできたが、直したい', note: '困りごとに合わせて、Suno のどの機能で直すかを出します' },
   { id: 'release', label: 'もうすぐ公開', note: '公開先ごとに、出す前に確かめることを出します' },
 ] as const
 export type Stage = (typeof STAGES)[number]['id']

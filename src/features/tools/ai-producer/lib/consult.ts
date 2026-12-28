@@ -36,7 +36,7 @@ export function buildConsult(input: ProducerInput, result: ProducerResult): stri
   ]
   if (input.sunoPrompt.trim()) parts.push(`■ いまのスタイル欄\n${input.sunoPrompt.trim()}`)
   if (result.sheet?.style && result.sheet.style !== input.sunoPrompt.trim()) {
-    parts.push(`■ 直したスタイル欄の案\n${result.sheet.style}`)
+    parts.push(`■ ${input.sunoPrompt.trim() ? '直した' : ''}スタイル欄の案\n${result.sheet.style}`)
   }
   if (input.lyrics.trim()) parts.push(`■ 歌詞\n${input.lyrics.trim()}`)
   if (result.steps.length > 0) {

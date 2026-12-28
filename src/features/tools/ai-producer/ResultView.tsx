@@ -224,11 +224,17 @@ function SheetCard({
           />
         )}
 
-        {sheet.exclude && (
+        {sheet.exclude ? (
           <SheetBlock
             title="入れない音（Exclude）" text={sheet.exclude}
             note={<>Advanced Options の中の欄です。{sheet.excludeNote}</>}
           />
+        ) : sheet.excludeNote && (
+          // 入れるものが無くても、「なぜ入れなかったか」は伝える
+          <div className="border-t border-border pt-3.5 first:border-t-0 first:pt-0">
+            <p className="text-[13px] font-bold">入れない音（Exclude）</p>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">今回は、空のままにします。{sheet.excludeNote}</p>
+          </div>
         )}
 
         <div className="border-t border-border pt-3.5 first:border-t-0 first:pt-0">
@@ -325,7 +331,9 @@ export function ResultView({
           <span className="ml-2 text-[12px] font-normal text-muted-foreground">{stageLabel}</span>
         </h2>
         <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
-          音は聴いていません。書いてもらった内容だけで見ています。直るかどうかは、耳で確かめてください。
+          {result.stage === 'release'
+            ? '選んだ公開先に合わせて、先に確かめたいものから並べています。'
+            : '音は聴いていません。書いてもらった内容だけで見ています。直るかどうかは、耳で確かめてください。'}
         </p>
       </div>
 
@@ -432,7 +440,7 @@ export function ResultView({
 
       {result.rulesCheckedAt && (
         <p className="rounded-xl border border-border bg-muted/50 p-3 text-[12px] leading-relaxed">
-          公開のルールは変わりやすいものです。いちばん古い確認日は <CheckedAt date={result.rulesCheckedAt} className="text-[12px]" /> です。
+          公開のルールは変わりやすいものです。いちばん古いものは、<CheckedAt date={result.rulesCheckedAt} className="text-[12px]" />です。
           出せるかどうかの最後の判断は、それぞれの公式の案内でしてください。
           {hint && <span className="mt-1 block text-muted-foreground">{hint}</span>}
         </p>

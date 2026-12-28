@@ -114,7 +114,7 @@ function styleSteps(brief: Brief, sheet: Sheet): Ranked[] {
     gaps.push(`テンポが、BPM の欄では ${formatBpm(brief.bpm)}、プロンプトでは ${formatBpm(prompt.bpm)} です。`)
   }
   if (brief.voice && prompt.voice?.singer && prompt.voice.singer !== brief.singer) {
-    gaps.push(`声が、選んだものは「${brief.singerLabel}」、プロンプトでは「${prompt.voice.label}」です。`)
+    gaps.push(`声が、「くわしく伝える」では「${brief.singerLabel}」、プロンプトでは「${prompt.voice.label}」です。`)
   }
   if (gaps.length > 0) {
     // 文章の中は全部は直せないので、直していない所を「合わせてあります」と言わない
@@ -153,9 +153,11 @@ function styleSteps(brief: Brief, sheet: Sheet): Ranked[] {
         : `狙いから読み取れる「${lost[0].label}」が、プロンプトに見当たりません。`,
       how: against
         ? ['狙いに合わせるなら、プロンプトの雰囲気の言葉を消して、書き替えます。', 'プロンプトのほうが合っているなら、このままで大丈夫です。']
-        : prompt.moods.length < 3
+        : sheet.style.includes(lost[0].tag)
           ? [`下の「スタイル欄」には ${lost[0].tag} を足してあります。`]
-          : [`雰囲気の言葉がすでに${prompt.moods.length}つあるので、合わないものを1つ消して、${lost[0].tag} に入れ替えます。`],
+          : prompt.moods.length < 3
+            ? [`スタイル欄に ${lost[0].tag} を足します。`]
+            : [`雰囲気の言葉がすでに${prompt.moods.length}つあるので、合わないものを1つ消して、${lost[0].tag} に入れ替えます。`],
     })
   }
 
@@ -224,9 +226,9 @@ function styleSteps(brief: Brief, sheet: Sheet): Ranked[] {
         id: 'suno-core-late', short: '大事な指定の位置',
         title: `${late.join('と')}を、前のほうに置く`,
         why: `長い指示でも使えますが、よく見られるのは前のほうです。${late.join('と')}が、最初の${CORE_CHARS}字の外にあります。`,
-        how: sheet.style !== prompt.source
+        how: sheet.styleNotes.some((n) => n.startsWith('いちばん前に'))
           ? ['下の「スタイル欄」では、いちばん前に置き直しました。']
-          : ['足すと上限を超えるので、こちらでは動かしていません。その部分を切り取って、いちばん前に貼ってください。'],
+          : ['その部分を切り取って、いちばん前に貼り直してください。こちらでは動かしていません。'],
       })
     }
   }
@@ -237,7 +239,7 @@ function styleSteps(brief: Brief, sheet: Sheet): Ranked[] {
       title: '主役にしたい楽器を、2つまで書く',
       why: '楽器の指定が見当たりません。主役が決まっていると、伴奏がまとまりやすくなります。',
       how: like
-        ? [`「${brief.genre!.label}」でよく使うのは ${like.inst.slice(0, 2).join('、')} です。下の「スタイル欄」に足してあります。`]
+        ? [`「${brief.genre!.label}」でよく使うのは ${like.inst.slice(0, 2).join('、')} です。${like.inst.some((i) => sheet.style.includes(i)) ? '下の「スタイル欄」に足してあります。' : '合うものがあれば、スタイル欄に足してください。'}`]
         : ['好きな曲を思い出して、いちばん耳に残る楽器を1つ書いてください。'],
     })
   }
@@ -572,6 +574,10 @@ export function analyze(input: ProducerInput): ProducerResult {
       rank: 0.5 + r.rank / 1000,
       step: { ...r.step, notes: ['困りごとが選ばれたままなので、公開の前に直すものとして先に出しています。直し終わっていたら、「できた」を押してください。', ...(r.step.notes ?? [])] },
     })))
+    // 手順が「下の歌詞欄に用意しました」と言うものは、公開の段階でも必ず出す
+    if (troubles.some((t) => t.cues) && !brief.instrumental) {
+      sheet = { ...buildSheet(brief, troubles), style: '', styleNotes: [], exclude: '', excludeNote: '' }
+    }
     ranked.push(...lyricSteps(brief).filter((r) => r.step.id === 'lyrics-title-disconnect').map((r) => ({ ...r, rank: 6 })))
   } else {
     // 直すときは、プロンプトを貼っていない人にまで「ジャンルが無い」とは言わない

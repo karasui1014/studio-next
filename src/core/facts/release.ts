@@ -237,7 +237,7 @@ export const RELEASE_RULES: ReleaseRule[] = [
     id: 'tidal-maybe', service: 'tidal', severity: 'stop', when: { own: ['lyrics', 'unknown'] },
     title: 'Tidal を外すかどうかを決める',
     text: 'まるごとAIで作られた録音は受け付けず、すでにある曲も削除されます（2026年12月9日から）。歌詞だけを自分で書いた曲がどう見られるかは、確かめられていません。',
-    action: '歌も伴奏も Suno が作った音源なら、受け付けられないつもりで、Tidal を外しておくのが安全です。',
+    action: '歌も伴奏も Suno が作った音源なら、受け付けられないものと考えて、Tidal を外しておくのが安全です。',
     asOf: ASOF, sourceUrl: TIDAL,
   },
   {

@@ -240,6 +240,22 @@ describe('歌なしの曲', () => {
   })
 })
 
+describe('「下に用意しました」と言うときは、本当に用意してある', () => {
+  const prompts = ['', 'J-pop, hopeful, female vocals, 100 BPM', PROSE, `${'long words '.repeat(100)}, J-pop, chill`]
+  it.each(['make', 'fix', 'release'] as const)('%s', (stage) => {
+    for (const sunoPrompt of prompts) {
+      for (const aim of ['切ない曲', 'インストの曲', '']) {
+        const r = analyze({ ...createEmptyInput(), stage, aim, sunoPrompt, destinations: ['youtube'], troubles: TROUBLES.map((t) => t.id) })
+        for (const s of r.steps) {
+          const text = [...s.how, ...(s.fallback?.how ?? [])].join('')
+          if (/下の「歌詞欄」/.test(text)) expect(r.sheet!.cues.length + r.sheet!.lyrics.length, `${stage} ${s.id}`).toBeGreaterThan(0)
+          if (/下の「スタイル欄」(に|では|は|には)/.test(text) && s.target === 'style') expect(r.sheet!.style, `${stage} ${s.id}`).not.toBe('')
+        }
+      }
+    }
+  })
+})
+
 describe('Suno の機能の事実', () => {
   it('料金表のとおりのプランになっている', () => {
     expect(SUNO_FEATURES.extend.plans).toBe('all')

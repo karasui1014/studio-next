@@ -242,7 +242,7 @@ export function InputForm({
                   {on && <Check className="h-3 w-3" />}
                 </span>
                 <span>
-                  <span className={cn('block text-[13.5px] font-bold', on && 'text-primary')}>{s.label}</span>
+                  <span className="block text-[13.5px] font-bold">{s.label}</span>
                   <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted-foreground">{s.note}</span>
                 </span>
               </button>

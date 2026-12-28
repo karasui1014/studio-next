@@ -277,7 +277,7 @@ export const TROUBLES: Trouble[] = [
         how: ['曲の「…」メニューから、Edit → Edit Lyrics を選びます（Web だけ）。', '読み違えた言葉だけを、ひらがなに書き替えます。ほかの行は触りません。', '2曲できるので、伴奏が変わっていないほうを選びます。'],
       },
       {
-        remake: true, title: '歌詞を読みに開いて作り直す',
+        remake: true, title: '歌詞をひらがなに直して作り直す',
         how: ['読み違えた言葉と、読みが2つ以上ある漢字を、ひらがなにします。', 'スタイル欄は変えずに、2曲作ります。'],
       },
     ],
@@ -322,7 +322,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         remake: true, title: '声の指定を直して作り直す',
-        how: ['スタイル欄の声の言葉を、性別と声の感じの2つにして、前のほうに置きます（「くわしく伝える」で選ぶと、下の「スタイル欄」に入ります）。', '同じ歌詞で2曲作り、声だけを聴き比べます。'],
+        how: ['スタイル欄の声の言葉を、性別と声の感じの2つにして、前のほうに置きます（いまの Sunoプロンプトを上に貼って、「くわしく伝える」で声を選ぶと、入れ替えたものを用意します）。', '同じ歌詞で2曲作り、声だけを聴き比べます。'],
       },
     ],
     check: '歌い出しの10秒を聴いて、思い浮かべていた人の声に近いか',
@@ -538,5 +538,5 @@ export function sourcesFor(features: (SunoFeatureId | undefined)[], text: string
   const named = (Object.keys(SUNO_FEATURES) as SunoFeatureId[])
     .filter((id) => features.includes(id) || text.includes(SUNO_FEATURES[id].name))
   const ordered = [...named.filter((id) => features.includes(id)), ...named.filter((id) => !features.includes(id))]
-  return uniqueBy(ordered.map((id) => ({ label: SUNO_FEATURES[id].name, url: SUNO_FEATURES[id].sourceUrl })), (s) => s.url).slice(0, 3)
+  return uniqueBy(ordered.map((id) => ({ label: `${SUNO_FEATURES[id].name} の公式の説明`, url: SUNO_FEATURES[id].sourceUrl })), (s) => s.url).slice(0, 3)
 }

@@ -75,7 +75,7 @@ function buildExclude(brief: Brief, style: string, tokens: readonly StyleToken[]
     brief.unwantedInPlace.length > 0
       ? `${quoteAll(brief.unwantedInPlace)}は、曲の一部だけの話のようなので、ここには入れていません。この欄は、曲全体に効くためです。`
       : '',
-    usual.length > 0 && like ? `「${brief.genre!.label}」でよく外す音も入れています。要らないものは消してください。` : '',
+    usual.length > 0 && like ? `「${brief.genre!.label}」でよく外す音${mine.length > 0 || fromTrouble.length > 0 ? 'も' : 'を'}入れています。要らないものは消してください。` : '',
   ]
   return { text: list.join(', ').slice(0, SUNO_LIMITS.exclude), note: notes.filter(Boolean).join('') }
 }
