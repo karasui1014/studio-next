@@ -111,7 +111,7 @@ describe('書き出し', () => {
     const csv = shotsToCsv(shots)
     expect(csv.startsWith('﻿')).toBe(true)
     const headerLine = csv.slice(1).split('\r\n')[0]
-    expect(headerLine.split(',')).toHaveLength(17)
+    expect(headerLine.split(',')).toHaveLength(26)
     expect(csv).toContain('"雨,""夜""の路地\n続き"')
     expect(csv).toContain('S01')
   })

@@ -3,7 +3,7 @@ import { MATERIALS, MEMORY_LIGHT, type Device, type KeyBeats } from './devices'
 import { TIMES, hashText, type Found } from './extract'
 import { MOTIFS, motifById, type CutLine, type Line, type Motif, type TimeOfDay } from './motifs'
 import { CAMERA_MOVES as M, COMPOSITIONS as C, type Phrase } from './phrases'
-import { fits, isIndoor, type SongKit } from './songKit'
+import { fits, isIndoor, offHours, type SongKit } from './songKit'
 import { assignLyrics, type Block } from './timeline'
 import type { MvApproach, MvConsistency, MvShot, MvSubject, MvWords } from './types'
 
@@ -140,13 +140,6 @@ interface Option {
 /** 時間帯そのものを見せるカット（朝焼け、伸びる影など）。クリスマスや誕生日は、曲に出てきたときだけ使う */
 const HOURS = new Set(['dawn', 'morning', 'noon', 'dusk', 'night', 'midnight'])
 const TIME_MOTIFS = MOTIFS.filter((m) => HOURS.has(m.id))
-
-/** その時間帯に見えるはずのない光。夜の祭りに「夕日」が差しこまないようにする */
-const offHours = (ja: string, time: TimeOfDay): boolean => {
-  if (time === 'night') return /夕日|夕焼け|朝の|朝日|朝焼け|午後|日ざし|木もれ日|青空|影が足もと/.test(ja)
-  if (time === 'dusk') return /朝の|朝日|朝焼け|星|月が|月の|深夜|夜/.test(ja)
-  return /夕日|夕焼け|星|月が|月の|深夜|夜の|ネオン|街灯/.test(ja)
-}
 
 function optionsWithoutPeople(k: SongKit, place: Found, d: Device, time: TimeOfDay): Option[] {
   if (d.approach === 'abstract') {

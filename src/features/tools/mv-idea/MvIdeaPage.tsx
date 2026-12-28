@@ -8,7 +8,7 @@ import { Field, inputClass, ToolHeader } from '../ui'
 import { expandConcept, generateResult } from './lib/generate'
 import { downloadTextFile, resultToMarkdown, shotsToCsv } from './lib/export'
 import {
-  createEmptyInput, MV_PLAN_MODES, shotSeconds, validateInput,
+  createEmptyInput, DIFFICULTY_META, MV_PLAN_MODES, shotSeconds, validateInput,
   type MvConcept, type MvIdeaInput, type MvIdeaResult, type MvPlanDetail,
 } from './lib/types'
 
@@ -51,7 +51,8 @@ export function MvIdeaPage() {
   }
 
   const expand = (concept: MvConcept) => {
-    setDetail(expandConcept(input, CONTEXT, concept))
+    // 案を出したあとに入力欄をさわっても、出した案のまま詳しくする
+    setDetail(expandConcept(result?.input ?? input, CONTEXT, concept))
     setResult((prev) => (prev ? { ...prev, selectedConceptId: concept.id } : prev))
   }
 
@@ -174,7 +175,7 @@ export function MvIdeaPage() {
                           <dd className="inline text-muted-foreground">{c.chorusHighlight}</dd></div>
                       </dl>
                       <p className="mt-2 text-[11px] text-muted-foreground">
-                        難易度 {c.difficulty} ・ {c.timeEstimate}
+                        難易度 {DIFFICULTY_META[c.difficulty].label} ・ {c.timeEstimate}
                       </p>
                       <button type="button" onClick={() => expand(c)}
                         className="mt-3 rounded-lg bg-primary/10 px-3 py-1.5 text-[12.5px] font-semibold text-primary">
@@ -223,7 +224,7 @@ export function MvIdeaPage() {
                         <button type="button"
                           onClick={() => downloadTextFile(
                             `${detail.conceptTitle}.md`,
-                            resultToMarkdown(input, { ...result, detail }, {
+                            resultToMarkdown(result.input ?? input, { ...result, detail }, {
                               songTitle: input.title,
                               createdAt: new Date().toISOString(),
                               providerName: 'Studio（端末内）',
@@ -248,7 +249,7 @@ export function MvIdeaPage() {
                           </div>
                           <p className="mt-1.5 text-[13px] font-semibold leading-snug">{s.scene}</p>
                           <p className="mt-1 text-[11.5px] text-muted-foreground">
-                            {s.composition} / {s.cameraMove} / {s.subjectMove}
+                            {s.composition} / {s.cameraMove} / {s.background}
                           </p>
                           <div className="mt-2 space-y-1.5">
                             {[

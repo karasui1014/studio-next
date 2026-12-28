@@ -233,7 +233,7 @@ function guessWords(text: string, matches: MotifMatch[]): Guess[] {
     const after = text.slice(at + word.length, at + word.length + 6)
     if (PLACE_TAIL.test(word) && /^(で|に|へ|の|を)/.test(after)) out.push({ word, kind: 'place', index: at })
     else if (HOLD_VERB.test(after)) out.push({ word, kind: 'prop', index: at })
-    else if (/^[ァ-ヴー]{3,}$/.test(word) && /^を/.test(after)) out.push({ word, kind: 'prop', index: at })
+    else if (/^[ァ-ヴー]{3,}$/.test(word) && after.startsWith('を')) out.push({ word, kind: 'prop', index: at })
   }
   return out.slice(0, 3)
 }
@@ -371,7 +371,7 @@ export function extractSong(input: MvIdeaInput): Extraction {
   // --- 場所 ---
   let places = byKind('place')
   // 「水没した未来都市」は1つの場所。形容している側を、同じ場所にまとめる
-  for (const p of [...places]) {
+  for (const p of places) {
     const inner = places.find((q) => q.id !== p.id && p.ja !== p.short && p.ja.slice(0, -p.short.length).includes(q.word)
       && !isNounWord(q.word))
     if (inner) {
@@ -393,6 +393,16 @@ export function extractSong(input: MvIdeaInput): Extraction {
     const inStage = matchMotifs(stageText).filter((m) => m.motif.kind === 'place' && usable(m.motif.id))
     if (inStage.length > 0) {
       const stagePlaces = inStage.map((m, i): Found => {
+        // 舞台の欄に書いた呼び名は、短ければそのまま使う（「空中庭園」を「庭園」に縮めない）
+        const whole = stageText.split(/[、,。\n(（]/)[0].trim()
+        if (inStage.length === 1 && whole.length <= 14 && whole.includes(m.word) && isNounWord(m.word)) {
+          const plain = whole === m.word || whole === m.motif.ja
+          return {
+            id: m.motif.id, kind: 'place', ja: whole, short: whole.length <= 8 ? whole : m.word,
+            en: plain ? m.motif.en : quoteEn(m.motif.en, whole, m.word),
+            source: stageSource, word: m.word, score: WEIGHT.input, motifs: [m.motif],
+          }
+        }
         const mod = modifierBefore(stageText, m.index, 12)
         const word = isNounWord(m.word) && !USE_DICTIONARY_NAME.has(m.word) ? (RELABEL[m.word] ?? m.word) : m.motif.ja
         return {
@@ -453,7 +463,9 @@ export function extractSong(input: MvIdeaInput): Extraction {
     .filter((v) => (v.best.motif.kind === 'time' || v.best.motif.kind === 'nature') && v.best.motif.time)
     .sort((a, b) => (b.score + (b.best.motif.kind === 'time' ? 1 : 0)) - (a.score + (a.best.motif.kind === 'time' ? 1 : 0)))
   const place = places[0]
-  const defaultTime: TimeOfDay =
+  // 灯りをともす話なら、暗い時間にする（朝の庭で灯りをともしても見えない）
+  const lit = props[0]?.id === 'flame' || acts.some((a) => a.id === 'light')
+  const defaultTime: TimeOfDay = lit ? 'night' :
     place?.motifs.find((m) => m.time)?.time
     ?? hero.motifs[0]?.time
     ?? props[0]?.motifs[0]?.time
@@ -556,7 +568,7 @@ function pickCast(
       || GONE_AFTER.test(h.text.slice(h.index + h.word.length))
       || h.word.startsWith('会えない'))
     let lead = v.score
-    if (/^(が|は|も)/.test(after)) lead += 4
+    if (/^(が|は|も)/.test(after) || /^の(お?話|物語|歌|曲|日常|一日|暮らし|人生)/.test(after)) lead += 4
     else if (/^(へ|に|と|を|から|の)/.test(after)) lead -= 2
     if (best.motif.partner) lead -= 1.5
     if (best.source === 'lyrics' && best.motif.partner) lead -= 3

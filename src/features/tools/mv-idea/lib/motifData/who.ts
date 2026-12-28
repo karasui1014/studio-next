@@ -15,12 +15,12 @@ const being = (
  */
 export const PEOPLE: Motif[] = [
   // --- 家族・身近な人（主役より「相手」になりやすい） ---
-  who('grandmother', '祖母', 'the grandmother', '祖母 おばあちゃん おばあさん ばあちゃん 婆ちゃん grandma grandmother',
+  who('grandmother', '祖母', 'the grandmother', '曾祖母 曽祖母 ひいおばあちゃん 祖母 おばあちゃん おばあさん ばあちゃん 婆ちゃん grandma grandmother',
     ['籐の椅子に、たたんだひざ掛けだけが残っている|only a folded lap blanket remains on the rattan chair',
       '古い湯のみが、いつもの場所に置いてある|an old teacup sits in its usual place'],
     ['しわのある手を、そっと重ねる|folds the wrinkled hands together'],
     { partner: true, look: '白髪をまとめ、割烹着|gray hair tied back, a white kitchen apron' }),
-  who('grandfather', '祖父', 'the grandfather', '祖父 おじいちゃん おじいさん じいちゃん 爺ちゃん grandpa grandfather',
+  who('grandfather', '祖父', 'the grandfather', '曾祖父 曽祖父 ひいおじいちゃん 祖父 おじいちゃん おじいさん じいちゃん 爺ちゃん grandpa grandfather',
     ['使いこんだ道具が、壁にきちんと並んでいる|well-used tools hang in order on the wall',
       '縁側に、将棋盤がひとつ残されている|a shogi board is left on the veranda'],
     ['ゆっくり立ち上がり、背中をのばす|slowly stands up and straightens the back'],

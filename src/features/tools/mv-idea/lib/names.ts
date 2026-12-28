@@ -34,9 +34,12 @@ const STYLE_CONVERSIONS: StyleConversion[] = [
   { names: ['鬼滅の刃', '鬼滅'], elements: '太い筆の線の効果、水や炎のうねる動き、和装のキャラクター表現、夜の濃い色' },
   { names: ['呪術廻戦', 'チェンソーマン'], elements: '太く荒い線、暗い色調、広角の構図、緩急の強い編集速度' },
   { names: ['ガンダム'], elements: '重さのある機械の動き、宇宙の暗い背景、見上げるローアングル構図' },
-  { names: ['ポケモン', 'ポケットモンスター'], elements: '丸く親しみやすい生きものの表現、明るい原色、草原や森の広い背景' },
+  { names: ['ピカチュウ', 'ポケモン', 'ポケットモンスター'], elements: '丸く親しみやすい生きものの表現、明るい原色、草原や森の広い背景' },
   { names: ['ドラえもん'], elements: '丸い線、平らで明るい色、昭和の住宅街の時代感' },
 ]
+
+/** 「〇〇風」と書いても、特定の人や作品を指さない英語（様式・機材・ジャンルの名前） */
+const GENERIC_LATIN = /^(vhs|sf|mv|pv|cg|3dcg|3d|2d|cm|dj|rpg|edm|rock|pop|jazz|r&b|lo-?fi|lofi|hip-?hop|city|retro|vintage|anime|manga|cyber|cyberpunk|steampunk|y2k|j-?pop|k-?pop|cinematic|film|pixel|dot|neon|gothic|punk|metal|led|tv|ai|sns|live|vlog|noir|art|pop-?art|usa|nyc|uk|ny|la)$/i
 
 /** 正規表現の特殊文字をエスケープする(変換表に記号を含む名前が増えても壊れないように) */
 function escapeRegExp(s: string): string {
@@ -81,6 +84,12 @@ function liftNames(text: string): { text: string; found: { name: string; element
       if (!found.some((f) => f.elements === conv.elements)) found.push({ name, elements: conv.elements })
     }
   }
+  // 表に無いアーティスト名など。「YOASOBI風の」のように、英字の名前に「風」が付くものは名前とみなして外す
+  out = out.replace(/([A-Za-z][A-Za-z0-9&.-]{1,})(さん)?(風の?な?|っぽい|みたいな|のような)/g, (all, name: string) => {
+    if (GENERIC_LATIN.test(name)) return all
+    if (!found.some((f) => f.name === name)) found.push({ name, elements: '' })
+    return ''
+  })
   if (found.length > 0) {
     out = out
       .replace(/^[\s、,・の]+|[\s、,・]+$/g, '')
@@ -115,7 +124,11 @@ export function neutralizeInput(input: MvIdeaInput): { input: MvIdeaInput; notes
     if (done.found.length === 0) continue
     out[key] = done.text
     for (const f of done.found) {
-      if (!elements.includes(f.elements)) elements.push(f.elements)
+      if (f.elements && !elements.includes(f.elements)) elements.push(f.elements)
+      if (!f.elements) {
+        notes.push(`${LABELS[key]}の「${f.name}」は、特定の人や作品の名前に見えたので外しました。似せたい所は「青い光」「速い切りかえ」のような言葉で書くと伝わります`)
+        continue
+      }
       notes.push(`${LABELS[key]}の「${f.name}」を外し、一般要素(${f.elements})として映像表現に入れました`)
     }
   }

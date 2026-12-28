@@ -1,5 +1,5 @@
 import { TIMES } from './extract'
-import { matchMotifs, type Line, type Material } from './motifs'
+import { matchMotifs, type CutLine, type Line, type Material } from './motifs'
 import { actsOf, cutsOf, firstFit, isIndoor, type SongKit } from './songKit'
 import type { MvApproach } from './types'
 
@@ -623,7 +623,7 @@ export function keyBeats(k: SongKit, d: Device): KeyBeats {
   const actLines = k.ex.acts.flatMap((a) => (a.motifs.some((m) => m.big) ? actsOf(a.motifs) : []))
   const calmActs = k.ex.acts.flatMap((a) => actsOf(a.motifs))
   const nonHuman = d.approach === 'lyric-graphic'
-  const from = {
+  let from: CutLine[] = {
     act: [...actLines, ...calmActs, ...k.mood.peaks],
     place: actsOf(k.p1.motifs),
     prop: [...actsOf(k.prop.motifs), ...actLines],
@@ -632,6 +632,7 @@ export function keyBeats(k: SongKit, d: Device): KeyBeats {
   const told = k.ex.told.chorus
   // 最後の場面が決まっているなら、サビで先に見せてしまわない
   const ending = k.ex.told.ending
+  if (d.id === 'stage') from = STAGE_PEAKS
   const last = ending ? toldLine(k, ending).ja : ''
   // 「ともす」で終わる曲なら、サビでは「ともす」以外を選ぶ（最後の1回を取っておく）
   const stem = (last.split('、').pop() ?? '').slice(0, 2)
@@ -647,7 +648,7 @@ export function keyBeats(k: SongKit, d: Device): KeyBeats {
     : ending && !nonHuman
       ? toldLine(k, ending)
       : d.endWithHero
-        ? firstFit(endActs(k, d.leaves ?? false), k.timeEnd.id, k, k.seed + (k.h % 5))
+        ? firstFit(endActs(k, d), k.timeEnd.id, k, k.seed + (k.h % 5))
         : firstFit(cutsOf(k.prop.motifs), k.timeEnd.id, k, k.seed + 1, open)
   const endHasHero = !abstract && !nonHuman && (d.endWithHero || Boolean(ending))
   return {
@@ -659,8 +660,39 @@ export function keyBeats(k: SongKit, d: Device): KeyBeats {
 }
 
 /** 終わりにふさわしい、静かな動き */
-function endActs(k: SongKit, leaves: boolean) {
-  if (leaves) {
+/** 終わり方の文と、最後の動きが食いちがわないように、仕掛けごとに決めておく動き */
+const OWN_ENDS: Record<string, Line[]> = {
+  waiting: [
+    { ja: 'ゆっくり立ち上がり、顔を上げる', en: 'slowly stands up and lifts the face' },
+    { ja: '静かに立ち上がって、一歩前へ出る', en: 'quietly stands up and takes one step forward' }],
+  nonstop: [
+    { ja: '足を止めて、ゆっくり息を整える', en: 'comes to a stop and slowly catches a breath' },
+    { ja: '初めて止まり、来たほうをふり返る', en: 'stops for the first time and looks back the way they came' }],
+  adventure: [
+    { ja: 'やりきった顔で、にっこり笑う', en: 'smiles with a look of a job well done' },
+    { ja: '大きくのびをして、満足そうに笑う', en: 'stretches wide and smiles, satisfied' }],
+  stage: [
+    { ja: '歌い終わって、静かに息をはく', en: 'finishes singing and quietly breathes out' },
+    { ja: '最後の音が消えるまで、顔を上げている', en: 'keeps the face lifted until the last note fades' }],
+  onenight: [
+    { ja: '明るくなった空に、目を細める', en: 'narrows the eyes at the brightening sky' },
+    { ja: '空の色を見て、小さく息をはく', en: 'looks at the color of the sky and lets out a small breath' }],
+  onemove: [
+    { ja: '決めの形のまま、ぴたりと止まる', en: 'freezes in the final pose' }],
+  crossing: [
+    { ja: '同じ画面の中で、同じほうを見る', en: 'looks in the same direction within the same frame' }],
+}
+/** 歌うステージの見せ場。走ったり、物を投げたりはしない */
+const STAGE_PEAKS: Line[] = [
+  { ja: 'サビの一声を、遠くへ届けるように放つ', en: 'throws the first line of the chorus into the distance' },
+  { ja: '片手を高く上げて、声を張る', en: 'raises one hand high and lets the voice go' },
+  { ja: '目を閉じたまま、いちばん高い声を出す', en: 'reaches the highest note with eyes closed' },
+]
+
+function endActs(k: SongKit, d: Device): Line[] {
+  const own = OWN_ENDS[d.id]
+  if (own) return own
+  if (d.leaves) {
     return [
       { ja: '一度だけふり返り、また歩きだす', en: 'looks back once, then walks on' },
       { ja: `${k.p1.short}に背を向けて、歩いていく`, en: `turns away from ${k.p1.en} and walks on` },

@@ -108,6 +108,10 @@ export function buildStructure(
       total = Math.ceil(lastAt) + 4
     }
     blocks = fromTimed(parsed, total)
+    const tail = blocks[blocks.length - 1]
+    if (tail.lines.length === 0 && tail.endSec - tail.startSec >= 45) {
+      notes.push(`歌詞の時刻が${clock(tail.startSec)}で終わっています。続きの歌詞があれば足してください（いまは残りを後奏として組んでいます）`)
+    }
   } else if (parsed.sections.length > 0) {
     let parts: Part[] = parsed.sections.map((s) => ({ kind: s.kind, weight: weigh(s.kind, s.lines), lines: s.lines }))
     if (parts[0].kind !== 'intro') parts = [part('intro', total <= 75 ? 5 : 9), ...parts]
@@ -118,6 +122,12 @@ export function buildStructure(
       notes.push(`曲の長さに対して歌詞が多いので、「${nameSections(parts.map((p) => p.kind))[cut]}」は外しました`)
       parts = parts.filter((_, i) => i !== cut)
     }
+    // 歌の無い前奏や後奏は、長くても18秒くらい。余った時間は歌のある区間に回す
+    const empty = parts.filter((p) => p.lines.length === 0)
+    const sungWeight = parts.reduce((s, p) => s + (p.lines.length > 0 ? p.weight : 0), 0)
+    const share = Math.min(18 / total, 0.8 / Math.max(1, empty.length))
+    const cap = (share * sungWeight) / (1 - share * empty.length)
+    if (sungWeight > 0) parts = parts.map((p) => (p.lines.length === 0 ? { ...p, weight: Math.min(p.weight, cap) } : p))
     blocks = layOut(parts, total, bar)
     if (parsed.basis === 'blank') {
       notes.push('歌詞に [Verse] や【サビ】の印が無いので、空行とくり返しから構成を推測しました。印を付けると正確になります')

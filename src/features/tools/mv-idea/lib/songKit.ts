@@ -125,8 +125,15 @@ export function buildKit(input: MvIdeaInput): SongKit {
 }
 
 /** その時間・天気の場面で使ってよい文か */
+/** その時間帯に見えるはずのない光。夜の祭りに「夕日」が差しこまないようにする */
+export const offHours = (ja: string, time: TimeOfDay): boolean => {
+  if (time === 'night') return /夕日|夕焼け|朝の|朝日|朝焼け|午後|日ざし|木もれ日|青空|影が足もと/.test(ja)
+  if (time === 'dusk') return /朝の|朝日|朝焼け|星|月が|月の|深夜|夜/.test(ja)
+  return /夕日|夕焼け|星|月が|月の|深夜|夜の|ネオン|街灯/.test(ja)
+}
+
 export function fits(line: CutLine, time: TimeOfDay, k: SongKit): boolean {
-  if (k.ex.isAvoided(line.ja)) return false
+  if (k.ex.isAvoided(line.ja) || offHours(line.ja, time)) return false
   if (line.when === 'night') return time === 'night'
   if (line.when === 'day') return time === 'noon' || time === 'morning'
   if (line.when === 'rain') return k.ex.weather === 'rain'
