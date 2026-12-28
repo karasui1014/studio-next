@@ -1613,7 +1613,7 @@ export function reviewWithMock(
   const guessedKanji = [...new Set(moraDetail(input.lyrics).unknownKanji)]
   if (guessedKanji.length > 0) {
     assumptions.push(
-      `次の漢字は読み方の辞書に無いため、2拍と仮定して拍数を数えました: ${guessedKanji.slice(0, 8).join('・')}${guessedKanji.length > 8 ? ' ほか' : ''}`,
+      `次の漢字は読み方の辞書に無いため、読みを推定して拍数を数えました: ${guessedKanji.slice(0, 8).join('・')}${guessedKanji.length > 8 ? ' ほか' : ''}`,
     )
   }
   assumptions.push(
