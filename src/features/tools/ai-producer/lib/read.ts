@@ -95,7 +95,7 @@ const JA_ENTRIES: JaEntry[] = [
  * 「ピアノがないと寂しい」「ドラムがない所が気になる」は、ほしいという話なので外す。
  */
 const NEGATION = new RegExp(
-  '^(い|く|に|な|しく|るく|さ|っぽく|く?は|く?も|感は|系は|が|を)?\\s*('
+  '^(?:(い|く|に|な|しく|るく|さ|っぽく|く?は|く?も|感は|系は|が|を)?|(?:い|な|の)?(?:感じ|雰囲気|曲調|曲)(?:は|を|に)?)\\s*('
   + '(?:(?:では|じゃ|で)な(?:い|く)|ならない|なりすぎない|しない|しすぎない|すぎない|入れない|使わない|ない|いらない|要らない)'
   + '(?!と(?!い[いう]|嬉し|うれし|助か)|所|ところ|の[がはも])'
   + '|なりすぎず|すぎず|なくて|なく(?=$|[しも、。\\s])|なし|無し|抜き|抜いて|入れず|使わず|以外|禁止|ng'
@@ -104,7 +104,7 @@ const NEGATION = new RegExp(
 /** 「バラードより激しい曲」。比べているだけなので、指定でも「入れたくないもの」でもない */
 const COMPARED = /^(な曲|の曲)?より(?!の)/
 
-const negatedAfter = (text: string, end: number) => NEGATION.test(text.slice(end, end + 14)) || COMPARED.test(text.slice(end, end + 5))
+const negatedAfter = (text: string, end: number) => NEGATION.test(text.slice(end, end + 18)) || COMPARED.test(text.slice(end, end + 5))
 
 /** 曲の一部だけの話をしている言葉 */
 const PLACE_EN =

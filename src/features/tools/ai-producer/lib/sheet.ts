@@ -302,7 +302,9 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
     add.push({ kind, text })
     notes.push(note)
   }
-  const has = (text: string) => lower(prompt.source).includes(lower(text)) || prompt.tokens.some((t) => lower(t.text) === lower(text))
+  // 単語の区切りで比べる。「female vocals」の中の「male vocals」を、もう書いてあると取り違えないため
+  const has = (text: string) => ` ${wordsOf(prompt.source).join(' ')} `.includes(` ${wordsOf(text).join(' ')} `)
+    || prompt.tokens.some((t) => lower(t.text) === lower(text))
 
   const vibe = troubles.some((t) => t.id === 'vibe')
   const prose = prompt.form === 'prose'
