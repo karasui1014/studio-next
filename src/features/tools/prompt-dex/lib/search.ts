@@ -287,8 +287,9 @@ function loosen(groups: WordGroup[], excluded: SearchTerm[], entries: PromptEntr
   if (pool.some((e) => keywordScore(e, { groups, excluded: [] }) > 0)) return []
   const words = groups.flatMap((g) => g.words).slice(0, MAX_WORDS)
   const table = words.map((term) => pool.map((e) => termScore(e, term)))
-  // 「ラスボス戦のBGM」の「BGM」は、どんな曲かの手がかりが少ないので、残す順番を後にする
-  const worth = table.map((row, i) => (squash(words[i].label) === 'bgm' ? 0 : Math.max(0, ...row)))
+  // 「ラスボス戦のBGM」の「BGM」は、どんな曲かの手がかりが少ないので、残す順番を後にする。
+  // 「BPM128のハウス」の速さも後にする。速さは見本を選んだあとで替えられるが、ジャンルは替えられない
+  const worth = table.map((row, i) => (squash(words[i].label) === 'bgm' ? 0 : words[i].bpm !== undefined ? 0.5 : Math.max(0, ...row)))
   let best = { count: 0, score: -1, keep: 0 }
   for (let at = 0; at < pool.length; at++) {
     let [keep, count, score] = [0, 0, 0]
@@ -484,8 +485,15 @@ export function adviseZero(
     if (n > 0) relax.push({ label: `「${FILTER_NAMES[key]}」の条件を外す`, patch, count: n })
   }
 
-  const { terms, asides } = parseKeyword(filters.keyword, entries)
+  const { terms, asides, excluded } = parseKeyword(filters.keyword, entries)
   const labels = terms.map((t) => displayTerm(t, filters.keyword))
+  // 「ギターなしのロック」。外したせいで0件になったのなら、外さずに探せることを、いちばん先に伝える
+  if (excluded.length > 0 && labels.length > 0) {
+    const keyword = labels.join(' ')
+    const n = count({ keyword })
+    const names = excluded.map((t) => `「${displayTerm(t, filters.keyword)}」`).join('')
+    if (n > 0) relax.push({ label: `${names}が入ったものもふくめて探す`, patch: { keyword }, count: n })
+  }
   if (terms.length > 1) {
     // まず1語だけ外したもの、無ければ1語だけにしたもの
     const drops = labels.map((_, i) => labels.filter((__, j) => j !== i))

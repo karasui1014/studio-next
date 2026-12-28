@@ -210,3 +210,36 @@ describe('英文の折り返し', () => {
     for (const [file, text] of Object.entries(sources)) expect(text, file).not.toMatch(/break-all|wrap-anywhere|break-anywhere/)
   })
 })
+
+describe('外す順番と、使わなかった言葉の見せ方', () => {
+  it('速さとジャンルの両方に合う見本が無いときは、ジャンルを残す。速さはあとで替えられるため', () => {
+    expect(used('BPM128のハウス')).toEqual(['ハウス'])
+    expect(find('BPM128のハウス').every((e) => /ハウス/.test([e.title, e.genre, e.subgenre, ...e.tags].join(' ')))).toBe(true)
+    expect(said('BPM128のハウス')).toContain('「BPM128」は条件から外しました')
+    // 両方に合うなら、どちらも使う
+    expect(used('BPM90のヒップホップ')).toEqual(['BPM90', 'ヒップホップ'])
+  })
+
+  it('使わなかった言葉を、途中で切って見せない', () => {
+    const cases: [string, string][] = [
+      ['ギターが泣いてる感じ', '「泣いてる」'], ['泣いている君に贈るバラード', '「泣いている」'], ['夜の高速道路を走りながら聴く', '「走りながら」'],
+      ['チルいけど眠くならない作業用', '「眠くならない」'], ['寒くなる季節のバラード', '「寒くなる」'], ['降りしきる雨のピアノ', '「降りしきる」'],
+      ['走る電車のテクノ', '「走る」'], ['壊れた時計のアンビエント', '「壊れた」'],
+    ]
+    for (const [text, word] of cases) expect(said(text), text).toContain(word)
+  })
+
+  it('外したせいで0件になったら、外さずに探す入口を出す', () => {
+    expect(ids('ギターなしのロック')).toEqual([])
+    const [first] = advice('ギターなしのロック').relax
+    expect(first.label).toBe('「ギター」が入ったものもふくめて探す')
+    expect(first.count).toBe(find('ロック').length)
+    expect(find(first.patch.keyword!).length).toBe(first.count)
+  })
+
+  it('「推し活ソング」「昭和のアイドル歌謡」を読む', () => {
+    expect(said('推し活ソング')).toBe('')
+    expect(ids('推し活ソング')).toEqual(ids('推し'))
+    expect(find('昭和のアイドル歌謡')[0].title).toContain('昭和歌謡')
+  })
+})
