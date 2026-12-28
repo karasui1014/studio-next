@@ -98,7 +98,7 @@ function MisreadCard({
             <span className="text-[11px] font-normal text-muted-foreground">{c.hint}</span>
           </button>
         ))}
-        <button type="button" className={cn(smallButton, 'text-muted-foreground')} onClick={onConfirm}>漢字のままでよい</button>
+        <button type="button" className={cn(smallButton, 'text-muted-foreground')} onClick={onConfirm}>このままでよい</button>
       </div>
     </li>
   )
@@ -152,6 +152,8 @@ export function ReviewResult({
     setScroll({ id: `review-line-${index}` })
   }
 
+  const sungSections = review.sections.flatMap((s, i) => (s.lines.length > 0 ? [i] : []))
+  const allOpen = sungSections.every((i) => openSections.has(i))
   const lines = work.lines
   const changes = useMemo(() => changesOf(lines, work.source), [lines, work.source])
   const lyricChanges = changes.filter((c) => classifyLine(c.before).type === 'lyric')
@@ -263,12 +265,12 @@ export function ReviewResult({
           )}
         </div>
 
-        <div role="group" aria-label="見る項目" className="mt-3 flex flex-wrap gap-1.5">
+        <div role="group" aria-label="見る項目" className="mt-3 flex flex-wrap gap-1 sm:gap-1.5">
           {REVIEW_FOCUSES.map((f) => (
             <button
               key={f.id} type="button" aria-pressed={focus === f.id} onClick={() => setFocus(f.id)}
               className={cn(
-                'min-h-[44px] rounded-full border px-4 text-[12.5px] font-semibold transition-colors',
+                'min-h-[44px] rounded-full border px-3 text-[12.5px] sm:px-4 font-semibold transition-colors',
                 focus === f.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-primary/40',
               )}
             >
@@ -288,14 +290,13 @@ export function ReviewResult({
               {review.guessCount > 0 && <><span className="font-semibold text-amber-700 underline decoration-dotted decoration-2 underline-offset-4 dark:text-amber-400">点線の読み</span>は推定です。</>}</>}
         >
           {noticeFor('lines')}
-          {review.sections.length > 2 && (
+          {sungSections.length > 2 && (
             <div className="mb-2 flex justify-end">
               <button
                 type="button" className={smallButton}
-                onClick={() => setOpenSections(openSections.size === 0 ? new Set(review.sections.map((_, i) => i))
-                  : openSections.size >= review.sections.filter((s) => s.lines.length > 0).length ? new Set() : new Set(review.sections.map((_, i) => i)))}
+                onClick={() => setOpenSections(new Set(allOpen ? [] : sungSections))}
               >
-                {openSections.size >= review.sections.filter((s) => s.lines.length > 0).length ? 'すべてたたむ' : 'すべて開く'}
+                {allOpen ? 'すべてたたむ' : 'すべて開く'}
               </button>
             </div>
           )}
@@ -392,6 +393,13 @@ export function ReviewResult({
                   ))}
                 </ul>
               )}
+            </div>
+          )}
+          {review.misreads.some((m) => draft.confirmed.includes(m.key)) && (
+            <div className="mt-2.5">
+              <button type="button" className={cn(smallButton, 'text-muted-foreground')} onClick={() => setDraft({ confirmed: [] })}>
+                「このままでよい」にした語をもう一度見る
+              </button>
             </div>
           )}
           {savedReadings.length > 0 && (
@@ -586,11 +594,11 @@ export function ReviewResult({
                   <p className="text-[11.5px] text-muted-foreground">
                     {sourcePlace(c.from[0])}{c.from.length > 1 && ` ほか${c.from.length - 1}か所`}
                   </p>
-                  <p className="mt-1 break-words text-[13px] text-muted-foreground"><span className="mr-1.5 text-[11px]">前</span>{c.before.trim()}</p>
-                  <p className="mt-0.5 whitespace-pre-wrap break-words text-[13.5px] font-semibold"><span className="mr-1.5 text-[11px] font-normal text-muted-foreground">後</span>{c.after}</p>
+                  <p className="mt-1 break-words text-[13px] text-muted-foreground"><span className="mr-1.5 text-[11px]">変更前</span>{c.before.trim()}</p>
+                  <p className="mt-0.5 whitespace-pre-wrap break-words text-[13.5px] font-semibold"><span className="mr-1.5 text-[11px] font-normal text-muted-foreground">変更後</span>{c.after}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <CopyButton text={c.after} label="後の行をコピー" />
-                    <CopyButton text={c.before.trim()} label="前の行をコピー" />
+                    <CopyButton text={c.after} label="変更後をコピー" />
+                    <CopyButton text={c.before.trim()} label="変更前をコピー" />
                     <button
                       type="button" className={smallButton}
                       onClick={() => {

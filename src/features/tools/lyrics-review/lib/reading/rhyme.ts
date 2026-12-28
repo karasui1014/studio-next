@@ -81,7 +81,8 @@ function lastNoun(line: LineReading): string {
 function kanaTail(kana: string, count: number): string {
   let out = kana
   while (out.length > 1 && vowelsOf(out.slice(1)).length >= count) out = out.slice(1)
-  return out
+  // 「ほーむ」が「ーむ」だけになると読めないので、のばす音の前の字も残す
+  return out.startsWith('ー') ? kana.slice(Math.max(0, kana.length - out.length - 1)) : out
 }
 
 /** 後ろからいくつ同じか */

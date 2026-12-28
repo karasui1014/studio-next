@@ -59,7 +59,7 @@ function TokenReading({
   const [error, setError] = useState(false)
   const tail = token.stem ? token.reading.slice(token.stem.reading.length) : ''
   const known = token.stem ? findAmbiguousStem(token.stem.surface) : findAmbiguousWord(token.surface)
-  const choices = known && !token.ruby
+  const choices = known && !known.seldom && !token.ruby
     ? known.candidates.map((c) => c.reading + (token.stem ? tail : '')).filter((r) => r !== token.reading)
     : []
 
@@ -72,12 +72,12 @@ function TokenReading({
   const changed = text.trim() !== token.reading && isKanaReading(text)
 
   return (
-    <div className="rounded-lg border border-border bg-card p-2.5">
+    <div className="rounded-lg border border-border bg-card p-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-[3.5rem] text-[14px] font-semibold">{token.surface}</span>
+        <span className="min-w-[2.75rem] text-[14px] font-semibold">{token.surface}</span>
         <input
           aria-label={`「${token.surface}」の読み`}
-          className={cn(inputClass, 'min-h-[44px] w-36 flex-1 sm:flex-none')}
+          className={cn(inputClass, 'min-h-[44px] w-20 min-w-0 flex-1')}
           value={text}
           autoCapitalize="none"
           onChange={(e) => { setText(e.target.value); setError(false) }}
@@ -88,7 +88,7 @@ function TokenReading({
           {changed ? kanaMora(text) : token.mora}拍
         </span>
         {!kept && (
-          <button type="button" className={smallButton} onClick={onOpen}>歌詞もかなにする</button>
+          <button type="button" className={cn(smallButton, 'px-2.5')} onClick={onOpen} title="歌詞のこの語を、かなに書きかえます">歌詞もかなに</button>
         )}
       </div>
       {choices.length > 0 && (
@@ -118,23 +118,6 @@ function LineEditor({
 
   return (
     <div className="space-y-4 border-t border-border bg-muted/40 px-3 py-3.5">
-      {tokens.length > 0 && (
-        <div>
-          <p className="text-[12.5px] font-semibold">読みを直す</p>
-          <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
-            直すと拍数がすぐ変わります。直した読みはこの端末に覚えて、ほかの曲でも使います。
-          </p>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {tokens.map(({ token, index }) => (
-              <TokenReading
-                key={`${token.start}-${token.surface}-${token.reading}`} token={token} kept={line.kept}
-                onReading={(r) => actions.setReading(token, r)} onOpen={() => actions.openWord(line, index)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
       <div>
         <label className="block">
           <span className="text-[12.5px] font-semibold">この行を書き直す</span>
@@ -165,13 +148,30 @@ function LineEditor({
           </button>
         </div>
       </div>
+
+      {tokens.length > 0 && (
+        <div>
+          <p className="text-[12.5px] font-semibold">読みを直す</p>
+          <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
+            直すと拍数がすぐ変わります。直した読みはこの端末に覚えて、ほかの曲でも使います。
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {tokens.map(({ token, index }) => (
+              <TokenReading
+                key={`${token.start}-${token.surface}-${token.reading}`} token={token} kept={line.kept}
+                onReading={(r) => actions.setReading(token, r)} onOpen={() => actions.openWord(line, index)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
 function Row({
-  line, max, open, onToggle, focus, children,
-}: { line: LineView; max: number; open: boolean; onToggle: () => void; focus: ReviewFocus; children: React.ReactNode }) {
+  line, max, gap, open, onToggle, focus, children,
+}: { line: LineView; max: number; gap: number; open: boolean; onToggle: () => void; focus: ReviewFocus; children: React.ReactNode }) {
   const showRhyme = line.rhyme && (focus === 'all' || focus === 'rhyme')
   const showReading = focus !== 'rhyme' && focus !== 'words'
   return (
@@ -196,6 +196,11 @@ function Row({
               </span>
             )}
             <span className={cn('whitespace-nowrap text-[13px] font-bold tabular-nums', line.long && 'text-destructive')}>
+              {gap !== 0 && (focus === 'all' || focus === 'length') && (
+                <span className="mr-1.5 rounded bg-amber-500/15 px-1.5 py-px text-[10.5px] font-semibold text-foreground">
+                  <span className="sr-only">くらべた行との差 </span>{gap > 0 ? `＋${gap}` : `−${-gap}`}
+                </span>
+              )}{' '}
               {line.mora}拍{line.long && <span className="ml-1 text-[10.5px]">長め</span>}
             </span>
           </span>
@@ -227,6 +232,9 @@ export function LineList({
 }) {
   const max = Math.max(review.limit, ...review.lines.map((l) => l.mora))
   const shown = review.sections.map((s, i) => ({ s, i })).filter(({ s }) => s.lines.length > 0)
+
+  /** 1番（はじめに出てくるほう）の同じ行と、2拍以上ちがうときの差 */
+  const gaps = new Map(review.comparisons.flatMap((c) => c.diffs.map((d) => [d.other, d.diff] as const)))
 
   /** 書き直すときの目安に、1番（または2番）の同じ行の拍数を出す */
   const peerOf = (line: LineView): string | null => {
@@ -275,7 +283,7 @@ export function LineList({
                     const line = review.lines[index]
                     return (
                       <Row
-                        key={index} line={line} max={max} focus={focus} open={openLine === index}
+                        key={index} line={line} max={max} gap={gaps.get(index) ?? 0} focus={focus} open={openLine === index}
                         onToggle={() => setOpenLine(openLine === index ? null : index)}
                       >
                         <LineEditor

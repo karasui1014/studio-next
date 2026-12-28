@@ -122,7 +122,7 @@ export function LyricsReviewPage() {
 
       <div className={cn('mt-5 grid items-start gap-6', work && 'xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]')}>
         {/* ---------------- 入力 ---------------- */}
-        <div className="min-w-0 space-y-3">
+        <div className={cn('min-w-0 space-y-3', work && 'xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto')}>
           <SongBar
             songId={draft.songId}
             hasContent={hasContent}
