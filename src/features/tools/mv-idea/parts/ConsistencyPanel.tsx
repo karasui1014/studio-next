@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 
 import { cn } from '@/core/ui/cn'
 import { Field } from '../../ui'
+import { differ, hasTyping, restore, type Typed } from '../lib/typing'
 import type { MvConsistency } from '../lib/types'
 import { fieldClass, Fold, primaryClass } from './common'
 
@@ -22,19 +23,29 @@ const LOOK: [Key, string, string][] = [
  * 見た目を1か所で決めると、カットごとに別人・別の色になりにくい。
  */
 export function ConsistencyPanel({
-  value, hasPeople, onApply,
-}: { value: MvConsistency; hasPeople: boolean; onApply: (c: MvConsistency) => void }) {
-  const [form, setForm] = useState(value)
-  const [source, setSource] = useState(value)
+  value, hasPeople, onApply, typed, onTyped,
+}: {
+  value: MvConsistency
+  hasPeople: boolean
+  onApply: (c: MvConsistency) => void
+  /** 書きかけて、まだ反映していない内容 */
+  typed: Typed
+  onTyped: (t: Typed) => void
+}) {
   const [applied, setApplied] = useState(false)
-  // 「元に戻す」などで外から変わったら、欄もそれに合わせる
-  if (source !== value) { setSource(value); setForm(value) }
   const fields = [...(hasPeople ? PEOPLE : []), ...LOOK]
-  const changed = fields.some(([k]) => form[k] !== value[k]) || (form.other ?? '') !== (value.other ?? '')
+  const two = hasPeople && value.other !== undefined
+  // 「元に戻す」などで元の文が変わった欄は、書きかけを使わず、変わったほうを出す（restore）
+  const saved: Record<string, string> = Object.fromEntries([...fields.map(([k]) => [k, value[k]]), ...(two ? [['other', value.other ?? '']] : [])])
+  const form = restore(saved, typed)
+  const changed = hasTyping(saved, typed)
+  const [startOpen] = useState(changed)
+  const set = (key: string, text: string) => { setApplied(false); onTyped(differ(saved, { ...form, [key]: text })) }
 
   return (
-    <Fold title="人物・色・画風の設定" note="ここを直すと、全部のカットと参照画像のプロンプトが変わります">
-      <form onSubmit={(e) => { e.preventDefault(); onApply(form); setApplied(true) }}>
+    <Fold title="人物・色・画風の設定" open={startOpen}
+      note={changed ? <span className="font-semibold text-amber-700 dark:text-amber-400">書きかけがあります。まだ反映していません</span> : 'ここを直すと、全部のカットと参照画像のプロンプトが変わります'}>
+      <form onSubmit={(e) => { e.preventDefault(); onTyped({}); onApply({ ...value, ...form }); setApplied(true) }}>
         {hasPeople && (
           <p className="mb-3 text-[12px] leading-relaxed text-muted-foreground">
             髪型・服・年齢を具体的に書くほど、カットごとに別人になりにくくなります。
@@ -45,13 +56,13 @@ export function ConsistencyPanel({
           {fields.map(([k, label, placeholder]) => (
             <Field key={k} label={label}>
               <input name={`c-${k}`} className={fieldClass} maxLength={300} value={form[k]} placeholder={`例：${placeholder}`}
-                onChange={(e) => { setApplied(false); setForm((f) => ({ ...f, [k]: e.target.value })) }} />
+                onChange={(e) => set(k, e.target.value)} />
             </Field>
           ))}
-          {hasPeople && value.other !== undefined && (
+          {two && (
             <Field label="2人目の見た目">
-              <input name="c-other" className={fieldClass} maxLength={300} value={form.other ?? ''} placeholder="例：短い金髪、赤い上着"
-                onChange={(e) => { setApplied(false); setForm((f) => ({ ...f, other: e.target.value })) }} />
+              <input name="c-other" className={fieldClass} maxLength={300} value={form.other} placeholder="例：短い金髪、赤い上着"
+                onChange={(e) => set('other', e.target.value)} />
             </Field>
           )}
         </div>

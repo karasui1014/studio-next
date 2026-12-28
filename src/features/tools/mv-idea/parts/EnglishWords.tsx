@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import { cn } from '@/core/ui/cn'
 import { isEnglish, MAX_ENGLISH, tidyEnglish, type OwnWords } from '../lib/ownWords'
+import type { Typed } from '../lib/typing'
 import { buttonClass, fieldClass, Fold, Notice, primaryClass } from './common'
 
 type Left = { word: string; shots: number[] }
@@ -15,7 +16,7 @@ const example = (word: string) => (/[うくぐすつぬぶむる]$/.test(word) ?
  * 英語にできなかった言葉に、自分で英語を入れる所。
  * 1回入れると全部のカットに入り、次の曲でも同じ言葉に使う。
  */
-export function EnglishWords({ left, used, all, onSave }: {
+export function EnglishWords({ left, used, all, onSave, typed: typing, onTyped }: {
   /** まだ日本語のまま残っている言葉 */
   left: Left[]
   /** この企画で使っている、自分で入れた英語 */
@@ -24,10 +25,17 @@ export function EnglishWords({ left, used, all, onSave }: {
   all: OwnWords
   /** 入れた・消した結果の知らせを返す */
   onSave: (add: OwnWords, remove: string[]) => string
+  /** 書きかけて、まだ入れていない英語 */
+  typed: Typed
+  onTyped: (t: Typed) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const [more, setMore] = useState(false)
-  const [values, setValues] = useState<Record<string, string>>({})
+  // いま画面に出ている言葉の書きかけだけを使う（もう無い言葉のものを、知らないうちに入れない）
+  const values: Record<string, string> = Object.fromEntries(Object.entries(typing)
+    .filter(([w, t]) => (used[w] !== undefined || left.some((l) => l.word === w)) && (used[w] ?? '') === t.from).map(([w, t]) => [w, t.to]))
+  const waiting = (words: string[]) => words.some((w) => values[w] !== undefined)
+  const [open, setOpen] = useState(() => waiting(left.map((l) => l.word)))
+  const [more, setMore] = useState(() => waiting(left.slice(FIRST).map((l) => l.word)))
+  const [startOpen] = useState(() => waiting(Object.keys(used)))
   const [message, setMessage] = useState('')
 
   const typed = Object.entries(values).map(([word, text]) => [word, tidyEnglish(text)] as const)
@@ -39,8 +47,8 @@ export function EnglishWords({ left, used, all, onSave }: {
 
   const save = () => {
     if (!ready) return
+    onTyped({})
     setMessage(onSave(add, remove))
-    setValues({})
   }
   const row = (word: string, note: string): ReactNode => (
     <li key={word}>
@@ -49,7 +57,7 @@ export function EnglishWords({ left, used, all, onSave }: {
         <span className="ml-1 text-[11px] text-muted-foreground">{note}</span>
         <input type="text" lang="en" autoCapitalize="off" autoComplete="off" spellCheck={false} maxLength={MAX_ENGLISH}
           className={cn(fieldClass, 'mt-1')} placeholder={example(word)} aria-invalid={wrong.includes(word)}
-          value={values[word] ?? used[word] ?? ''} onChange={(e) => { setMessage(''); setValues((v) => ({ ...v, [word]: e.target.value })) }} />
+          value={values[word] ?? used[word] ?? ''} onChange={(e) => { setMessage(''); onTyped({ ...typing, [word]: { from: used[word] ?? '', to: e.target.value } }) }} />
       </label>
       {wrong.includes(word) && <p className="mt-1 text-[11.5px] font-semibold text-destructive">日本語が入っています。英語だけで書いてください。</p>}
     </li>
@@ -85,7 +93,7 @@ export function EnglishWords({ left, used, all, onSave }: {
       )}
       {status}
       {(Object.keys(used).length > 0 || others.length > 0) && (
-        <Fold title={`自分で入れた英語（${Object.keys(used).length + others.length}件）`} note={Object.entries(used).slice(0, 3).map(([ja, en]) => `${ja} → ${en}`).join('、') || 'この企画では、まだ使っていません'}>
+        <Fold open={startOpen} title={`自分で入れた英語（${Object.keys(used).length + others.length}件）`} note={Object.entries(used).slice(0, 3).map(([ja, en]) => `${ja} → ${en}`).join('、') || 'この企画では、まだ使っていません'}>
           {Object.keys(used).length > 0 && (
             <form onSubmit={(e) => { e.preventDefault(); save() }}>
               <p className="text-[12px] leading-relaxed text-muted-foreground">この企画で使っているものです。書きかえるか、空にすると元の日本語に戻ります。</p>

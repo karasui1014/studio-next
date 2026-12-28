@@ -1,3 +1,4 @@
+import { onRetrySave, reportSave } from '@/core/storage/saveState'
 import { refreshDetail } from './generate'
 import { newId } from './deps'
 import { createEmptyInput, type MvIdeaInput, type MvIdeaResult, type MvPlanDetail, type MvShot } from './types'
@@ -112,25 +113,28 @@ export interface MvRunSummary {
   /** ショット表まで作ったもののカット数。まだなら0 */
   cuts: number
   edited: boolean
+  /** 端末に残せていなくて、このページを閉じると消えるもの */
+  unsaved?: boolean
 }
 
 const timeOf = (v: unknown) => (isRec(v) && typeof v.updatedAt === 'string' ? Date.parse(v.updatedAt) || 0 : 0)
 
 /** 新しい順の一覧 */
 export function listRuns(storage: Store | null = safeStorage()): MvRunSummary[] {
-  return readRaw(storage).filter((r) => isReadable(r)).sort((a, b) => timeOf(b) - timeOf(a)).map((r) => {
-    const run = r as unknown as MvRun
-    const { result } = run
-    const open = result.concepts.find((c) => c.id === result.selectedConceptId)
-    return {
-      id: run.id,
-      updatedAt: run.updatedAt,
-      songTitle: String(run.input.title ?? '').trim(),
-      conceptTitle: result.detail?.conceptTitle ?? open?.conceptTitle ?? result.concepts[0].conceptTitle,
-      cuts: Array.isArray(result.detail?.shots) ? result.detail.shots.length : 0,
-      edited: run.edited === true,
-    }
-  })
+  return readRaw(storage).filter((r) => isReadable(r)).sort((a, b) => timeOf(b) - timeOf(a)).map((r) => summaryOf(r as unknown as MvRun))
+}
+
+function summaryOf(run: MvRun): MvRunSummary {
+  const { result } = run
+  const open = result.concepts.find((c) => c.id === result.selectedConceptId)
+  return {
+    id: run.id,
+    updatedAt: run.updatedAt,
+    songTitle: String(run.input.title ?? '').trim(),
+    conceptTitle: result.detail?.conceptTitle ?? open?.conceptTitle ?? result.concepts[0].conceptTitle,
+    cuts: Array.isArray(result.detail?.shots) ? result.detail.shots.length : 0,
+    edited: run.edited === true,
+  }
 }
 
 /** 一覧に出せる形か（プロンプトの組み立てはせず、形だけを見る） */
@@ -191,4 +195,95 @@ export function deleteRun(id: string, storage: Store | null = safeStorage()): bo
 export function createRun(input: MvIdeaInput, result: MvIdeaResult, songId: string | null, now = new Date()): MvRun {
   const at = now.toISOString()
   return { id: `mv-${newId()}`, createdAt: at, updatedAt: at, songId, input, result, edited: false, turns: {} }
+}
+
+// ---------------------------------------------------------------------------
+// 画面から使う保存。別のタブでの直しと、端末がいっぱいのときに気をつける
+// ---------------------------------------------------------------------------
+
+/**
+ * 端末に残せなかった企画。ページを開いている間だけ、ここで預かる。
+ * 預からないと、残せないまま別の画面へ移っただけで、直したショット表が消えてしまう。
+ */
+const held = new Map<string, MvRun>()
+
+/** このタブが最後に見た、保存ずみの企画の時刻。別のタブで直されたかを見分ける */
+const seen = new Map<string, string>()
+
+export const unsavedRunKey = (id: string): string => `${RUNS_KEY}#${id}`
+
+function storedAt(id: string, storage: Store | null): string | null {
+  const raw = readRaw(storage).find((r) => isRec(r) && r.id === id)
+  return isRec(raw) ? String(raw.updatedAt ?? '') : null
+}
+
+/** 開いてから保存するまでの間に、別のタブで直されたか */
+function changedElsewhere(id: string, storage: Store | null): boolean {
+  const known = seen.get(id)
+  const now = storedAt(id, storage)
+  return known !== undefined && now !== null && now !== known
+}
+
+/** 企画を開く。預かっているものがあれば、そちらが新しい */
+export function openRun(id: string | null, storage: Store | null = safeStorage()): MvRun | null {
+  if (!id) return null
+  const kept = held.get(id)
+  if (kept) return kept
+  const run = loadRun(id, storage)
+  const at = storedAt(id, storage)
+  if (run && at !== null) seen.set(id, at)
+  return run
+}
+
+/** その曲の、いちばん新しい企画を開く。預かっているものも見る */
+export function openLatestOf(songId: string, storage: Store | null = safeStorage()): MvRun | null {
+  const kept = [...held.values()].filter((r) => r.songId === songId).sort((a, b) => timeOf(b) - timeOf(a))[0]
+  const saved = latestRunOf(songId, storage)
+  return openRun(kept && timeOf(kept) >= timeOf(saved) ? kept.id : saved?.id ?? null, storage)
+}
+
+/**
+ * 画面で直した企画を残す。
+ * - 別のタブで先に直されていたら、上書きせずに、別の企画として残す（copied が true）
+ * - 端末に残せなければ預かっておき、画面全体の帯で知らせる
+ */
+export function saveRun(run: MvRun, storage: Store | null = safeStorage()): { run: MvRun; saved: boolean; copied: boolean } {
+  const copied = changedElsewhere(run.id, storage)
+  const next = copied ? { ...run, id: `mv-${newId()}`, createdAt: run.updatedAt } : run
+  if (copied) forget(run.id)
+  const saved = storeRun(next, storage)
+  if (saved) {
+    held.delete(next.id)
+    seen.set(next.id, next.updatedAt)
+  } else held.set(next.id, next)
+  reportSave(unsavedRunKey(next.id), saved, 'input')
+  return { run: next, saved, copied }
+}
+
+/** 預かっている企画を手放す */
+function forget(id: string): void {
+  held.delete(id)
+  reportSave(unsavedRunKey(id), true, 'input')
+}
+
+/** 消す。預かっている分も消す */
+export function discardRun(id: string, storage: Store | null = safeStorage()): boolean {
+  forget(id)
+  seen.delete(id)
+  return deleteRun(id, storage)
+}
+
+/** 「前に作った企画」に出すもの。残せていない企画も、開き直せるように入れる */
+export function listOpenable(storage: Store | null = safeStorage()): MvRunSummary[] {
+  const waiting = [...held.values()].map((r) => ({ ...summaryOf(r), unsaved: true }))
+  return [...waiting, ...listRuns(storage).filter((r) => !held.has(r.id))].sort((a, b) => timeOf(b) - timeOf(a))
+}
+
+// 空きができたら、預かっている企画も入れる。別のタブで直されていたら、次に直したときに分けて残す
+onRetrySave(() => held.forEach((run) => { if (!changedElsewhere(run.id, safeStorage())) saveRun(run) }))
+
+/** テスト用。ページを開きなおしたときと同じ状態にする */
+export function resetOpenRuns(): void {
+  held.clear()
+  seen.clear()
 }

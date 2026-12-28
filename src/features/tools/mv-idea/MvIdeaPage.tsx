@@ -13,9 +13,10 @@ import { castOf, copyShot, dropShot, fitToSong, sectionDrift, setShotSeconds, se
 import { UNREADABLE, editPlan, expandConcept, generateResult, refreshDetail, rerollShot } from './lib/generate'
 import { removeNames } from './lib/names'
 import { motifLabel } from './lib/motifPick'
-import { createRun, deleteRun, latestRunOf, listRuns, loadRun, storeRun, type MvRun, type MvRunSummary } from './lib/runs'
+import { createRun, discardRun, listOpenable, openLatestOf, openRun as openSaved, RUNS_KEY, saveRun, unsavedRunKey, type MvRun, type MvRunSummary } from './lib/runs'
 import { changeWords, readWords, type OwnWords } from './lib/ownWords'
 import type { StoryFix } from './lib/story/fix'
+import { typingOf, withTyping, type Typing } from './lib/typing'
 import { validateInput, type MvConcept, type MvEvidence, type MvIdeaInput, type MvPlanDetail, type MvShot } from './lib/types'
 import { ConceptCards } from './parts/ConceptCards'
 import { ConsultCard } from './parts/ConsultCard'
@@ -57,16 +58,20 @@ function withWords(run: MvRun, words: OwnWords): MvRun {
  * 展開・手直し・書き出しは run だけを使う。案を出したあとに入力を変えても、古い案と混ざらない。
  */
 export function MvIdeaPage() {
-  const { value: draft, setValue: setDraft, restored, clear, saveFailed: draftFailed } = useDraft<MvDraft>('mv-idea', createDraft)
+  const { value: draft, setValue: setDraft, restored, clear, } = useDraft<MvDraft>('mv-idea', createDraft)
   const [words, setWords] = useState<OwnWords>(() => readWords())
-  const load = (id: string | null): MvRun | null => { const r = loadRun(id); return r && withWords(r, words) }
+  const load = (id: string | null): MvRun | null => { const r = openSaved(id); return r && withWords(r, words) }
   const [run, setRun] = useState<MvRun | null>(() => load(draft.runId))
   const [fixOpen, setFixOpen] = useState(() => draft.fixing !== null && draft.fixing.runId === draft.runId)
-  const [runs, setRuns] = useState<MvRunSummary[]>(() => listRuns())
+  const [runs, setRuns] = useState<MvRunSummary[]>(() => listOpenable())
   const [errors, setErrors] = useState<string[]>([])
-  const [saveFailed, setSaveFailed] = useState(false)
+  const saving = useSaveState()
+  /** いま開いている企画を、まだ端末に残せていないか。別の画面から戻ってきても、残せるまで言い続ける */
+  const saveFailed = run !== null && saving.unsaved.includes(unsavedRunKey(run.id))
+  /** 別のタブで直されていたので、いまの分を別の企画にしたか */
+  const [copied, setCopied] = useState(false)
   /** 画面の下に「保存できませんでした」の帯が開いているか */
-  const noticeBelow = useSaveState().notice !== null
+  const noticeBelow = saving.notice !== null
   const [notice, setNoticeText] = useState('')
   /** 説明が変わって外した「話の直し」。その知らせが出ている間だけ、押せば戻せる */
   const [dropped, setDropped] = useState<StoryFix | null>(null)
@@ -97,12 +102,13 @@ export function MvIdeaPage() {
     setFollow(null)
   }, [follow, detail])
 
-  // 空きができて書きかけが残せるようになったら、残せていなかった企画も入れる
-  const wasFailing = useRef(false)
+  // 残せていなかった企画が入ったとき・別のタブで企画が増えたり直されたりしたときに、一覧を新しくする
+  useEffect(() => { setRuns(listOpenable()) }, [saveFailed])
   useEffect(() => {
-    if (wasFailing.current && !draftFailed && saveFailed && run) commit(run)
-    wasFailing.current = draftFailed
-  })
+    const refresh = (e: StorageEvent) => { if (e.key === RUNS_KEY || e.key === null) setRuns(listOpenable()) }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
 
   const set = <K extends keyof MvDraft>(key: K, value: MvDraft[K]) => {
     if (key === 'videoModelId') { changeModel(String(value)); return }
@@ -110,14 +116,25 @@ export function MvIdeaPage() {
     setDraft((prev) => ({ ...prev, [key]: value }))
   }
 
-  /** 画面と端末の両方に反映する。残せなかったときは黙らない */
-  const commit = (next: MvRun): MvRun => {
-    const stamped = { ...withWords(next, words), updatedAt: new Date().toISOString() }
-    setRun(stamped)
-    setSaveFailed(!storeRun(stamped))
-    setRuns(listRuns())
-    return stamped
+  /**
+   * 画面と端末の両方に反映する。
+   * 別のタブで先に直されていたら、そちらを上書きしないで、いまの分を別の企画として残す。
+   * 残せなかったときは、saveRun が預かって知らせる。
+   */
+  const keep = (stamped: MvRun): { run: MvRun; saved: boolean } => {
+    const kept = saveRun(stamped)
+    setRun(kept.run)
+    if (kept.copied) setCopied(true)
+    setRuns(listOpenable())
+    // 書きかけも、いま画面に出ている企画のほうへ連れていく
+    if (kept.copied) setDraft((prev) => ({ ...prev, runId: kept.run.id, typing: withTyping(prev.typing, kept.run.id, typingOf(prev.typing, stamped.id)) }))
+    return kept
   }
+  const commit = (next: MvRun): MvRun => keep({ ...withWords(next, words), updatedAt: new Date().toISOString() }).run
+
+  /** ショット表の欄などに書きかけた内容 */
+  const typing = typingOf(draft.typing, run?.id)
+  const setTyping = (change: Partial<Typing>) => { if (run) setDraft((prev) => ({ ...prev, typing: withTyping(prev.typing, run.id, change) })) }
 
   const resetEditing = (d: MvPlanDetail | null = null) => {
     setUndo([])
@@ -140,6 +157,7 @@ export function MvIdeaPage() {
   /** 出した3案を、画面と端末に入れる。出せたら true */
   const put = (input: MvIdeaInput, result: MvRun['result'], songId: string | null, reuse: MvRun | null) => {
     const used = result.input ?? input
+    setCopied(false)
     const next = commit(reuse ? { ...reuse, input: used, result, edited: false, turns: {} } : createRun(used, result, songId))
     resetEditing(result.detail ?? null)
     setFixOpen(false)
@@ -184,12 +202,9 @@ export function MvIdeaPage() {
     if (run && detail) {
       const mine = Object.fromEntries(Object.entries(detail.words ?? {}).filter(([ja]) => !remove.includes(ja)))
       const stamped = { ...run, updatedAt: new Date().toISOString(), result: { ...run.result, detail: refreshDetail(detail, { words: { ...next, ...mine, ...safe } }) } }
-      setRun(stamped)
       // 企画も残せなかったときは、その知らせが画面に出る。同じことを2回は言わない
-      const kept = storeRun(stamped)
-      setSaveFailed(!kept)
-      setRuns(listRuns())
-      if (!saved && kept) return '全部のカットに入れました。ただし、次の曲のために残すことはできませんでした。'
+      const kept = keep(stamped)
+      if (!saved && kept.saved) return '全部のカットに入れました。ただし、次の曲のために残すことはできませんでした。'
     }
     if (names.size > 0) return `「${[...names].join('」「')}」は、人や作品の名前なので外しました。`
     return Object.keys(add).length > 0 ? '全部のカットに入れました。' : '消しました。'
@@ -331,11 +346,12 @@ export function MvIdeaPage() {
     setNotice('')
     if (song.id === draft.songId) { setDraft((prev) => withSong(prev, song)); return }
     // 前にこの曲で作った企画があれば、その続きから始める
-    const latest = latestRunOf(song.id)
+    const latest = openLatestOf(song.id)
     const before = latest && withWords(latest, words)
     setFixOpen(false)
-    setDraft((prev) => withSong(before ? toDraft(before.input, song.id, before.id) : prev, song))
+    setDraft((prev) => ({ ...withSong(before ? toDraft(before.input, song.id, before.id) : prev, song), typing: prev.typing }))
     setRun(before)
+    setCopied(false)
     resetEditing(before?.result.detail ?? null)
     if (before) setNotice('前にこの曲で作った企画の、続きから開きました。')
   }
@@ -349,7 +365,8 @@ export function MvIdeaPage() {
     setNotice('')
     setFixOpen(false)
     setRun(next)
-    setDraft(toDraft(next.input, next.songId, next.id))
+    setCopied(false)
+    setDraft((prev) => ({ ...toDraft(next.input, next.songId, next.id), typing: prev.typing }))
     resetEditing(next.result.detail ?? null)
     if (next.result.detail) revealPlan()
     else revealConcepts()
@@ -357,12 +374,11 @@ export function MvIdeaPage() {
 
   const removeRun = (r: MvRunSummary) => {
     if (!window.confirm(`「${r.conceptTitle}」を消します。元に戻せません。よろしいですか？`)) return
-    deleteRun(r.id)
+    discardRun(r.id)
+    setDraft((prev) => ({ ...prev, typing: withTyping(prev.typing, r.id, { shots: {}, look: {}, words: {} }) }))
+    // 空きができたので、保存できていなかった企画と書きかけを、もう一度残す
     retrySaves()
-    // 空きができたので、保存できていなかった企画をもう一度残す
-    if (saveFailed && run && run.id !== r.id) commit(run)
-    else setSaveFailed(false)
-    setRuns(listRuns())
+    setRuns(listOpenable())
     if (run?.id === r.id) {
       setRun(null)
       setDraft((prev) => ({ ...prev, runId: null }))
@@ -372,8 +388,12 @@ export function MvIdeaPage() {
 
   const startOver = () => {
     if (!window.confirm('入力欄を空にして、最初から書きます。作った企画は「前に作った企画」に残ります。よろしいですか？')) return
+    const { typing: half } = draft
     clear()
+    // 作った企画は残るので、そのショット表に書きかけた内容も残す
+    if (Object.keys(half).length > 0) setDraft((prev) => ({ ...prev, typing: half }))
     setFixOpen(false)
+    setCopied(false)
     setRun(null)
     setErrors([])
     setNotice('')
@@ -423,6 +443,11 @@ export function MvIdeaPage() {
           {saveFailed && (
             <Notice tone="warn">
               <p><strong>この企画は、まだ保存できていません。</strong>{detail ? 'ショット表の下の「ファイルに残す」で書き出すか、' : ''}「前に作った企画」のいらないものを消すと、保存できるようになります。</p>
+            </Notice>
+          )}
+          {copied && (
+            <Notice tone="warn">
+              <p><strong>別のタブで、この企画が先に直されていました。</strong>そちらの直しは「前に作った企画」に残してあります。いま画面に出ているほうは、別の企画として残しました。いらないほうは、「前に作った企画」から消せます。</p>
             </Notice>
           )}
           {notice && (
@@ -507,7 +532,7 @@ export function MvIdeaPage() {
           onOpenAll={(all) => setOpenSections(new Set(all ? detail.timeline.map((b) => b.label) : []))}
           onModel={changeModel}
           onConsistency={(consistency) => edit({ consistency }, '全部のカットに反映しました')}
-          onFit={fit} words={words} onWords={saveWords}
+          onFit={fit} words={words} onWords={saveWords} typing={typing} onTyping={setTyping}
         /></div>
       )}
 

@@ -5,6 +5,7 @@ import { cn } from '@/core/ui/cn'
 import { CopyButton, Field } from '../../ui'
 import { castOfShot, MAX_CUT_SEC, MIN_CUT_SEC, readCast, type Cast, type CastPerson, type ShotText } from '../lib/edit'
 import { CAMERA_MOVES, COMPOSITIONS } from '../lib/phrases'
+import { differ, hasTyping, restore, type Typed } from '../lib/typing'
 import { formatSec, shotSeconds, type MvShot } from '../lib/types'
 import { accentText, buttonClass, fieldClass, primaryClass, PromptText } from './common'
 
@@ -25,15 +26,26 @@ const COMPOSITION_LIST: string[] = Object.values(COMPOSITIONS).map((c) => c.ja)
 const CAMERA_LIST: string[] = Object.values(CAMERA_MOVES).map((c) => c.ja)
 const withCurrent = (list: string[], now: string) => (list.includes(now) || !now ? list : [now, ...list])
 
-function TextForm({ shot, people, onSave, onClose }: { shot: MvShot; people: CastPerson[]; onSave: (t: Partial<ShotText>, cast?: Cast) => void; onClose: () => void }) {
-  const [form, setForm] = useState<ShotText>({
-    scene: shot.scene, composition: shot.composition, cameraMove: shot.cameraMove,
-    acting: shot.acting ?? '', endState: shot.endState ?? '', lyricText: shot.lyricText ?? '',
-  })
-  const set = (key: keyof ShotText, value: string) => setForm((f) => ({ ...f, [key]: value }))
+/** 「文を直す」の欄の、いま企画に入っている文。cast は、自分で選び直していないとき空 */
+const savedText = (shot: MvShot) => ({
+  scene: shot.scene, composition: shot.composition, cameraMove: shot.cameraMove,
+  acting: shot.acting ?? '', endState: shot.endState ?? '', lyricText: shot.lyricText ?? '', cast: '',
+})
+
+function TextForm({ shot, people, typed, onTyped, onSave, onClose }: {
+  shot: MvShot
+  people: CastPerson[]
+  /** 書きかけて、まだ反映していない内容 */
+  typed: Typed | undefined
+  onTyped: (t: Typed) => void
+  onSave: (t: Partial<ShotText>, cast?: Cast) => void
+  onClose: () => void
+}) {
+  const saved = savedText(shot)
+  const { cast: chosen, ...form } = restore(saved, typed)
+  const set = (key: keyof ReturnType<typeof savedText>, value: string) => onTyped(differ(saved, { ...form, cast: chosen, [key]: value }))
   /** 自分で選んだ「出る人」。選ぶまでは、場面の文から読む */
-  const [picked, setPicked] = useState<Cast | null>(null)
-  const cast = picked ?? (form.scene !== shot.scene ? readCast(form.scene, people) : null) ?? castOfShot(shot)
+  const cast = (chosen as Cast | '') || (form.scene !== shot.scene ? readCast(form.scene, people) : null) || castOfShot(shot)
   const others = people.filter((p) => p.id === 'other').map((p) => p.name)
   const castList: [Cast, string][] = [
     ['none', 'だれも出ない'],
@@ -47,6 +59,8 @@ function TextForm({ shot, people, onSave, onClose }: { shot: MvShot; people: Cas
       className="space-y-3 rounded-lg border border-border p-3"
       onSubmit={(e) => {
         e.preventDefault()
+        // 先に書きかけを空にする。あとにすると、企画を別に分けて残したとき、分けた先に書きかけが残る
+        onTyped({})
         // 場面を空にすると何を撮るか分からなくなるので、空なら元の文のままにする
         onSave({ ...form, scene: form.scene.trim() || shot.scene, acting: form.acting?.trim() || undefined, endState: form.endState?.trim() || undefined, lyricText: form.lyricText?.trim() || undefined }, people.length > 0 ? cast : undefined)
         onClose()
@@ -57,7 +71,7 @@ function TextForm({ shot, people, onSave, onClose }: { shot: MvShot; people: Cas
       </Field>
       {people.length > 0 && (
         <Field label="このカットに出る人" hint="場面の文から自動で選びます。ちがうときは選び直してください">
-          <select className={fieldClass} value={cast} onChange={(e) => setPicked(e.target.value as Cast)}>
+          <select className={fieldClass} value={cast} onChange={(e) => set('cast', e.target.value)}>
             {castList.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </Field>
@@ -88,14 +102,14 @@ function TextForm({ shot, people, onSave, onClose }: { shot: MvShot; people: Cas
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={cn(primaryClass, 'text-[13px]')}>この内容にする</button>
-        <button type="button" className={buttonClass} onClick={onClose}>やめる</button>
+        <button type="button" className={buttonClass} onClick={() => { onTyped({}); onClose() }}>やめる</button>
       </div>
     </form>
   )
 }
 
 export function ShotRow({
-  shot, open, lang, first, last, only, onToggle, actions, limit, people,
+  shot, open, lang, first, last, only, onToggle, actions, limit, people, typed, onTyped,
 }: {
   shot: MvShot
   open: boolean
@@ -109,8 +123,13 @@ export function ShotRow({
   /** 選んだ動画AIが1回で作れる長さ。動画AIを使わない企画では null */
   limit: { sec: number; name: string } | null
   people: CastPerson[]
+  /** 「文を直す」に書きかけた内容 */
+  typed: Typed | undefined
+  onTyped: (t: Typed) => void
 }) {
-  const [editing, setEditing] = useState(false)
+  // カットを閉じても、別の画面へ移っても、書きかけは残る。戻ってきたら、欄を開いた形から始める
+  const half = hasTyping(savedText(shot), typed)
+  const [editing, setEditing] = useState(half)
   const sec = shotSeconds(shot)
   const image = lang === 'ja' ? shot.imagePromptJa ?? shot.imagePrompt : shot.imagePrompt
   const video = lang === 'ja' ? shot.videoPromptJa ?? shot.videoPrompt : shot.videoPrompt
@@ -128,6 +147,7 @@ export function ShotRow({
           {formatSec(shot.startSec)}・{sec}秒
         </span>
         <span className="min-w-0 flex-1 text-[13px] leading-relaxed">
+          {half && <span className="mr-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-800 dark:text-amber-300">書きかけ</span>}
           {peak && <span className={cn('mr-1.5 rounded bg-primary/15 px-1.5 py-0.5 text-[10.5px] font-bold', accentText)}>見せ場</span>}
           {shot.singing && <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-bold"><Mic className="h-2.5 w-2.5" />歌う</span>}
           {shot.scene.replace(/^見せ場: ?/, '')}
@@ -158,7 +178,7 @@ export function ShotRow({
             </div>
           )}
 
-          {editing && <TextForm key={shot.scene} shot={shot} people={people} onSave={(t, cast) => actions.text(shot.id, t, cast)} onClose={() => setEditing(false)} />}
+          {editing && <TextForm shot={shot} people={people} typed={typed} onTyped={onTyped} onSave={(t, cast) => actions.text(shot.id, t, cast)} onClose={() => setEditing(false)} />}
 
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px] leading-relaxed">
             {facts.filter(([, v]) => v?.trim()).map(([k, v]) => (

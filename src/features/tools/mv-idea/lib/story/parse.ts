@@ -380,7 +380,8 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
         p += gapWord.length
         break
       }
-      const whole = !/^通り(がか|すが|か)/.test(src.slice(p)) && (EXTRA_NOUNS.some((w) => src.startsWith(w, p)) || (/[にへで]$/.test(src.slice(0, p)) && /^(取り残された|捨てられた|忘れられた)/.test(src.slice(p))) || NO_WORDS.some((w) => src.startsWith(w, p))) ? undefined : WHOLE_MODS.find((w) => src.startsWith(w, p) && (!PERSON_ONLY.test(w) || personAt(p + w.length)))
+      // 「子ども用のいす」。座るのは子どもではなく、いすの種類
+      const whole = !/^通り(がか|すが|か)/.test(src.slice(p)) && (EXTRA_NOUNS.some((w) => src.startsWith(w, p) && !src.startsWith('用の', p + w.length)) || (/[にへで]$/.test(src.slice(0, p)) && /^(取り残された|捨てられた|忘れられた)/.test(src.slice(p))) || NO_WORDS.some((w) => src.startsWith(w, p))) ? undefined : WHOLE_MODS.find((w) => src.startsWith(w, p) && (!PERSON_ONLY.test(w) || personAt(p + w.length)))
       if (whole && /[一-龯ァ-ヴぁ-んA-Za-z]/.test(src[p + whole.length] ?? '') && !(whole.endsWith('た') && (!startsNoun(p + whole.length) || /^(とき|時|あと|後|ところ|こと|の)/.test(src.slice(p + whole.length))))) { mods.push(whole); p += whole.length; continue }
       const adj = src.slice(p).match(ADJ_WORD)?.[0]
       if (adj && (startsNoun(p + adj.length) || KANA_NOUN.test(src.slice(p + adj.length)))) { mods.push(adj); p += adj.length; continue }

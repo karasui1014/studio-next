@@ -8,6 +8,7 @@ import { makeGenerationsText } from '../lib/export'
 import { makeImagePromptsText } from '../lib/handoff'
 import { formatSec, type MvGeneration, type MvPlanDetail, type MvShot } from '../lib/types'
 import { cutLimit } from '../lib/prompts'
+import type { Typed, Typing } from '../lib/typing'
 import { accentText, buttonClass, Notice, PromptText } from './common'
 import { ShotRow, type Lang, type ShotActions } from './ShotRow'
 
@@ -43,7 +44,7 @@ function GenerationCard({
 }
 
 export function ShotTable({
-  detail, lang, actions, openShots, openSections, onToggleShot, onToggleSection,
+  detail, lang, actions, openShots, openSections, onToggleShot, onToggleSection, typing, onTyped,
 }: {
   detail: MvPlanDetail
   lang: Lang
@@ -52,6 +53,9 @@ export function ShotTable({
   openSections: ReadonlySet<string>
   onToggleShot: (id: string) => void
   onToggleSection: (label: string) => void
+  /** カットごとの書きかけ */
+  typing: Typing['shots']
+  onTyped: (id: string, typed: Typed) => void
 }) {
   const [hint] = useState(() => detail.approach === 'still-anime')
   const generations = detail.generations ?? []
@@ -63,6 +67,7 @@ export function ShotTable({
     <ShotRow
       key={s.id} shot={s} lang={lang} open={openShots.has(s.id)} onToggle={() => onToggleShot(s.id)}
       first={s.no === 1} last={s.no === total} only={total === 1} actions={actions} limit={limit} people={people}
+      typed={typing[s.id]} onTyped={(t) => onTyped(s.id, t)}
     />
   )
 

@@ -7,6 +7,7 @@ import { lengthGap, sectionDrift } from '../lib/edit'
 import { untranslatedIn } from '../lib/english'
 import type { OwnWords } from '../lib/ownWords'
 import type { MvRun } from '../lib/runs'
+import { withShotTyping, type Typing } from '../lib/typing'
 import { formatSec, type MvConsistency, type MvPlanDetail } from '../lib/types'
 import { Bullets, buttonClass, fieldClass, Fold, Notice, PromptText } from './common'
 import { ConsistencyPanel } from './ConsistencyPanel'
@@ -20,7 +21,7 @@ const ROLE: Record<string, string> = { character: '人物', place: '場所', pro
 
 /** 選んだ案の、ショット表とその先 */
 export function PlanView({
-  run, detail, headingRef, modelId, actions, openShots, openSections, onToggleShot, onToggleSection, onOpenAll, onModel, onConsistency, onFit, words, onWords,
+  run, detail, headingRef, modelId, actions, openShots, openSections, onToggleShot, onToggleSection, onOpenAll, onModel, onConsistency, onFit, words, onWords, typing, onTyping,
 }: {
   run: MvRun
   detail: MvPlanDetail
@@ -38,6 +39,9 @@ export function PlanView({
   /** この端末に残してある、自分で入れた英語 */
   words: OwnWords
   onWords: (add: OwnWords, remove: string[]) => string
+  /** 欄に書きかけて、まだ反映していない内容 */
+  typing: Typing
+  onTyping: (change: Partial<Typing>) => void
 }) {
   const [lang, setLang] = useState<Lang>('en')
   const generations = detail.generations ?? []
@@ -112,7 +116,7 @@ export function PlanView({
       {!still && <ModelTable selectedId={modelId} onPick={onModel} />}
 
       {/* 日本語版をコピーする人には、関係のない知らせ */}
-      {lang === 'en' && <EnglishWords left={leftover} used={detail.words ?? {}} all={words} onSave={onWords} />}
+      {lang === 'en' && <EnglishWords left={leftover} used={detail.words ?? {}} all={words} onSave={onWords} typed={typing.words} onTyped={(t) => onTyping({ words: t })} />}
 
       {references.length > 0 && (
         <Fold title={`先に作る参照画像（${references.length}枚）`} note={references.map((r) => r.name).join('・')}>
@@ -131,14 +135,15 @@ export function PlanView({
         </Fold>
       )}
 
-      <ConsistencyPanel value={detail.consistency} hasPeople={detail.consistency.characters !== '人物なし'} onApply={onConsistency} />
+      <ConsistencyPanel value={detail.consistency} hasPeople={detail.consistency.characters !== '人物なし'} onApply={onConsistency} typed={typing.look} onTyped={(look) => onTyping({ look })} />
 
       <div>
         <div className="mb-2 flex min-h-[44px] flex-wrap items-center gap-2">
           <h3 className="text-[14px] font-bold">ショット表</h3>
           <button type="button" className={cn(buttonClass, 'ml-auto')} onClick={() => onOpenAll(!allOpen)}>{allOpen ? '全部たたむ' : '全部ひらく'}</button>
         </div>
-        <ShotTable detail={detail} lang={lang} actions={actions} openShots={openShots} openSections={openSections} onToggleShot={onToggleShot} onToggleSection={onToggleSection} />
+        <ShotTable detail={detail} lang={lang} actions={actions} openShots={openShots} openSections={openSections} onToggleShot={onToggleShot} onToggleSection={onToggleSection}
+          typing={typing.shots} onTyped={(id, t) => onTyping({ shots: withShotTyping(typing, id, t) })} />
       </div>
 
       <div>

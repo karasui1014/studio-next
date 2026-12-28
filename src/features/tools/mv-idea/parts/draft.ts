@@ -1,5 +1,6 @@
 import type { Song } from '@/core/storage/songs'
 import { STORY_FIELDS, hasFix, type StoryField, type StoryFix } from '../lib/story/fix'
+import type { TypingBook } from '../lib/typing'
 import { createEmptyInput, MAX_INPUT_LENGTHS, sanitizeInput, type MvIdeaInput } from '../lib/types'
 
 /** 入力欄の中身。useDraft に入れるので、すべての項目に初めの値を持たせる */
@@ -13,6 +14,8 @@ export interface MvDraft extends MvIdeaInput {
   storyFix: StoryFix
   /** 「直す」の欄に書きかけた内容。開いている企画のものだけを使う */
   fixing: { runId: string; now: Record<StoryField, string>; off: string[] } | null
+  /** ショット表の欄などに書きかけた内容。企画ごとに持つ */
+  typing: TypingBook
   /** 曲一覧から読み込んだ曲 */
   songId: string | null
   /** いま開いている企画。戻ってきたときに続きを出すため */
@@ -22,7 +25,7 @@ export interface MvDraft extends MvIdeaInput {
 export function createDraft(): MvDraft {
   return {
     ...createEmptyInput(),
-    videoModelId: '', motifOff: [], motifOn: [], timedLyrics: '', shortsSec: 60, storyFix: {}, fixing: null, songId: null, runId: null,
+    videoModelId: '', motifOff: [], motifOn: [], timedLyrics: '', shortsSec: 60, storyFix: {}, fixing: null, typing: {}, songId: null, runId: null,
   }
 }
 
@@ -40,7 +43,7 @@ export function toDraft(input: MvIdeaInput, songId: string | null, runId: string
 
 /** 入力欄から、企画に使う入力だけを取り出す */
 export function toInput(draft: MvDraft): MvIdeaInput {
-  const { songId: _s, runId: _r, fixing: _f, ...input } = draft
+  const { songId: _s, runId: _r, fixing: _f, typing: _t, ...input } = draft
   return sanitizeInput(input)
 }
 

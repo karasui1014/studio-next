@@ -35,7 +35,7 @@ export function RunList({
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold leading-snug">{r.conceptTitle}</p>
                 <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
-                  {r.songTitle || '曲名なし'}・{r.cuts > 0 ? `ショット表 ${r.cuts}カット${r.edited ? '（直しあり）' : ''}` : '3案まで'}・{formatJst(r.updatedAt).replace('（日本時間）', '')}
+                  {r.unsaved && <span className="font-semibold text-amber-700 dark:text-amber-400">未保存・</span>}{r.songTitle || '曲名なし'}・{r.cuts > 0 ? `ショット表 ${r.cuts}カット${r.edited ? '（直しあり）' : ''}` : '3案まで'}・{formatJst(r.updatedAt).replace('（日本時間）', '')}
                 </p>
               </div>
               {r.id === currentId ? (
