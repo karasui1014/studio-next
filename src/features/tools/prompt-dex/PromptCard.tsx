@@ -19,8 +19,9 @@ export interface CardActions {
   onOpen: (id: string | null) => void
   /** 近い見本へ移る */
   onJump: (id: string) => void
-  onCopyToEdit: (entry: PromptEntry) => void
-  onEdit: (entry: PromptEntry) => void
+  /** 直せる欄に入れる。差し替えている途中なら、差し替えたあとの文を入れる */
+  onCopyToEdit: (entry: PromptEntry, swap: Swap) => void
+  onEdit: (entry: PromptEntry, swap: Swap) => void
   onDelete: (entry: PromptEntry) => void
   onSaveSwap: (entry: PromptEntry, swapped: Swapped) => void
   onCompare: (style: string) => void
@@ -91,7 +92,7 @@ export function PromptCard({
       </div>
 
       {open ? (
-        <Detail entry={entry} entries={entries} songId={songId} actions={actions} />
+        <Detail key={`${entry.id}-${entry.updatedAt}`} entry={entry} entries={entries} songId={songId} actions={actions} />
       ) : (
         <p className="mt-2.5 line-clamp-2 break-words text-[12.5px] leading-relaxed text-muted-foreground">
           {entry.prompt}
@@ -247,11 +248,11 @@ function Detail({ entry, entries, songId, actions }: {
 
         <div className="flex flex-wrap gap-2">
           {entry.source === 'builtin' ? (
-            <ActionButton onClick={() => actions.onCopyToEdit(entry)}>写して自分用に直す</ActionButton>
+            <ActionButton onClick={() => actions.onCopyToEdit(entry, swap)}>写して自分用に直す</ActionButton>
           ) : (
             <>
-              <ActionButton onClick={() => actions.onEdit(entry)}>編集する</ActionButton>
-              <ActionButton onClick={() => actions.onCopyToEdit(entry)}>写してもう1つ作る</ActionButton>
+              <ActionButton onClick={() => actions.onEdit(entry, swap)}>編集する</ActionButton>
+              <ActionButton onClick={() => actions.onCopyToEdit(entry, swap)}>写してもう1つ作る</ActionButton>
               <ActionButton tone="danger" onClick={() => setDeleting(true)}>削除する</ActionButton>
             </>
           )}

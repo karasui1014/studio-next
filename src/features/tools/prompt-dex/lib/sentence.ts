@@ -73,12 +73,21 @@ const EITHER = /男女(?:の|ボーカル)?(?:どちら|どっち|いずれ)で�
 
 /** 打ち消し。「静かなくらし」「ピアノがないと寂しい」を打ち消しと読まないよう、続きも見る */
 const NOT = new RegExp(
-  '^(?:ボーカル|の声|声|の音|感|系|っぽさ)?(?:な|い|の)?(?:感じ|曲|歌|の)?(?:は|が|を|も|に|で|く|し|とか)?(?:'
-  + '(?:では|じゃあ?|で)な(?:い|く)|な(?:い(?!と)|くて|く$|さそう)|なし(?!っ)|無し|無い|抜き|レス|以外|いらない|要らない|いりません|入れない|入れず|使わない|使わず|入って(?:い)?ない|(?:は|が)?(?:苦手|嫌い|嫌だ|嫌$|避けたい|避けて|やめて|ng))',
+  '^(?:ボーカル|の声|声|の音|感|系|っぽさ)?(?:な|い|の)?(?:感じ|曲|歌|の)?(?:は|が|を|も|に|で|く|し|とか)?(?:一切|いっさい|全く|まったく|全然|ぜんぜん|なるべく|できるだけ)?(?:'
+  + '(?:では|じゃあ?|で)な(?:い|く)|な(?:い(?!と)|くて|く$|さそう)|なし(?!っ)|無し|無い|抜き|レス|以外|いらない|要らない|いりません|入れない|入れず|使わない|使わず|入って(?:い)?ない|(?:入ら|鳴ら|鳴らさ|弾か|叩か|出てこ|出て来|(?:入れ|使い|聴き|聞き)たく|(?:入れ|使って|入って)(?:て)?ほしく)(?:ない(?!と)|ず)|(?:は|が)?(?:苦手|嫌い|嫌だ|嫌$|避けたい|避けて|やめて|ng))',
 )
 const COMPARED = /^(?:の声|ボーカル|の曲|の歌|な曲)?より(?:も)?(?!の)/
 /** 「ドラムは控えめ」「激しすぎない」。少しならよいとも読めるので、ほしいとも要らないとも決めない */
 const SOFT = /^(?:は|が|を)?(?:控えめ|控え目|少なめ|少な目|弱め|ひかえめ)|^(?:に|く|が)?(?:なり|し)?(?:すぎ|過ぎ)(?:ない|ず|なく)/
+
+/**
+ * 「ピアノもギターも使わない」「ドラムとベースは入れない」。打ち消しは、並べた言葉の全部にかかる。
+ * 「ピアノとギターなし」は「ピアノと、ギターなし」とも読めるので、「と」は後ろに助詞があるときだけにする。
+ */
+function sharesNot(link: string, not: string): boolean {
+  if (link === 'も') return not.startsWith('も')
+  return link === 'や' || link === 'とか' || (link === 'と' && /^[はがをも]/.test(not))
+}
 
 /** 人を指す言葉。声の話か、歌に出てくる人の話かを、続きで見分ける */
 const PERSON = new Set(['女性', '女ノ人', '女ノ子', '女子', '女', '男性', '男ノ人', '男ノ子', '男子', '男'])
@@ -147,6 +156,8 @@ export function readSentence(token: string, vocabulary: Vocabulary[], withPlace 
     out.words.push({ word: `${hit[1] ?? hit[2]}${about ? '前後' : 'BPM'}`, shown: sliceOf(m, hit.index, hit.index + hit[0].length) })
   }
   const flows = flowRanges(m, withPlace)
+  /** ほしい言葉として読んだ所。あとの打ち消しが、並べた前の言葉にもかかることがある */
+  const wanted: { from: number; to: number; picked: PickedWord }[] = []
 
   for (let at = 0; at < size;) {
     if (isUsed(at)) { at += 1; continue }
@@ -162,7 +173,20 @@ export function readSentence(token: string, vocabulary: Vocabulary[], withPlace 
     // 「祖母」の「母」、「港町」の「港」を拾ったときは、つながった言葉の全体を使ったことにする
     const [from, to] = compoundAt(m, at, end)
     use(from, to)
+    const [had, hadNot] = [out.words.length, out.excluded.length]
     judge(m, from, to, hit.word, out, use, flows)
+    if (out.words.length > had) wanted.push({ from, to, picked: out.words[out.words.length - 1] })
+    if (out.excluded.length > hadNot) {
+      const not = m.plain.slice(to)
+      let start = from
+      for (let last = wanted.pop(); last && sharesNot(m.plain.slice(last.to, start), not); last = wanted.pop()) {
+        const { picked } = last
+        out.words = out.words.filter((w) => w !== picked)
+        out.excluded.push(picked)
+        use(last.to, start)
+        start = last.from
+      }
+    }
     at = to
   }
 

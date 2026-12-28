@@ -66,6 +66,8 @@ export interface SearchTerm {
   bpm?: number
   /** その数字から、どこまで離れてよいか */
   bpmGap?: number
+  /** 「BPM170〜190」「BPM170以上」。この間の速さなら、どれでもよい */
+  bpmRange?: readonly [number, number]
   /** 文の中に書いてあったままの形（切なく） */
   shown?: string
 }
@@ -111,7 +113,9 @@ function altHits(f: Field, alt: string): boolean {
 /** この言葉が当たった所の重みの最大。当たらなければ 0 */
 function termScore(entry: PromptEntry, term: SearchTerm): number {
   let best = 0
-  if (term.bpm !== undefined && entry.bpmNumber !== undefined) {
+  if (term.bpmRange && entry.bpmNumber !== undefined) {
+    if (entry.bpmNumber >= term.bpmRange[0] && entry.bpmNumber <= term.bpmRange[1]) best = 6
+  } else if (term.bpm !== undefined && entry.bpmNumber !== undefined) {
     const gap = Math.abs(entry.bpmNumber - term.bpm)
     const allowed = term.bpmGap ?? 5
     if (gap <= allowed) best = 6 - gap / allowed
@@ -134,6 +138,40 @@ function toTerm(token: string): SearchTerm {
   const alts = [...new Set([normalizeAlt(token), ...synonymsOf(token).map(normalizeAlt)])].filter(Boolean)
   const bpm = number ? Number(number[1]) : undefined
   return bpm !== undefined && bpm >= 40 && bpm <= 240 ? { label: token, alts, bpm, bpmGap: /前後|クライ/.test(key) ? 12 : 5 } : { label: token, alts }
+}
+
+const SLOWEST = 40
+const FASTEST = 240
+const RANGE = /(?<pre>^|\D)(?<head>(?:bpm|テンポ)\s*[:は]?\s*)?(?<low>\d{2,3})\s*(?<mid>bpm)?\s*(?:(?:[~〜–—-]|から)\s*(?:bpm)?\s*(?<high>\d{2,3})(?!\d|年|s|'s|代|人|秒|分|小節|字)\s*(?<tail>bpm)?(?:\s*(?:くらい|ぐらい|の間))?|(?<side>台|以上|以下|未満|より(?:も)?(?:速い|早い|上|遅い|下)))/gi
+
+/**
+ * 「BPM170〜190」「BPM170以上」「BPM120台」のような、幅のある速さ。
+ * 数字を1つだけ読むと、185 の見本が黙って外れていた。
+ */
+function takeRanges(text: string): { rest: string; terms: SearchTerm[] } {
+  const terms: SearchTerm[] = []
+  const source = text.normalize('NFKC')
+  const rest = source.replace(RANGE, (all: string, ...args: unknown[]) => {
+    const g = args[args.length - 1] as Record<string, string | undefined>
+    const low = Number(g.low)
+    const high = Number(g.high)
+    // 「80〜90年代」のような、速さではない数字と取りちがえない
+    const named = Boolean(g.head || g.mid || g.tail)
+    const pre = g.pre ?? ''
+    const shown = all.slice(pre.length).trim()
+    const alone = source.trim() === shown
+    if ((!named && !alone) || low < SLOWEST || low > FASTEST) return all
+    let range: [number, number]
+    if (g.side === undefined) {
+      if (high < low || high > FASTEST) return all
+      range = [low, high]
+    } else if (g.side === '台') range = [low - (low % 10), low - (low % 10) + 9]
+    else if (/以上|速|早|上/.test(g.side)) range = [g.side === '以上' ? low : low + 1, FASTEST]
+    else range = [SLOWEST, g.side === '以下' ? low : low - 1]
+    terms.push({ label: shown, shown, alts: [squash(shown)], bpm: low, bpmRange: range })
+    return `${pre} `
+  })
+  return { rest: terms.length > 0 ? rest : text, terms }
 }
 
 const hitsAny = (entries: PromptEntry[], term: SearchTerm) => entries.some((e) => termScore(e, term) > 0)
@@ -203,7 +241,8 @@ export function parseKeyword(keyword: string, entries: PromptEntry[] = BUILTIN_P
 
 function parse(keyword: string, entries: PromptEntry[]): ParsedKeyword {
   const vocabulary = vocabularyOf(entries)
-  const { rest, asides } = takeNames(fixSabishii(keyword), (text) => readSentence(text, vocabulary).words.length > 0)
+  const ranges = takeRanges(fixSabishii(keyword))
+  const { rest, asides } = takeNames(ranges.rest, (text) => readSentence(text, vocabulary).words.length > 0)
   const withPlace = talksOfPlace(rest)
   const tokens = tokenize(rest)
   const meaningful = tokens.filter((t) => !FILLER.has(squash(t)))
@@ -213,7 +252,8 @@ function parse(keyword: string, entries: PromptEntry[]): ParsedKeyword {
   /** 読めなかった言葉。ほかに文として読めた所があれば、条件にはしないで「使わなかった」と伝える */
   const unknown: { term: SearchTerm; asides: Aside[] }[] = []
   let picked = asides.length > 0
-  for (const token of meaningful.length > 0 ? meaningful : asides.length > 0 ? [] : tokens) {
+  for (const term of ranges.terms) groups.push({ words: [term] })
+  for (const token of meaningful.length > 0 ? meaningful : asides.length > 0 || groups.length > 0 ? [] : tokens) {
     const whole = toTerm(token)
     const found = hits(whole)
     // 見本の札や言い換え表にある言葉と、英語だけの言葉は、分けずにそのまま探す

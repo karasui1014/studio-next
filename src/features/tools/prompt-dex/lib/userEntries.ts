@@ -1,5 +1,6 @@
 import { fitTips } from './advice'
 import { readBpm, readVocal } from './readStyle'
+import { applySwap, describeSwap, type Swap } from './swap'
 import {
   bpmToBand, createEmptyEntryInput, normalizeEntry, PROMPT_DEX_SCHEMA_VERSION, UNSORTED_GENRE, VOCAL_OPTIONS,
   type PromptEntry,
@@ -181,8 +182,14 @@ export function fillFromPrompt(entry: PromptEntry): PromptEntry {
   }
 }
 
-/** 見本を写して、直せる入力欄にする */
-export function formFromSample(entry: PromptEntry): EntryForm {
+/**
+ * 見本を写して、直せる入力欄にする。
+ * 速さ・声・楽器を差し替えている途中なら、画面に見えている差し替えたあとの文を入れる
+ * （前は差し替える前の文が入り、直したことが黙って消えていた）。
+ */
+export function formFromSample(entry: PromptEntry, swap: Swap = {}): EntryForm {
+  const swapped = applySwap(entry, swap)
+  if (swapped.changes.length > 0) return { ...formFromEntry(swapped.entry), ...describeSwap(entry, swapped) }
   return { ...formFromEntry(entry), title: `${entry.title}（自分用）` }
 }
 

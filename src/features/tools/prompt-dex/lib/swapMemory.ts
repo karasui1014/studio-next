@@ -8,11 +8,11 @@ import { BPM_MAX, BPM_MIN, SWAP_VOICE_LABELS, type Swap } from './swap'
  */
 const KEY = 'studio-next:prompt-dex:last-swap'
 
-const isEmpty = (swap: Swap) => !swap.bpm && !swap.voice && !swap.instrument?.to
+export const isEmptySwap = (swap: Swap) => !swap.bpm && !swap.voice && !swap.instrument?.to
 
 export function rememberSwap(id: string, swap: Swap): void {
   try {
-    if (isEmpty(swap)) sessionStorage.removeItem(KEY)
+    if (isEmptySwap(swap)) sessionStorage.removeItem(KEY)
     else sessionStorage.setItem(KEY, JSON.stringify({ id, swap }))
   } catch {
     /* 覚えられなくても使える */
@@ -23,17 +23,22 @@ export function rememberSwap(id: string, swap: Swap): void {
 export function recallSwap(id: string): Swap {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { id?: unknown; swap?: Record<string, unknown> } | null
-    if (saved?.id !== id || typeof saved.swap !== 'object' || saved.swap === null) return {}
-    const { bpm, voice, instrument } = saved.swap
-    const pair = instrument as { from?: unknown; to?: unknown } | null | undefined
-    return {
-      ...(typeof bpm === 'number' && bpm >= BPM_MIN && bpm <= BPM_MAX ? { bpm } : {}),
-      ...(typeof voice === 'string' && Object.hasOwn(SWAP_VOICE_LABELS, voice) ? { voice: voice as Swap['voice'] } : {}),
-      ...(typeof pair?.to === 'string' && (pair.from === null || typeof pair.from === 'string')
-        ? { instrument: { from: pair.from, to: pair.to } }
-        : {}),
-    }
+    return saved?.id === id ? readSwap(saved.swap) : {}
   } catch {
     return {}
+  }
+}
+
+/** 覚えておいた差し替えを読む。知らない値は捨てる */
+export function readSwap(saved: unknown): Swap {
+  if (typeof saved !== 'object' || saved === null) return {}
+  const { bpm, voice, instrument } = saved as Record<string, unknown>
+  const pair = instrument as { from?: unknown; to?: unknown } | null | undefined
+  return {
+    ...(typeof bpm === 'number' && bpm >= BPM_MIN && bpm <= BPM_MAX ? { bpm } : {}),
+    ...(typeof voice === 'string' && Object.hasOwn(SWAP_VOICE_LABELS, voice) ? { voice: voice as Swap['voice'] } : {}),
+    ...(typeof pair?.to === 'string' && (pair.from === null || typeof pair.from === 'string')
+      ? { instrument: { from: pair.from, to: pair.to } }
+      : {}),
   }
 }

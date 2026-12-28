@@ -16,8 +16,8 @@ import { LEGACY_ID_MAP } from './lib/data'
 import { STORAGE_KEYS } from './lib/deps'
 import { promptDexRepository as repository } from './lib/repository'
 import { filterAndSort } from './lib/search'
-import { describeSwap } from './lib/swap'
-import { rememberSwap } from './lib/swapMemory'
+import { applySwap, describeSwap, type Swap } from './lib/swap'
+import { isEmptySwap, readSwap, recallSwap, rememberSwap } from './lib/swapMemory'
 import { COMMON_TIPS } from './lib/tips'
 import { createEmptyFilters, type PromptEntry, type PromptFilters } from './lib/types'
 import {
@@ -42,6 +42,8 @@ interface Draft {
   editingId: string | null
   /** 写した元の id。気分や設定を引き継ぐために持つ */
   baseId: string | null
+  /** 開いたときに差し替えていた速さ・声・楽器。楽器の札やコツを、差し替えたあとの文に合わせるために持つ */
+  swap?: Swap
   /** 「声」の欄を自分で選んだか。選んだあとは、スタイルの文に合わせて勝手に変えない */
   voicePicked: boolean
   written: string
@@ -57,6 +59,7 @@ interface Target {
   form: EntryForm
   editingId: string | null
   baseId: string | null
+  swap?: Swap
 }
 
 interface Notice {
@@ -162,7 +165,7 @@ export function PromptDexPage() {
 
   const openEditor = (target: Target) => {
     setAsking(null)
-    setDraft((prev) => ({ ...prev, ...target, start: target.form, voicePicked: false }))
+    setDraft((prev) => ({ ...prev, ...target, swap: target.swap ?? {}, start: target.form, voicePicked: false }))
     setEditorOpen(true)
     update({ view: 'find' })
     revealEditor()
@@ -174,9 +177,10 @@ export function PromptDexPage() {
       openEditor(target)
       return
     }
-    // 同じものの続きなら聞かない。Suno から写した文のように、元が無いものは毎回べつのものとして扱う
+    // 同じものの続きなら聞かない（差し替えを変えてから押したときは、中身が違うので聞く）。Suno から写した文のように、元が無いものは毎回べつのものとして扱う
     const from = target.editingId ?? target.baseId
-    if (from !== null && from === (draft.editingId ?? draft.baseId)) setEditorOpen(true)
+    const same = JSON.stringify(target.form) === JSON.stringify(start)
+    if (from !== null && from === (draft.editingId ?? draft.baseId) && same) setEditorOpen(true)
     else setAsking(target)
     update({ view: 'find' })
     revealEditor()
@@ -192,16 +196,21 @@ export function PromptDexPage() {
   }
 
   const clearEditor = () => {
-    setDraft((prev) => ({ ...prev, form: createEntryForm(), start: createEntryForm(), editingId: null, baseId: null, voicePicked: false }))
+    setDraft((prev) => ({ ...prev, form: createEntryForm(), start: createEntryForm(), editingId: null, baseId: null, swap: {}, voicePicked: false }))
     setEditorOpen(false)
     setAsking(null)
   }
 
   const saveEditor = () => {
-    const current = entries.find((e) => e.id === draft.editingId && e.source !== 'builtin')
-    const base = entries.find((e) => e.id === draft.baseId)
+    const swap = readSwap(draft.swap)
+    const swapped = (entry: PromptEntry | undefined) => entry && applySwap(entry, swap).entry
+    const current = swapped(entries.find((e) => e.id === draft.editingId && e.source !== 'builtin'))
+    const base = swapped(entries.find((e) => e.id === draft.baseId))
     const entry = current ? applyForm(current, form) : entryFromForm(form, base)
     if (!store(entry, current ? '変更を保存しました。' : '自分用に保存しました。')) return
+    // 差し替えた文を保存できたら、もとの1枚は差し替える前の姿に戻しておく（編集したときは、二重に差し替えないためにも）
+    const from = draft.editingId ?? draft.baseId
+    if (from && !isEmptySwap(swap) && !isEmptySwap(recallSwap(from))) rememberSwap(from, {})
     clearEditor()
     show(entry.id)
   }
@@ -217,8 +226,8 @@ export function PromptDexPage() {
       const next = now.includes(entry.id) ? now.filter((id) => id !== entry.id) : [entry.id, ...now]
       if (reportSave('prompt-dex:favorites', repository.saveFavorites(next))) setFavorites(next)
     },
-    onEdit: (entry) => startEditor({ form: formFromEntry(entry), editingId: entry.id, baseId: null }),
-    onCopyToEdit: (entry) => startEditor({ form: formFromSample(entry), editingId: null, baseId: entry.id }),
+    onEdit: (entry, swap) => startEditor({ form: formFromEntry(applySwap(entry, swap).entry), editingId: entry.id, baseId: null, swap }),
+    onCopyToEdit: (entry, swap) => startEditor({ form: formFromSample(entry, swap), editingId: null, baseId: entry.id, swap }),
     onDelete: (entry) => {
       if (!repository.removeUserEntry(entry.id)) {
         setNotice({ text: '削除できませんでした。もう一度お試しください。', failed: true })
@@ -343,7 +352,7 @@ export function PromptDexPage() {
           {editorOpen && !asking && (
             <div className="mt-2 rounded-xl border border-primary/50 bg-card p-3.5">
               <EntryEditor
-                key={`${draft.editingId}-${draft.baseId}`}
+                key={`${draft.editingId}-${draft.baseId}-${JSON.stringify(readSwap(draft.swap))}`}
                 form={form}
                 editing={draft.editingId !== null}
                 touched={touched}
