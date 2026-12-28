@@ -33,7 +33,7 @@ const DETAIL_FIELDS: { key: 'characters' | 'stage' | 'colorMood' | 'visualStyle'
 ]
 
 export function InputPanel({
-  draft, set, errors, restored, stale, saveFailed, noticeBelow, descriptionRef, onSong, onRun, onClear,
+  draft, set, errors, restored, stale, noticeBelow, descriptionRef, onSong, onRun, onClear,
 }: {
   draft: MvDraft
   set: Setter
@@ -41,8 +41,6 @@ export function InputPanel({
   restored: boolean
   /** 案を出したあとに、入力が変わったか */
   stale: boolean
-  /** 書いたことを、端末に残せていないか */
-  saveFailed: boolean
   /** 画面の下に「保存できませんでした」の帯が出ているか */
   noticeBelow: boolean
   descriptionRef: RefObject<HTMLTextAreaElement | null>
@@ -138,11 +136,6 @@ export function InputPanel({
           </button>
         )}
       </div>
-
-      {saveFailed && (
-        // くわしい知らせは画面全体の帯に出る。帯を閉じたあとも分かるよう、ここには状態だけを残す
-        <p className="mt-1 text-[12px] font-semibold text-amber-700 dark:text-amber-400">書いた内容は、まだ保存できていません</p>
-      )}
 
       <div className="mt-2 space-y-4">
         <SongBar songId={draft.songId} hasContent={hasWriting(draft)} isSame={(song) => isSameSong(draft, song)} onLoad={onSong} />

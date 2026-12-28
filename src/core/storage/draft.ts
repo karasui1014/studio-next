@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { reportSaveFailed } from './write'
+import { onRetrySave, reportSave, useSaveState } from './saveState'
 
 /**
  * 制作ツールの「書きかけ」を自動で残す。
@@ -107,6 +107,35 @@ export function removeDraft(toolId: string, storage: WriteStore | null = safeSto
 }
 
 /**
+ * 端末に残せなかった書きかけ。ページを開いている間だけ、ここで預かる。
+ * 残せないまま別の画面へ移っただけで、書いたものが消えていた。戻ってきたら続きから始める。
+ */
+const held = new Map<string, object>()
+
+/** 書きかけを残す。残せなければ預かっておき、画面全体の帯で知らせる */
+export function saveDraft(toolId: string, value: object): boolean {
+  const ok = writeDraft(toolId, value)
+  if (ok) held.delete(toolId)
+  else held.set(toolId, value)
+  return reportSave(draftKey(toolId), ok, 'input')
+}
+
+/** 預かっている書きかけがあればそれを、無ければ端末に残したものを返す */
+export function openDraft<T extends object>(toolId: string, initial: T): { value: T; restored: boolean } {
+  const kept = held.get(toolId)
+  return kept ? { value: kept as T, restored: true } : readDraft(toolId, initial)
+}
+
+/** 書きかけを捨てる。預かっている分も消す */
+export function discardDraft(toolId: string): void {
+  held.delete(toolId)
+  removeDraft(toolId)
+  reportSave(draftKey(toolId), true, 'input')
+}
+
+onRetrySave(() => held.forEach((value, toolId) => void saveDraft(toolId, value)))
+
+/**
  * 入力欄の state と同じ使い方で、書きかけを自動保存する。
  *
  *   const { value: input, setValue: setInput, restored, clear } = useDraft('lyrics-review', createEmptyInput)
@@ -114,25 +143,22 @@ export function removeDraft(toolId: string, storage: WriteStore | null = safeSto
  * - restored … 前回の続きから始まったとき true（「前回の続きです」と出すのに使う）
  * - clear    … 書きかけを消して、まっさらに戻す
  * - saveFailed … いま書いてあることを端末に残せていないとき true。
- *               黙っていると、残っていると思って閉じてしまうので、入力欄の近くで知らせる
+ *               知らせは画面全体の帯と「未保存」の印が出すので、ツールの中で重ねて言わない。
+ *               「この端末に残っています」のような、事実と違う文を消すのに使う
  * create は毎回同じ関数を渡すこと（コンポーネントの外で定義したものなど）。
  */
 export function useDraft<T extends object>(toolId: string, create: () => T) {
-  const [loaded] = useState(() => readDraft(toolId, create()))
+  const [loaded] = useState(() => openDraft(toolId, create()))
   const [value, setState] = useState<T>(loaded.value)
   const [restored, setRestored] = useState(loaded.restored)
-  const [saveFailed, setSaveFailed] = useState(false)
+  const saveFailed = useSaveState().unsaved.includes(draftKey(toolId))
   const latest = useRef<T>(loaded.value)
   const dirty = useRef(false)
 
   const flush = useCallback(() => {
     if (!dirty.current) return
     dirty.current = false
-    // 残せなかったことを黙っていると、続きがあると思って閉じてしまう。
-    // 入力欄の近く（saveFailed）と、画面全体の帯（reportSaveFailed）の両方で知らせる
-    const failed = !writeDraft(toolId, latest.current)
-    setSaveFailed(failed)
-    if (failed) reportSaveFailed()
+    saveDraft(toolId, latest.current)
   }, [toolId])
 
   const setValue = useCallback((next: T | ((prev: T) => T)) => {
@@ -160,12 +186,11 @@ export function useDraft<T extends object>(toolId: string, create: () => T) {
 
   const clear = useCallback(() => {
     dirty.current = false
-    removeDraft(toolId)
+    discardDraft(toolId)
     const fresh = create()
     latest.current = fresh
     setState(fresh)
     setRestored(false)
-    setSaveFailed(false)
   }, [toolId, create])
 
   return { value, setValue, restored, clear, saveFailed }

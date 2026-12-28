@@ -28,13 +28,15 @@ export function useSongEditor(songId: string | undefined) {
       setState('saved')
       if (title !== undefined && songId) renameActivity('song', songId, songTitle({ title }))
     } else if (result === 'failed') setState('failed')
-    else setState((s) => (s === 'editing' ? 'idle' : s))
+    // 残すものがもう無ければ、「保存できていません」も消す
+    else setState((s) => (s === 'editing' || s === 'failed' ? 'idle' : s))
   }, [songId])
 
   useEffect(() => {
     const id = songId ?? ''
     edits.current = createSongEdits(id)
-    setState('idle')
+    // 前に残せなかった書きかえを預かっていれば、そのことも続きから見せる
+    setState(Object.keys(edits.current.pending()).length > 0 ? 'failed' : 'idle')
 
     // ほかのタブや、ツールの「曲に保存する」で変わったら、入力中の内容を重ねて見せる
     const load = () => {
@@ -55,10 +57,13 @@ export function useSongEditor(songId: string | undefined) {
     const onHide = () => {
       if (document.visibilityState === 'hidden') save()
     }
+    // 別のタブで空きを作って戻ってきたら、残せていなかった分を入れる
+    window.addEventListener('focus', save)
     window.addEventListener('pagehide', save)
     document.addEventListener('visibilitychange', onHide)
     return () => {
       unsubscribe()
+      window.removeEventListener('focus', save)
       window.removeEventListener('pagehide', save)
       document.removeEventListener('visibilitychange', onHide)
       save()

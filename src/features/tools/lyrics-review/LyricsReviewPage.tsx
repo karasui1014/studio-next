@@ -5,6 +5,7 @@ import { ArrowLeft, ListChecks } from 'lucide-react'
 import { SUNO_LIMITS } from '@/core/facts/suno'
 import { recordActivity } from '@/core/storage/activity'
 import { useDraft } from '@/core/storage/draft'
+import { reportSave } from '@/core/storage/saveState'
 import { cn } from '@/core/ui/cn'
 import { SongBar } from '../songLink'
 import { Field, inputClass, ToolHeader, useReveal } from '../ui'
@@ -96,7 +97,8 @@ export function LyricsReviewPage() {
 
   const keepReadings = (next: Record<string, string>) => {
     setReadings(next)
-    writeReadings(next)
+    // 覚えられなかったときは、画面全体の帯が知らせる
+    reportSave('lyrics-review:readings', writeReadings(next))
   }
   const setReading = (token: ReadToken, value: string) => {
     const { key, reading } = overrideFor(token, value)

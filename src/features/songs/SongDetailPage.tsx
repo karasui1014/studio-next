@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, Check, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, Trash2 } from 'lucide-react'
 
 import { SONG_STATUS, songTitle, type SongStatus } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
@@ -66,12 +66,7 @@ export function SongDetailPage() {
               保存しました
             </span>
           )}
-          {state === 'failed' && (
-            <span className="inline-flex items-center gap-1 text-destructive">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              保存できていません
-            </span>
-          )}
+          {/* 保存できなかったことは、画面全体の帯と「未保存」の印が知らせる。ここで重ねて言わない */}
         </span>
         <button
           type="button"

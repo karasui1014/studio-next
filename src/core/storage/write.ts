@@ -1,27 +1,29 @@
+import { reportSave, retrySaves, type SaveKind } from './saveState'
+
 /**
  * 端末への保存は、ここを通す。
  *
  * ■ なぜ作ったか
  * 以前は、端末の空きが足りずに保存できなかったときも、画面は何も言わなかった。
  * 「保存しました」と思って閉じると、書いた歌詞が消えていた。
- * 失敗したら必ず知らせ、画面の側（app/SaveFailedNotice.tsx）で帯を出す。
+ * 失敗したら必ず知らせる（何をどう知らせるかは saveState.ts と app/SaveFailedNotice.tsx）。
  */
 
-export const SAVE_FAILED = 'studio:save-failed'
-
-/** 保存できたら true。できなければ知らせを出して false（画面は止めない） */
-export function writeJson(key: string, value: unknown): boolean {
+/**
+ * 保存できたら true。できなければ知らせを出して false（画面は止めない）。
+ * unit は、1つのキーに何件も入っているとき（曲など）に、どれが残せていないかを分けて覚えるための名前。
+ */
+export function writeJson(key: string, value: unknown, kind: SaveKind = 'action', unit = key): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(value))
-    return true
   } catch {
-    reportSaveFailed()
-    return false
+    return reportSave(unit, false, kind)
   }
-}
-
-export function reportSaveFailed(): void {
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SAVE_FAILED))
+  reportSave(key, true)
+  if (unit !== key) reportSave(unit, true)
+  // 曲を消したあとなど、空きができていれば、残せていなかった入力もここで入る
+  retrySaves()
+  return true
 }
 
 export function readJson(key: string): unknown {

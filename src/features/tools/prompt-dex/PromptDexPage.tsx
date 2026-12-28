@@ -5,6 +5,7 @@ import { ArrowLeft, Plus, SquareArrowOutUpRight, X } from 'lucide-react'
 import { SUNO_CHECKED_AT, SUNO_MODELS, SUNO_SOURCES } from '@/core/facts/suno'
 import { recordActivity } from '@/core/storage/activity'
 import { useDraft } from '@/core/storage/draft'
+import { reportSave } from '@/core/storage/saveState'
 import { useSongs, type Song } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
 import { CheckedAt, CopyButton, ToolHeader, useReveal } from '../ui'
@@ -31,9 +32,6 @@ const STYLE_PROMPT_URL = 'https://karasui1014.github.io/lofi-detective-website/s
 
 /** 一度に並べる数。全部出すとスマホで長くなりすぎる */
 const PAGE = 12
-
-const SAVE_FAILED =
-  '保存できませんでした。端末の空きが足りないか、プライベートブラウズ（履歴を残さない開き方）になっているかもしれません。大事な文は、コピーしてほかの場所に残してください。'
 
 /** 書きかけ。別の画面へ移っても残す */
 interface Draft {
@@ -151,10 +149,8 @@ export function PromptDexPage() {
   }
 
   const store = (entry: PromptEntry, message: string): boolean => {
-    if (!repository.putUserEntry(entry)) {
-      setNotice({ text: SAVE_FAILED, failed: true })
-      return false
-    }
+    // できなかったときは、画面全体の帯が知らせる
+    if (!reportSave('prompt-dex:user', repository.putUserEntry(entry))) return false
     setEntries(load())
     setNotice({ text: message })
     return true
@@ -217,8 +213,7 @@ export function PromptDexPage() {
       // 別のタブで付けた★を消さないよう、保存の直前に読み直す
       const now = repository.getFavorites()
       const next = now.includes(entry.id) ? now.filter((id) => id !== entry.id) : [entry.id, ...now]
-      if (repository.saveFavorites(next)) setFavorites(next)
-      else setNotice({ text: SAVE_FAILED, failed: true })
+      if (reportSave('prompt-dex:favorites', repository.saveFavorites(next))) setFavorites(next)
     },
     onEdit: (entry) => startEditor({ form: formFromEntry(entry), editingId: entry.id, baseId: null }),
     onCopyToEdit: (entry) => startEditor({ form: formFromSample(entry), editingId: null, baseId: entry.id }),

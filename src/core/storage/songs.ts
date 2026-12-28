@@ -142,9 +142,15 @@ export function readSongs(): Song[] {
   return normalizeSongs(readJson(SONGS_KEY))
 }
 
-/** 保存できたら true。端末の空きが足りないときなどは false（知らせは write.ts が出す） */
-export function writeSongs(songs: Song[]): boolean {
-  const ok = writeJson(SONGS_KEY, songs)
+/** 残せていない書きかえを、曲ごとに覚えるときの名前（保存キーではない） */
+export const unsavedSongKey = (id: string) => `${SONGS_KEY}#${id}`
+
+/**
+ * 保存できたら true。端末の空きが足りないときなどは false（知らせは write.ts が出す）。
+ * editing は、書くそばからの自動保存のときだけ、その曲の id を渡す。
+ */
+export function writeSongs(songs: Song[], editing?: string): boolean {
+  const ok = editing ? writeJson(SONGS_KEY, songs, 'input', unsavedSongKey(editing)) : writeJson(SONGS_KEY, songs)
   window.dispatchEvent(new Event(CHANGED))
   return ok
 }
@@ -179,7 +185,7 @@ export function updateSong(id: string, patch: Partial<Song>): UpdateResult {
   const keys = Object.keys(patch) as (keyof Song)[]
   if (keys.every((k) => songs[i][k] === patch[k])) return 'same'
   songs[i] = { ...songs[i], ...patch, id, updatedAt: new Date().toISOString() }
-  return writeSongs(songs) ? 'saved' : 'failed'
+  return writeSongs(songs, id) ? 'saved' : 'failed'
 }
 
 export function deleteSong(id: string) {

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Flame, Moon, Search, Sparkles, Sun } from 'lucide-react'
+import { AlertTriangle, Check, Flame, Moon, Search, Sparkles, Sun } from 'lucide-react'
 
+import { openSaveNotice, useSaveState } from '@/core/storage/saveState'
 import { cn } from '@/core/ui/cn'
 import { THEME_LABEL, useTheme, type Theme } from '@/core/ui/useTheme'
 import { useRole } from '@/core/entitlement/role'
@@ -70,6 +71,26 @@ function ThemePicker() {
   )
 }
 
+/**
+ * まだ端末に残せていない入力があるときの印。知らせの帯を閉じたあとも、ここだけは残す。
+ * 押すと、くわしい知らせがもう一度開く。
+ */
+function UnsavedMark() {
+  const { notice, unsaved } = useSaveState()
+  if (unsaved.length === 0 || notice === 'input') return null
+  return (
+    <button
+      type="button"
+      onClick={openSaveNotice}
+      aria-label="未保存の入力があります。くわしく見る"
+      className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg border border-destructive/50 px-2.5 text-xs font-bold text-red-700 hover:bg-destructive/10 dark:text-red-300 lg:h-9"
+    >
+      <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
+      未保存
+    </button>
+  )
+}
+
 export function Topbar() {
   const { role, label } = useRole()
   const [searching, setSearching] = useState(false)
@@ -89,7 +110,7 @@ export function Topbar() {
   }, [])
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border bg-background">
       <div className="mx-auto flex w-full max-w-[1420px] items-center gap-3 px-4 py-2.5 lg:px-7">
         <button
           type="button"
@@ -104,6 +125,8 @@ export function Topbar() {
         </button>
 
         <div className="hidden flex-1 sm:block" />
+
+        <UnsavedMark />
 
         {/*
           無料の人には「見に行きたくなる」入口として出す。

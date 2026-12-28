@@ -101,7 +101,7 @@ export const useSecretaryStore = create<SecretaryState>((set, get) => ({
   updateSettings: (patch) => {
     const settings = { ...latestSettings(get().settings), ...patch }
     set({ settings })
-    unsaved = writeJson(SECRETARY_KEYS.settings, settings) ? {} : { ...unsaved, ...patch }
+    unsaved = writeJson(SECRETARY_KEYS.settings, settings, 'input') ? {} : { ...unsaved, ...patch }
   },
 
   setAvatar: async (file) => {
@@ -123,6 +123,6 @@ export const useSecretaryStore = create<SecretaryState>((set, get) => ({
     if (current.includes(milestone)) return
     const next = [...current, milestone]
     set({ celebratedMilestones: next })
-    writeJson(SECRETARY_KEYS.milestones, next)
+    writeJson(SECRETARY_KEYS.milestones, next, 'record')
   },
 }))

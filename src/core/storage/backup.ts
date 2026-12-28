@@ -156,7 +156,7 @@ export function readLastExport(): string | null {
 }
 
 export function markExported(now = new Date()): void {
-  writeJson(LAST_EXPORT_KEY, now.toISOString())
+  writeJson(LAST_EXPORT_KEY, now.toISOString(), 'record')
 }
 
 // ---------------- 読み込み ----------------

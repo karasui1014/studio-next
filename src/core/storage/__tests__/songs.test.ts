@@ -6,7 +6,7 @@ import {
   byRecent, createSong, deleteSong, nextStep, nextStepFor, normalizeSong, readSongs, repairSongs, saveSong,
   SONGS_KEY, songTitle, updateSong, type Song,
 } from '../songs'
-import { SAVE_FAILED } from '../write'
+import { readSaveState } from '../saveState'
 import { installBrowser } from './memoryBrowser'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -101,17 +101,16 @@ describe('保存', () => {
 
   it('保存に失敗したら知らせを出し、書きかえを持ったままにして次に試す', () => {
     const b = installBrowser({ [SONGS_KEY]: [base] })
-    const notice = vi.fn()
-    b.target.addEventListener(SAVE_FAILED, notice)
     const edits = createSongEdits('s1')
     edits.edit({ lyrics: '長い歌詞' })
     b.control.full = true
     expect(edits.flush()).toBe('failed')
-    expect(notice).toHaveBeenCalledTimes(1)
+    expect(readSaveState()).toEqual({ notice: 'input', unsaved: [`${SONGS_KEY}#s1`] })
     expect(readSongs()[0].lyrics).toBe('')
     b.control.full = false
     expect(edits.flush()).toBe('saved')
     expect(readSongs()[0].lyrics).toBe('長い歌詞')
+    expect(readSaveState()).toEqual({ notice: null, unsaved: [] })
   })
 
   it('曲を消すと、最近ひらいたものとお気に入りからも消える', () => {
