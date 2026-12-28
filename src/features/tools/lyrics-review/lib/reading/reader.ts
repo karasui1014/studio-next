@@ -376,6 +376,8 @@ export function createReader(dictionary: Dictionary): Reader {
     if (prevKanji && !STANDS_APART.test(text.slice(Math.max(0, at - 3), at))) {
       const voicedWord = VOICED_WORDS[text.slice(at, at + 2)]
       if (voicedWord) edges.push({ end: at + 2, cost: 8, reading: voicedWord, source: 'dict', kind: 'word' })
+      // 「仕事帰り」は がえり。「部活帰りたい」は動詞
+      if (/^帰り(?![たまなそつ])/.test(text.slice(at))) edges.push({ end: at + 2, cost: 8, reading: 'がえり', source: 'dict', kind: 'word' })
       const own = overrides[ch]
       if (COMPOUND_SUFFIXES[ch] && at > 1 && isKanji(text[at - 2]) && !isKanji(text[at + 1] ?? '')) {
         edges.push({ end: at + 1, cost: 9, reading: own === undefined ? COMPOUND_SUFFIXES[ch] : toHiragana(own), source: own === undefined ? 'dict' : 'user', kind: 'word' })

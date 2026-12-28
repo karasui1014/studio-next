@@ -4,7 +4,7 @@ import { checkWritten, dictionarySize, findMisreads, groupRhymes, lineTail, open
 import { AMBIGUOUS_WORDS } from '../ambiguous'
 import { buildDictionary } from '../dictionary'
 import { AUDIT_CORPUS, EVAL_CORPUS, parseCorpus } from './corpus'
-import { UNSEEN_1, UNSEEN_2, UNSEEN_3 } from './corpus-unseen'
+import { UNSEEN_1, UNSEEN_2, UNSEEN_3, UNSEEN_4 } from './corpus-unseen'
 import { score } from './score'
 
 const reading = (text: string) => readLine(text).reading
@@ -16,6 +16,7 @@ const SETS = [
   { name: '初見テスト1', source: UNSEEN_1, size: 102 },
   { name: '初見テスト2', source: UNSEEN_2, size: 213 },
   { name: '初見テスト3', source: UNSEEN_3, size: 120 },
+  { name: '初見テスト4', source: UNSEEN_4, size: 208 },
 ]
 
 describe('拍数の正しさ（正しい読みつきの歌詞で採点）', () => {
@@ -76,6 +77,60 @@ describe('英語', () => {
   it('表に無い英単語は推定の印が付く', () => {
     expect(readLine('supercalifragilistic').hasGuess).toBe(true)
     expect(readLine('love').hasGuess).toBe(false)
+  })
+})
+
+describe('2回目の手直し（2026-12-28）', () => {
+  it.each([
+    // 見つかった弱点
+    ['目深にかぶった帽子', 'まぶかにかぶったぼうし'], ['灯台守', 'とうだいもり'], ['お茶を淹れて', 'おちゃをいれて'], ['稜線', 'りょうせん'],
+    ['4つ打ち', 'よつうち'], ['四つ打ちのキック', 'よつうちのきっく'], ['DJ', 'でぃーじぇい'], ['ＤＪブース', 'でぃーじぇいぶーす'],
+    // つながると読みが変わる
+    ['幽霊船', 'ゆうれいせん'], ['高架橋', 'こうかきょう'], ['倉庫街', 'そうこがい'], ['終夜灯', 'しゅうやとう'], ['懐中時計', 'かいちゅうどけい'], ['屋根裏部屋', 'やねうらべや'],
+    ['四分音符', 'しぶおんぷ'], ['16分休符', 'じゅうろくぶきゅうふ'], ['三つ編み', 'みつあみ'], ['あと一駅', 'あとひとえき'], ['三駅', 'さんえき'], ['一人前', 'いちにんまえ'], ['仕事帰り', 'しごとがえり'], ['4つ葉', 'よつば'], ['三拍子', 'さんびょうし'],
+    // 辞書に無い2字の語を、訓で読む
+    ['雪玉', 'ゆきだま'], ['隣町', 'となりまち'], ['床板', 'ゆかいた'],
+    // 書き方が違っても いった
+    ['海へ往った', 'うみへいった'], ['逝ってしまった', 'いってしまった'],
+  ])('%s ＝ %s', (text, expected) => {
+    expect(reading(text)).toBe(expected)
+  })
+
+  it.each([
+    ['毎日船に乗る', 'まいにちふねにのる'], ['毎日帰りが遅い', 'まいにちかえりがおそい'], ['昨夜車で', 'ゆうべくるまで'], ['突然音が消えた', 'とつぜんおとがきえた'], ['全員歌を', 'ぜんいんうたを'],
+    ['真夜中部屋で', 'まよなかへやで'], ['君の部屋', 'きみのへや'], ['三つ数えて', 'みっつかぞえて'], ['四つの季節', 'よっつのきせつ'], ['4分間', 'よんぷんかん'],
+  ])('つながっていない語は、1つで立つ読みのまま：%s', (text, expected) => {
+    expect(reading(text)).toBe(expected)
+  })
+
+  it.each([
+    ['丘の上の風車', 'おかのうえのふうしゃ'], ['縁日の風車', 'えんにちのかざぐるま'], ['星の瞬き', 'ほしのまたたき'], ['瞬きをする', 'まばたきをする'],
+    ['弦を歪ませて', 'げんをひずませて'], ['顔が歪む', 'かおがゆがむ'], ['罰が当たる', 'ばちがあたる'], ['罰を受ける', 'ばつをうける'],
+    ['頭を垂れて', 'こうべをたれて'], ['袖を捲って', 'そでをまくって'], ['ページを捲って', 'ぺーじをめくって'], ['煙草を燻らせて', 'たばこをくゆらせて'],
+  ])('前後の言葉で選ぶ：%s ＝ %s', (text, expected) => {
+    expect(reading(text)).toBe(expected)
+  })
+
+  it.each([
+    ['丘の上の風車が回る', '風車', ['かざぐるま', 'ふうしゃ']], ['風車が回る', '風車', ['かざぐるま', 'ふうしゃ']], ['薪をくべる', '薪', ['まき', 'たきぎ']],
+    ['内海を渡る', '内海', ['ないかい', 'うちうみ']], ['星の瞬き', '瞬き', ['まばたき', 'またたき']], ['歪んだギター', '歪んだ', ['ゆがんだ', 'ひずんだ']],
+    ['行き先は知らない', '行き先', ['いきさき', 'ゆきさき']], ['潮の香', '香', ['か', 'かおり', 'こう']],
+  ])('どちらもあり得る語を、確かめたい語に出す：%s', (text, surface, expected) => {
+    const item = findMisreads([readLine(text)]).find((m) => m.surface === surface)
+    expect(item?.reason).toBe('ambiguous')
+    expect(item?.seldom).toBe(false)
+    expect(item?.candidates.map((c) => c.reading)).toEqual(expected)
+  })
+
+  it('決まった言い方では聞かない', () => {
+    for (const text of ['背を向けて', '頭が痛い', '罰を受ける', '日記帳', '映画館', '袋小路', 'ページを捲る']) expect(findMisreads([readLine(text)]), text).toEqual([])
+  })
+
+  it('辞書に無い2字の語は、訓でつないでも推定の印が付く', () => {
+    const { words } = buildDictionary()
+    const token = readLine('雪扉').tokens[0]
+    expect(words.has('雪扉')).toBe(false)
+    expect(token).toMatchObject({ reading: 'ゆきとびら', source: 'guess' })
   })
 })
 
