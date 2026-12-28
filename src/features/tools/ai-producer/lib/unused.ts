@@ -1,7 +1,9 @@
 import type { Flow } from './flow'
-import { EITHER_VOICE, EMPTY_WORDS, ERAS, LIKE_SUFFIX, NOT_A_NAME, TEMPO_EN, TEMPO_JA, type TextRead } from './read'
-import { escapeRe, GENRE_EN, INSTRUMENT_EN, MOOD_EN, negationLength, normalize, OTHER_MOOD_EN, scanJapanese, takeWords, VOICE_EN } from './scan'
-import { FEELS, SCENES, VOICE_QUALITIES } from './vocab'
+import { ERAS, isEmptyWord, LIKE_SUFFIX, NOT_A_NAME, type TextRead } from './read'
+import { GENRE_EN, INSTRUMENT_EN, MOOD_EN, affirmed, negationLength, normalize, OTHER_MOOD_EN, scanJapanese, takeWords, VOICE_EN } from './scan'
+import { readTempo, TEMPO_EN } from './tempo'
+import { FEELS, SCENES } from './vocab'
+import { EITHER_VOICE, voiceSpans } from './voice'
 
 /**
  * 狙いの文のうち、どこにも使わなかった所を拾い出す。
@@ -19,14 +21,16 @@ export interface Unused {
 }
 
 const MARK = '\uE000'
-/** 声の話をしている言い回し。読めたときは、まとめて「使った」とみなす */
-const VOICE_WORDS = /(おじさん|おばさん|おじいさん|おばあさん|おじいちゃん|おばあちゃん|お姉さん|お兄さん|女の人|男の人|女の子|男の子|女性|男性|少女|少年|男女|女|男)(の|が|による)?(?=[^、。]{0,10}?(ラッパー|ラップ|mc|ボーカル|ヴォーカル|歌声|声|歌[うっいわ]|デュエット))|ラッパー|ボーカル|ヴォーカル|歌声|声(?!援)|シンガー|歌手|デュエット|(では?なく|じゃなく)て?[、\s]*(女性|男性|女|男)|(女性|男性|女|男)より(も)?(女性|男性|女|男)/
 const NUMBERS = /\d{2,3}\s*([-~〜]\s*\d{2,3})?\s*bpm|bpm\s*[:=]?\s*\d{2,3}|テンポ\s*(は|を)?\s*\d{2,3}|\d{1,2}(\.\d)?\s*分\s*半?(くらい|ぐらい|ほど|程度|前後|以内)?|\d{2,3}\s*秒(くらい|ぐらい|ほど|程度|以内)?/
 /** それだけでは音の希望にも物語にもならない、ひらがなの言い回し */
 const HIRAGANA_FUNC = /^(?:みたい|よう|っぽ[いくさ]?|という|って|ほし[いく]|したい|りたい|れたい|えたい|ください|くださ|おねがい|します|しました|です|ます|まし|ました|ません|あ[るり]|あって|な[いくし]|なくて|い[るい]|なる|なり|なって|なった|した|して|する|しま|できれば|でき[るた]|でし|れる|られ|けれど|けど|だけど|でも|から|まで|くらい|ぐらい|ほど|とても|すごく|すごい|もっと|ちょっと|すこし|なんか|なんとなく|かなり|ずっと|いい|よい|よく|よさ|これ|それ|あの|この|その|こと|とき|ところ|もの|やつ|ため|ながら|たい|たく|だけ|など|とか|そう|どう|ので|のに|たり|てる|あと|また|そして|ついでに|なるべく|できるだけ|ひと|みな|みんな|わたし|ぼく|あなた|[はがをにでとのもなくていへやかるただしれさみんねよっぽきりうせけ])+$/
 const REQUEST = /(?:(?:に|を|が)?(?:作って|つくって|作りたい|つくりたい|してほしい|して欲しい|してください|してみたい|したい|お願いします|おねがいします|お願い|ほしい|欲しい|入れたい|使いたい|入れて|使って|にして|いいな|いい|良い|よい)(?:です|な|ね)?)+$/
 const HEAD_NOUN = /(?:(?:みたいな|のような|ような|っぽい|的な|という|な|の)?(?:曲|楽曲|歌|音楽|ソング|ナンバー|感じ|雰囲気|イメージ|テイスト|サウンド|もの|やつ|作品|bgm))+$/
 const ENGLISH_FUNC = /\b(a|an|the|and|or|but|with|of|for|in|on|to|at|by|from|about|that|this|is|are|be|it|i|want|like|song|music|track|make|please|some|very|really|feel|feeling|sound|sounding|style|vibe|vibes|my|me|tempo)\b/g
+
+/** 「流したい」の「したい」は、「流す」の一部。取ると「流」だけが残って、書いた覚えのない言葉になる */
+const dropRequest = (all: string, at: number, whole: string) =>
+  (all.startsWith('し') && /(^|[^一-龠々])[一-龠々]$/.test(whole.slice(0, at)) ? all : '')
 
 /** 前後の助詞や「〜な曲」を外して、言葉の芯だけにする */
 function trim(piece: string, afterUsed: boolean): string {
@@ -39,7 +43,7 @@ function trim(piece: string, afterUsed: boolean): string {
   s = s.replace(/\s+/g, ' ')
   for (let before = ''; before !== s;) {
     before = s
-    s = s.replace(REQUEST, '').replace(HEAD_NOUN, '').replace(/(?:では|には|とは|にも|から|まで|けど|だけど|ので|[はがをにでとのもへや])$/, '').trim()
+    s = s.replace(REQUEST, dropRequest).replace(HEAD_NOUN, '').replace(/(?:なのに|なので|だから|ですが|では|には|とは|にも|から|まで|けど|だけど|ので|[はがをにでとのもへや])$/, '').trim()
   }
   return s
 }
@@ -50,18 +54,33 @@ const ONLY_PLACE = /^(イントロ|前奏|[a-d]メロ|(最後の)?サビ|間奏|
 /** 文の頭から始まる、ひらがなだけの言葉。送りがなの切れはしではないので、「うるさくない」のような形容も拾う */
 const HIRAGANA_HEAD = /^(?:なんでも|どんな|おまかせ|とにかく|なにか|どこか|いつも|いつか|やっぱり|ただし?|それ|これ|あれ|そんな|こんな|あんな|できれば|できるだけ|なるべく|ください|おねがい|します|です|ます|ほしい|したい|みたいな|ような|という|こと|もの|とき|いい|よい|する|した|して|ある|いる|なる|ない|まるで|きっと|ちょっと|もっと|すごく|とても|かなり|ずっと|だけ|から|まで|けど|でも|しか|[はがをにでとのもへやねよかなだ])+$/
 
-function hasMeaning(piece: string, head = false): boolean {
+function hasMeaning(piece: string, read: TextRead, head = false): boolean {
   if (ONLY_PLACE.test(piece)) return false
   const bits = piece.match(/[一-龠々ァ-ヶー0-9]+[ぁ-ん]*|[a-z][a-z0-9'&.-]*|[ぁ-ん]+/g) ?? []
   return bits.some((b, i) => {
     if (head && i === 0 && /^[ぁ-んー]{4,}$/.test(b) && piece.startsWith(b)) return !HIRAGANA_HEAD.test(b)
     if (/^[ぁ-んー]+$/.test(b)) return b.length >= 3 && !HIRAGANA_FUNC.test(b)
     if (/^[0-9]+[ぁ-ん]*$/.test(b) || /^[ァ-ヶー]$/.test(b)) return false
-    return !EMPTY_WORDS.test(b)
+    return !isEmptyWord(b, read)
   })
 }
 
-export function leftoversOf(source: string, read: TextRead, flow: Flow, names: string[]): Unused[] {
+/** 「恋人」の「恋」だけを使ったときに、「人を待つ」と切らない。漢字の続きは、つなげて見せる */
+function wholeWord(text: string, from: number, to: number): [number, number] {
+  const kanji = (i: number) => /[一-龠々]/.test(text[i] ?? '')
+  let [a, b] = [from, to]
+  while (kanji(a) && kanji(a - 1)) a -= 1
+  while (kanji(b - 1) && kanji(b)) b += 1
+  // 「声で歌う」「男性」だけでは、何のことか分からない。だれの声か・どのパートかまで見せる
+  const whose = /(?:子ども|子供|こども|キッズ|赤ちゃん|おじいさん|おばあさん)(?:たち)?の$/.exec(text.slice(0, a))
+  if (whose && /^(声|歌声|合唱)/.test(text.slice(a))) a -= whose[0].length
+  const part = /(?:コーラス|ハモリ|ラップ)(?:は|が)$/.exec(text.slice(0, a))
+  if (part && /^(男|女)/.test(text.slice(a))) a -= part[0].length
+  if (/^(男|女)/.test(text.slice(a))) b += /^の?(?:コーラス|ハモリ)/.exec(text.slice(b))?.[0].length ?? 0
+  return [a, b]
+}
+
+export function leftoversOf(source: string, read: TextRead, flow: Flow, names: string[], bpm = ''): Unused[] {
   const text = normalize(source)
   // 流れとして読んだ所には、もう印が付いている
   let rest = flow.rest || text
@@ -69,22 +88,33 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
   const wipe = (re: RegExp) => {
     for (const m of rest.matchAll(new RegExp(re.source, 'g'))) if (m[0]) cover(m.index, m.index + m[0].length)
   }
+  // 続く言葉まで見て決めるものは、印を付ける前に場所を調べる
+  const spans = voiceSpans(rest, read.voice)
+  const pace = readTempo(rest)
+  const mild: string[] = []
+  const slack: string[] = []
+  const original = source.length === text.length ? source : text
+  const feels = FEELS.flatMap((f) => [...rest.matchAll(new RegExp(f.re.source, 'g'))].map((m) => [m.index, m.index + m[0].length]))
   for (const h of scanJapanese(rest)) {
     const end = h.index + h.word.length
+    if (h.excess && !feels.some(([a, b]) => h.index < b && end > a)) mild.push(original.slice(h.index, end + negationLength(text, end)))
     cover(h.index, end + (h.negated ? negationLength(text, end) : 0))
   }
   for (const [re] of ERAS) wipe(re)
-  for (const [re] of TEMPO_JA) wipe(re)
+  for (const [from, to] of [...pace.used, ...spans]) cover(from, to)
+  for (const n of pace.not) {
+    // 「速すぎない、ゆっくりした曲」は、ゆっくりのほうで叶えている
+    const met = !bpm && pace.tempo?.tag === (n.way === 'fast' ? 'slow tempo' : 'fast tempo')
+    if (!met) slack.push(original.slice(n.from, n.to))
+    cover(n.from, n.to)
+  }
+  if (read.noRap) wipe(/ラップ(?:は|を|も|が)?(?:なし|無し|抜き|以外|禁止|(?:い|要)らない|入れない|使わない|しない|では?ない|じゃない|なくて?)?/)
   for (const f of FEELS) wipe(f.re)
   wipe(EITHER_VOICE)
   wipe(NUMBERS)
-  wipe(/転調|(最初|始め|頭)から(最後|終わり)まで|全体(的)?に|全体を通して/)
+  if (flow.keyChange || affirmed(text, /転調/)) wipe(/転調/)
+  wipe(/(最初|始め|頭)から(最後|終わり)まで|全体(的)?に|全体を通して/)
   wipe(TEMPO_EN)
-  if (read.voice) {
-    const q = VOICE_QUALITIES.find((x) => x.id === read.voice!.quality)
-    for (const w of q?.ja ?? []) wipe(new RegExp(escapeRe(normalize(w))))
-    wipe(VOICE_WORDS)
-  }
   for (const scene of read.scenes) {
     const re = SCENES.find((s) => s.label === scene.label)!.re
     for (const m of text.matchAll(new RegExp(re.source, 'gi'))) {
@@ -101,7 +131,6 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
 
   const words: string[] = []
   const likes = [...names]
-  const original = source.length === text.length ? source : text
   for (const m of rest.matchAll(/[^\uE000、,。.!?;:\n「」『』()"“”…・]+/g)) {
     const raw = m[0]
     if (!raw.trim()) continue
@@ -109,7 +138,7 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
     const like = /^(.*?)(さん|先生|ちゃん|くん)?(?:の曲|の歌)?(っぽ[いくさ]|みたい|風(?=の|な|に|で|$)|のような|のように)/.exec(raw)
     if (like && names.length > 0 && like[1].trim() === '') continue
     const name = trim(like ? like[1] : '', true)
-    if (name.length >= 2 && !NOT_A_NAME.test(name) && !/[ぁ-ん]{2,}[^ぁ-ん]|[をがにで]/.test(name) && hasMeaning(name)) {
+    if (name.length >= 2 && !NOT_A_NAME.test(name) && !/^(男|女)/.test(name) && !/[ぁ-ん]{2,}[^ぁ-ん]|[をがにで]/.test(name) && hasMeaning(name, read)) {
       const at = text.indexOf(name, m.index)
       likes.push(original.slice(at, at + name.length))
       continue
@@ -117,15 +146,28 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
     const after = m.index > 0 && rest[m.index - 1] === MARK
     // 「（ミュージカル）みたいに語りから歌になる」。使った言葉のたとえだけを外し、続きは見る
     const piece = trim(after ? raw.trim().replace(LIKE_SUFFIX, '').replace(/^[なに]/, '') : raw, after)
-    if (!hasMeaning(piece, !after)) continue
+    if (!hasMeaning(piece, read, !after)) continue
     const at = text.indexOf(piece, m.index)
-    words.push(at >= 0 ? original.slice(at, at + piece.length) : piece)
+    words.push(at >= 0 ? original.slice(...wholeWord(text, at, at + piece.length)) : piece)
   }
   const out: Unused[] = []
   if (likes.length > 0) {
     out.push({
       kind: 'name', items: [...new Set(likes)],
       reason: '作品や歌手の名前なら、スタイル欄には使わないほうが安全です（作るのに失敗することがあります）。入れていないので、その曲の声・楽器・速さを、言葉で書き足してください。',
+    })
+  }
+  if (slack.length > 0) {
+    out.push({
+      kind: 'word', items: [...new Set(slack)],
+      reason: bpm ? `速さは、数字（${bpm}）のほうを使いました。合わなければ、数字を変えてください。`
+        : '「速くない」「遅くない」だけでは、どのくらいの速さかを決められないので、スタイル欄に入れていません。「ゆっくり」のような言葉か、BPM の数字で書いてください。',
+    })
+  }
+  if (mild.length > 0) {
+    out.push({
+      kind: 'word', items: [...new Set(mild)],
+      reason: '「〜すぎない」は、少しならよいという意味にも読めるので、スタイル欄にも、入れない音にも入れていません。ほしい雰囲気のほうを、「落ち着いた」「控えめに切ない」のように書いてください。',
     })
   }
   if (words.length > 0) {

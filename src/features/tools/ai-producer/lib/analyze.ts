@@ -343,7 +343,7 @@ function lyricSteps(brief: Brief): Ranked[] {
 // ---------- 困りごと ----------
 
 function troubleSteps(brief: Brief, stage: Stage, troubles: Trouble[]): Ranked[] {
-  const keep = brief.input.keep.trim()
+  const { keep } = brief
   return troubles.map((t, i): Ranked => {
     const extra: string[] = []
     if (brief.inferred.includes(t) && !brief.input.note.includes(t.label)) {
@@ -475,7 +475,7 @@ function generateStep(brief: Brief): Step {
   const { input, scenes } = brief
   const peak = brief.instrumental ? '真ん中あたり' : 'サビ'
   const who = input.audience.trim()
-  const keep = input.keep.trim()
+  const { keep } = brief
   return {
     id: 'next-generate', target: 'next', short: '聴き比べ', detected: false,
     title: `2曲作って、最初の10秒と${peak}だけを聴き比べる`,
@@ -504,6 +504,12 @@ function pickTroubleStep(brief: Brief): Step {
       '上の「困りごと」から近いものを選んで、もう一度見てください。',
       ...(brief.input.audience.trim() ? [`「${cut(brief.input.audience.trim(), 24)}」が聴いたら、どこで止めるかを考えると見つけやすくなります。`] : []),
     ],
+    ...(brief.keptFromNote.length > 0 || brief.fine.length > 0 ? {
+      notes: [
+        ...(brief.keptFromNote.length > 0 ? [`「${cut(brief.keptFromNote.join('・'), 40)}」は、変えたくない所として覚えておきます。気になる所を選ぶと、ここが変わりにくい直し方から出します。`] : []),
+        ...(brief.fine.length > 0 ? [`「${cut(brief.fine.join('・'), 40)}」は、困っていない所と読み取りました。直したい所なら、困りごとの札から選んでください。`] : []),
+      ],
+    } : {}),
   }
 }
 
@@ -525,7 +531,7 @@ function noteStep(brief: Brief): Step {
 }
 
 function compareStep(brief: Brief): Step {
-  const keep = brief.input.keep.trim()
+  const { keep } = brief
   return {
     id: 'next-compare', target: 'next', short: '聴き比べ', detected: false,
     title: '直した曲と元の曲を続けて聴き、よいほうを残す',
@@ -550,7 +556,7 @@ function goodPoints(brief: Brief): string[] {
   if (lyrics.hook) out.push(`「${cut(lyrics.hook, 18)}」がくり返されていて、耳に残る形になっています。`)
   if (lyrics.startsWithChorus && input.destinations.includes('shorts')) out.push('サビから始まっているので、ショートに向いた形です。')
   if (input.title.trim() && lyrics.lines.join('\n').toLowerCase().includes(input.title.trim().toLowerCase())) out.push(`曲名「${input.title.trim()}」が、歌詞の中に出てきます。`)
-  if (input.keep.trim()) out.push(`残したい所（${cut(input.keep.trim(), 24)}）が決まっています。迷ったときの物差しになります。`)
+  if (brief.keep) out.push(`残したい所（${cut(brief.keep, 24)}）が決まっています。迷ったときの物差しになります。`)
   return out.slice(0, 4)
 }
 
@@ -610,7 +616,8 @@ export function analyze(input: ProducerInput): ProducerResult {
     const known = askStyle || brief.genre !== null || brief.moods.length > 0 || brief.lyrics.lines.length > 0
     // 曲のことが何も分からないのに「スタイル欄」を出すと、いまのスタイルを消して貼ってしまう。歌詞に書く指示だけを出す
     sheet = known ? built : { ...built, style: '', styleNotes: [], exclude: '', excludeNote: '' }
-    if (!sheet.style && !sheet.lyrics && sheet.cues.length === 0) sheet = null
+    // 「ラップは入れないでほしい」だけでも、「入れない音」には書ける。使ったのに何も見せないと、読めなかったように見える
+    if (!sheet.style && !sheet.lyrics && sheet.cues.length === 0 && !sheet.exclude) sheet = null
   }
 
   const steps = uniqueBy(ranked.sort((a, b) => a.rank - b.rank).map((r) => r.step), (s) => s.id)

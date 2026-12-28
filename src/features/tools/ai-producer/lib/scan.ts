@@ -107,9 +107,9 @@ export const guardFor = (text: string) => kanaGuard(text, KANA_WORDS)
  */
 const NEGATION = new RegExp(
   '^(?:(い|く|に|な|しく|るく|さ|っぽく|く?は|く?も|感は|系は|が|を)?|(?:い|な|の)?(?:感じ|雰囲気|曲調|曲)(?:は|を|に)?)\\s*('
-  + '(?:(?:では|じゃ|で)な(?:い|く)|ならない|なりすぎない|しない|しすぎない|すぎない|入れない|使わない|ない|いらない|要らない)'
+  + '(?:(?:では|じゃ|で)な(?:い|く)|ならない|なりすぎない|しない|しすぎない|すぎない|過ぎない|入れない|使わない|ない|いらない|要らない)'
   + '(?!と(?!い[いう]|嬉し|うれし|助か)|所|ところ|の[がはも])'
-  + '|なりすぎず|すぎず|なくて|なく(?=$|[しも、。\\s])|なし|無し|抜き|抜いて|入れず|使わず|以外|禁止|ng'
+  + '|レス(?![ァ-ヶー])|なりすぎず|すぎず|過ぎず|すぎなく|なくて|なく(?=$|[しも、。\\s])|なし|無し|抜き|抜いて|入れず|使わず|以外|禁止|ng'
   + '|入れたくない|使いたくない|外したい|外して|消したい|消して|なくしたい|抜きたい|避けたい|避けて|やめ|苦手|嫌)',
 )
 /** 「バラードより激しい曲」。比べているだけなので、指定でも「入れたくないもの」でもない */
@@ -117,7 +117,20 @@ const COMPARED = /^(な曲|の曲)?より(?!の)/
 
 /** 打ち消しの言い回しの長さ（「は嫌」「じゃなくて」）。無ければ 0 */
 export const negationLength = (text: string, end: number) => NEGATION.exec(text.slice(end, end + 18))?.[0].length ?? 0
+/** 「悲しすぎない」。少しならよい、という話なので、「入れたくないもの」にはしない */
+const EXCESS = /^(く|に|な|っぽく)?(なり|し)?(す|過)ぎ(ない|ず|なく)/
 export const negatedAfter = (text: string, end: number) => NEGATION.test(text.slice(end, end + 18)) || COMPARED.test(text.slice(end, end + 5))
+
+/** 打ち消されていない、最初の一致。「ハスキーじゃない声」の「ハスキー」を拾わないため */
+export function affirmed(text: string, re: RegExp): RegExpExecArray | null {
+  const all = new RegExp(re.source, 'g')
+  const fits = guardFor(text)
+  for (let m = all.exec(text); m; m = all.exec(text)) {
+    if (!fits(m.index, m.index + m[0].length)) continue
+    if (!negatedAfter(text, m.index + m[0].length)) return m
+  }
+  return null
+}
 
 /** 曲の一部だけの話をしている言葉 */
 const PLACE_EN =
@@ -136,7 +149,7 @@ export function clauseAround(text: string, at: number, end: number): string {
 }
 export const inPlace = (clause: string) => PLACE_EN.test(clause) || PLACE_JA.test(clause)
 
-export interface JaHit extends JaEntry { index: number; negated: boolean; compared: boolean }
+export interface JaHit extends JaEntry { index: number; negated: boolean; compared: boolean; excess: boolean }
 
 export function scanJapanese(text: string): JaHit[] {
   let rest = text
@@ -147,7 +160,7 @@ export function scanJapanese(text: string): JaHit[] {
     while (at >= 0) {
       const end = at + entry.word.length
       if (!fits(at, end)) { at = rest.indexOf(entry.word, at + 1); continue }
-      hits.push({ ...entry, index: at, negated: negatedAfter(text, end), compared: COMPARED.test(text.slice(end, end + 5)) })
+      hits.push({ ...entry, index: at, negated: negatedAfter(text, end), compared: COMPARED.test(text.slice(end, end + 5)), excess: EXCESS.test(text.slice(end, end + 9)) })
       rest = rest.slice(0, at) + '\u0000'.repeat(entry.word.length) + rest.slice(end)
       at = rest.indexOf(entry.word)
     }

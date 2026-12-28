@@ -1,4 +1,5 @@
 import type { Brief } from './brief'
+import { dropDenied } from './denial'
 import type { Trouble } from './fixRoutes'
 import { normalize } from './scan'
 
@@ -17,7 +18,7 @@ function wordsIn(brief: Brief, re: RegExp): string[] {
 
 /** 「速すぎる」のか「遅すぎる」のか。どちらとも書かれていなければ null */
 export function tempoWish(note: string): 'slower' | 'faster' | null {
-  const t = normalize(note)
+  const t = dropDenied(normalize(note))
   if (/(速|早)(すぎ|い)|せわしな|(もっと|もう少し|ちょっと)(遅|ゆっくり)|(遅く|ゆっくり)(に)?(したい|して)|(下げ|落と)/.test(t)) return 'slower'
   if (/(遅|おそ)(すぎ|い)|もたつ|もっさり|間延び|(もっと|もう少し|ちょっと)(速|早)|(速く|早く)(したい|して)|上げ/.test(t)) return 'faster'
   return null
@@ -80,6 +81,12 @@ export function hintFor(trouble: Trouble, brief: Brief): string {
     case 'genre-off':
       return brief.prompt.genres.length > 1
         ? `スタイル欄に、ジャンルの言葉が${brief.prompt.genres.length}つあります（${brief.prompt.genres.slice(0, 4).map((g) => g.label).join('・')}）。いちばんほしい1つを先頭に置き、合わないものを消すのが先です。` : ''
+    case 'key-change-off': {
+      const rows = lyrics.source.split(/\r?\n/).filter((l) => /^\s*[[［【].*(key ?change|modulat|転調)/i.test(l)).map((l) => l.trim())
+      if (rows.length > 0) return `歌詞に ${rows.slice(0, 2).join('、')} の行があります。転調を頼む言葉なので、まずここから消してください。`
+      const hit = wordsIn(brief, /\b(key change( up)?|modulation|modulates?|modulating)\b/)
+      return hit.length > 0 ? `スタイル欄に${quote(hit)}があります。転調を頼む言葉なので、まずここから消してください。` : ''
+    }
     default: return ''
   }
 }

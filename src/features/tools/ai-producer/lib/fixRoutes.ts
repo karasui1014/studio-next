@@ -1,5 +1,6 @@
 import { SUNO_CREDITS, SUNO_MODELS } from '@/core/facts/suno'
 import { SUNO_FEATURES, type FeaturePlans, type SunoFeatureId } from '@/core/facts/sunoFeatures'
+import { dropDenied } from './denial'
 import type { Cue } from './lyrics'
 import { normalize, uniqueBy } from './read'
 import { scanJapanese } from './scan'
@@ -55,6 +56,9 @@ export interface Trouble {
 
 /** 工房の元データの語。激しい曲でだけこのまま使い、静かな曲では sheet.ts が言い替える */
 export const CHORUS_LIFT = 'quiet verses building to explosive chorus'
+
+/** 転調してほしくない、という言い方。「転調しない」だけなら、してほしいのにならない、という話 */
+const NO_KEY_CHANGE = /転調(は|が|を|も)?(し|さ)?(ない(で|ほう|方|まま|よう)|なく(て(も)?(いい|よい|良い|大丈夫)|し(たい|て))|せず|せないで|たくない|せたくない|てほしくない|て欲しくない|ていらない)|転調(は|が|を|も)?(いらない|要らない|不要|なし|無し|やめ|消し|外し|抜き|入れない|入れたくない|嫌|いや|苦手|好きじゃ)|転調(して|させられて|されて)(しま|ちゃ)|勝手に転調|転調が(入って|起きて)しま|キーを?(変えないで|変えたくない)/
 
 export const TROUBLES: Trouble[] = [
   {
@@ -125,7 +129,7 @@ export const TROUBLES: Trouble[] = [
   {
     id: 'tempo',
     label: 'テンポが速い・遅い',
-    detect: /テンポ.{0,10}(速|早|遅|おそ|はや|違|ちが|ずれ|ズレ|合わ|ならない|変え|上げ|下げ|落と|ゆっくり|悪)|bpm.{0,14}(違|ちが|ならない|合わ|高|低|無視|速|早|遅)|(曲|歌|全体|全体的に|ちょっと|少し|なんか|思ったより)(が|は|も)?.{0,3}(速い|速く|速すぎ|遅い|遅く|遅すぎ|早すぎ)|(速|早|遅)すぎ|(もう少し|もっと)(速く|早く|遅く|ゆっくり)(に|と)?(したい|して|歌って|ほしい)|スピード|もたつ|もっさり|間延び|倍速/,
+    detect: /テンポ.{0,10}(速|早|遅|おそ|はや|違|ちが|ずれ|ズレ|合わ|合って(い)?ない|ならない|変え|上げ|下げ|落と|ゆっくり|悪)|bpm.{0,14}(違|ちが|ならない|合わ|高|低|無視|速|早|遅)|(曲|歌|全体|全体的に|ちょっと|少し|なんか|思ったより)(が|は|も)?.{0,3}(速い|速く|速すぎ|遅い|遅く|遅すぎ|早すぎ)|(速|早|遅)すぎ|(もう少し|もっと)(速く|早く|遅く|ゆっくり)(に|と)?(したい|して|歌って|ほしい)|スピード|もたつ|もっさり|間延び|倍速/,
     not: /歌い(出|だ)し|イントロ|前奏|始ま|途中|後半|[23二三]番|声|切り替/,
     title: 'できた曲の速さを変えてから、作り直すかを決める',
     why: '曲の中身が気に入っているなら、作り直さずに速さだけを動かせるためです。',
@@ -416,7 +420,8 @@ export const TROUBLES: Trouble[] = [
   {
     id: 'key-change',
     label: '転調させたい',
-    detect: /転調(?!.{0,6}(変|不自然|おかし|多|気に|急|いら|要ら|うるさ|やめ|なく))|キー(を|が)(上げ|変え)|半音.{0,2}(上げ|上がる)/,
+    detect: /転調(?!.{0,6}(変|不自然|おかし|多|気に|急|うるさ|なく))|キー(を|が)(上げ|変え)|半音.{0,2}(上げ|上がる)/,
+    not: NO_KEY_CHANGE,
     title: '最後のサビの手前から、転調させて作り直す',
     why: 'いまの曲を最後のサビの前まで残して、そこから先だけを変えられるためです。',
     attempts: [
@@ -435,6 +440,28 @@ export const TROUBLES: Trouble[] = [
     prevent: '最後のサビの見出しに、Key Change（転調）と書いておきます。下の「歌詞欄」に用意しました。',
     preventInst: 'スタイル欄に key change up in the final climax（最後の山場で音の高さを上げる）を足して試してください。',
     cues: [{ kind: 'chorus', where: 'last', add: 'Key Change', why: '最後のサビで音の高さを上げる（転調）' }],
+  },
+  {
+    id: 'key-change-off',
+    label: '転調をなくしたい',
+    detect: NO_KEY_CHANGE,
+    title: '転調する所の手前から、つなぎ直す',
+    why: '転調する前までは残して、そこから先だけを新しくできるためです。',
+    attempts: [
+      {
+        feature: 'extend', title: '転調する所の手前からつなぎ直す',
+        how: ['曲の「…」メニューから Extend を選び、つなぐ位置を、音の高さが変わる所のすぐ手前に合わせます。', '残りの歌詞を、[Chorus] のような見出しだけを付けて入れます。Key Change（転調）の言葉があれば消します。', '2曲を聴き比べて、高さが変わらないほうを選びます。'],
+        inst: ['曲の「…」メニューから Extend を選び、つなぐ位置を、音の高さが変わる所のすぐ手前に合わせます。', 'スタイル欄に key change（転調）の言葉があれば消して作ります。'],
+      },
+      {
+        remake: true, title: '転調を呼ぶ言葉を消して作り直す',
+        how: ['歌詞の見出しとスタイル欄から、key change・modulation（どちらも転調のこと）を消します。', 'スタイル欄に stays in one key throughout（最後まで同じ高さのまま）を足して、2曲作ります。必ず守られるとは限らないので、最後のサビを聴いて選んでください。'],
+        inst: ['スタイル欄から、key change・modulation（どちらも転調のこと）を消します。', 'スタイル欄に stays in one key throughout（最後まで同じ高さのまま）を足して、2曲作ります。'],
+      },
+    ],
+    check: '最後のサビを、1番のサビと続けて聴いて、同じ高さで口ずさめるか',
+    prevent: '歌詞の見出しとスタイル欄に、key change・modulation（どちらも転調のこと）を書かないでおいてください。',
+    preventInst: 'スタイル欄に、key change・modulation（どちらも転調のこと）を書かないでおいてください。',
   },
   {
     id: 'soft-ending',
@@ -730,10 +757,24 @@ const WISH_AWAY = /(なし|無し)に(したい|して)|(外|消|なく|無く)�
 /** 前置きだけの一節（「イヤホンで聴くと」「曲が長いので」）。これだけでは、気になることとして数えない */
 const LEAD_IN = /(と|ので|から|て|で|ば|が|は|に|も|を|の|たら|とき|時)$/
 
+/** 「ここは残したい」と書いた所。1つ目のかっこが残したいもの、2つ目が続き */
+const KEEP = /^(.*?)(?:だけは|だけ|が|は|を|も)(?:とても|すごく|かなり|本当に|結構|けっこう|一番|いちばん)?(?:気に入って(?:い)?(?:る|ます)|気に入った|お気に入り|残したい|残して(?:おきたい|ほしい|欲しい|ください)|変えたくない|変えずに|変えないで|そのまま(?=に|で|が|使|$)|このまま(?=に|で|が|使|$)|キープしたい)(.*)$/
+const KEEP_AFTER = /^(?:残したい|変えたくない|気に入って(?:い)?る)(?:の|所|ところ|部分)は(.+?)(?:です|かな)*$/
+/** 「音がいいので残したい」 */
+const KEEP_BECAUSE = /^(.{1,14}?)(?:が|は|も)[^、]{1,10}?(?:ので|から)[、\s]*(?:残したい|残して|変えたくない|変えないで|そのまま)/
+/** 残したいという話の、言い終わり。困りごとは入っていない */
+const KEEP_TAIL = /^(?:ので|から|し|のですが|んですが|けれど|です|で|に|が|は|の|、|なるべく|できれば|残したい|残して|おきたい|変えたくない|変えずに|そのまま|このまま|使いたい|使って|したい|して|ほしい|欲しい|ください|いい|良い|よい|ます)*$/
+/** 残したいものの名前としては、広すぎるもの */
+const WHOLE_SONG = /^(この|今の|いまの)?(曲|歌|これ|全体|感じ)?$/
+
 export interface NoteRead {
   ids: string[]
   /** 外したいと書かれた所（Exclude の材料にする） */
   wishes: string[]
+  /** 変えたくないと書かれた所（「サビの前の静けさ」） */
+  keeps: string[]
+  /** 「ノイズはない」のように、困っていないと書かれた所 */
+  fine: string[]
   /** 困りごととして読み取れなかった所。黙って捨てず、画面で知らせる */
   unread: string[]
 }
@@ -746,9 +787,12 @@ export interface NoteRead {
 export function readNote(text: string): NoteRead {
   const ids = new Set<string>()
   const wishes: string[] = []
+  const keeps: string[] = []
+  const fine: string[] = []
   const unread: string[] = []
   const idsIn = (raw: string) => {
-    const t = normalize(raw)
+    // 「ノイズはないけど」のノイズを、困りごとと読まない
+    const t = dropDenied(normalize(raw))
     const hits = TROUBLES.filter((x) => x.detect.test(t) && !x.not?.test(t)).map((x) => x.id)
     // 「ロックを頼んだのにバラードになる」。ジャンルの名前が出てくるなら、スタイル全体ではなくジャンルの話
     if (hits.length === 1 && hits[0] === 'not-as-prompted' && scanJapanese(t).some((h) => h.kind === 'genre')) return ['genre-off']
@@ -758,27 +802,50 @@ export function readNote(text: string): NoteRead {
   }
   const praise = (raw: string) => PRAISE.test(normalize(raw).trim()) && !NOT_PRAISE.test(normalize(raw))
 
+  /** 一節を、困りごととして読む文（open）と、困っていない所に分ける */
+  const sort = (clause: string): { open: string; good: boolean } => {
+    const after = KEEP_AFTER.exec(clause)
+    if (after) { keeps.push(after[1]); return { open: '', good: true } }
+    const because = KEEP_BECAUSE.exec(clause)
+    if (because && !/ない|悪|弱|変/.test(clause.slice(because[1].length, because[0].search(/ので|から/)))) {
+      if (!WHOLE_SONG.test(because[1])) keeps.push(because[1])
+      return { open: '', good: true }
+    }
+    const kept = /残したくない|気に入って(い)?(ない|ません)/.test(clause) ? null : KEEP.exec(clause)
+    if (kept) {
+      const thing = kept[1].trim()
+      if (!WHOLE_SONG.test(thing)) keeps.push(thing)
+      const tail = kept[2].trim()
+      // 「サビは残したいがイントロが長い」。続きに困りごとがあれば、そちらも読む
+      return KEEP_TAIL.test(tail) ? { open: '', good: true } : { open: tail.replace(/^(?:が|ので|から|し)[、\s]*/, ''), good: true }
+    }
+    if (praise(clause)) return { open: '', good: true }
+    if (dropDenied(normalize(clause)).trim() === '') { fine.push(clause); return { open: '', good: true } }
+    return { open: clause, good: false }
+  }
+
   for (const sentence of text.split(/[。\n!！?？]+/).map((s) => s.trim().replace(/^(あと|それと|それから|また|そして)[、,]?\s*(?!で)/, '')).filter(Boolean)) {
     // 「メロディは好きだけど、アレンジが合わない」は、文のまるごとで1つの困りごと
     const whole = idsIn(sentence)
     const wholeOnly = whole.filter((id) => id === 'vibe')
     const clauses = sentence.split(/[、,，]|けれども?|けど|だけど|のに/).map((c) => c.trim()).filter(Boolean)
-    const found = clauses.map((c) => (praise(c) ? [] : idsIn(c)))
+    const parts = clauses.map(sort)
+    const found = parts.map((p) => (p.open ? idsIn(p.open) : []))
     // 読点をまたいだ書き方（「声が、毎回変わる」）は、文のまるごとで読み直す
-    const spanning = found.every((f) => f.length === 0) && !clauses.some(praise) ? whole : wholeOnly
+    const spanning = found.every((f) => f.length === 0) && !parts.some((p) => p.good) ? whole : wholeOnly
     for (const id of [...found.flat(), ...spanning]) ids.add(id)
     wishes.push(...clauses.filter((c) => WISH_AWAY.test(normalize(c))))
 
     if (found.every((f) => f.length === 0) && spanning.length === 0) {
-      const rest = clauses.filter((c) => !praise(c))
-      if (rest.length > 0) unread.push(clauses.some(praise) ? rest.join('、') : sentence)
+      const rest = parts.map((p) => p.open).filter(Boolean)
+      if (rest.length > 0) unread.push(parts.some((p) => p.good) ? rest.join('、') : sentence)
     } else if (found.some((f) => f.length > 0)) {
       // 文のまるごとで読めたときは、一節ずつに分けて「読めなかった」と言わない
-      unread.push(...clauses.filter((c, i) =>
-        found[i].length === 0 && !praise(c) && c.length >= 4 && !LEAD_IN.test(c) && !wholeOnly.length))
+      unread.push(...parts.filter((p, i) =>
+        p.open && found[i].length === 0 && p.open.length >= 4 && !LEAD_IN.test(p.open) && !wholeOnly.length).map((p) => p.open))
     }
   }
-  return { ids: TROUBLES.filter((t) => ids.has(t.id)).map((t) => t.id), wishes, unread }
+  return { ids: TROUBLES.filter((t) => ids.has(t.id)).map((t) => t.id), wishes, keeps: [...new Set(keeps)], fine: [...new Set(fine)], unread }
 }
 
 /** 札の一覧で、はじめから見せておくもの。残りは、開くと出てくる */
@@ -788,7 +855,7 @@ export const COMMON_TROUBLES = ['not-as-prompted', 'weak-chorus', 'monotone', 'l
 const NEAR: [RegExp, string[]][] = [
   [/一段|上げたい/, ['key-change', 'weak-chorus', 'monotone']],
   [/別の人|他の人|違う人|ビブラート|こぶし|高音|歌ってる/, ['voice-changes', 'voice-wrong', 'robotic', 'pitch']],
-  [/転調/, ['second-half', 'key-change', 'pitch']],
+  [/転調/, ['key-change-off', 'second-half', 'key-change', 'pitch']],
   [/英語|外国人|カタコト|片言|なまり|訛/, ['english', 'misread', 'voice-wrong']],
   [/キー|高(い|く|すぎ)|低(い|く|すぎ)/, ['voice-wrong', 'key-change', 'pitch']],
   [/声|歌い方|ボーカル|歌手|歌(が|に|は)|感情/, ['voice-wrong', 'robotic', 'voice-changes', 'pitch']],

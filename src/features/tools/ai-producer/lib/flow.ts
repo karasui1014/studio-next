@@ -1,5 +1,5 @@
 import type { Cue } from './lyrics'
-import { GENRE_BY_WORD, MOOD_BY_WORD, escapeRe, guardFor, negatedAfter, normalize, scanJapanese } from './scan'
+import { GENRE_BY_WORD, MOOD_BY_WORD, escapeRe, guardFor, negatedAfter, negationLength, normalize, scanJapanese } from './scan'
 import { INSTRUMENTS } from './vocab'
 
 /**
@@ -17,6 +17,7 @@ import { INSTRUMENTS } from './vocab'
 
 export type PlaceId =
   | 'start' | 'intro' | 'verse' | 'first' | 'second' | 'pre' | 'chorus' | 'final' | 'drop' | 'break' | 'bridge' | 'late' | 'outro' | 'end'
+  | 'beforeFinal' | 'pre1' | 'pre2' | 'chorus1' | 'chorus2' | 'chorus12' | 'half1' | 'half2'
 
 interface Item {
   from: number
@@ -50,10 +51,26 @@ export interface Flow {
   rest: string
 }
 
+/** 「サビの前」。「サビ前半」の前は、別の言葉 */
+const BEFORE = '(?:の直前|直前|の手前|手前|の前(?!半)|前(?!半)|に入る前|に行く前|に入る直前)'
+
 const PLACES: [PlaceId, RegExp, string, 'strong' | 'weak'][] = [
+  // 「前」を読み落とすと、いちばん盛り上げたい最後のサビを、静かにする指示になってしまう
+  ['beforeFinal', new RegExp(`(?:最後の|ラスト?の?|終盤の|大)サビ${BEFORE}`), '最後のサビの前', 'strong'],
+  // 番号を読み落とすと、「2番のサビだけ」が、全部のサビに広がってしまう
+  ['chorus12', /[1一]番?(?:と|も|・|、)[2二]番の?サビ/, '1番と2番のサビ', 'strong'],
+  ['half1', /[1一]番?の?aメロ(?:と|も|・|、|から)bメロ/, '1番のAメロとBメロ', 'strong'],
+  ['half2', /[2二]番?の?aメロ(?:と|も|・|、|から)bメロ/, '2番のAメロとBメロ', 'strong'],
+  ['pre1', new RegExp(`[1一](?:番目?の?|コーラス目の)?(?:サビ${BEFORE}|bメロ)`), '1番のサビの前', 'strong'],
+  ['pre2', new RegExp(`[2二](?:番目?の?|コーラス目の)?(?:サビ${BEFORE}|bメロ)`), '2番のサビの前', 'strong'],
+  ['chorus1', /[1一](?:番目?の?|コーラス目の)?サビ/, '1番のサビ', 'strong'],
+  ['chorus2', /[2二](?:番目?の?|コーラス目の)?サビ/, '2番のサビ', 'strong'],
+  ['final', /3番目?の?サビ/, '3番のサビ', 'strong'],
+  ['first', /[1一](?:番目?の?|コーラス目の)?aメロ/, '1番のAメロ', 'strong'],
+  ['second', /[2二](?:番目?の?|コーラス目の)?aメロ/, '2番のAメロ', 'strong'],
   ['final', /最後のサビ|最後だけサビ|ラスサビ|ラストのサビ|ラストサビ|大サビ|終盤のサビ/, '最後のサビ', 'strong'],
   ['drop', /落ちサビ/, '落ちサビ', 'strong'],
-  ['pre', /サビ(の直前|直前|の手前|の前|前|に入る前)|bメロ/, 'サビの前', 'strong'],
+  ['pre', new RegExp(`サビ${BEFORE}|bメロ`), 'サビの前', 'strong'],
   ['chorus', /サビ(?![つれ])/, 'サビ', 'strong'],
   ['intro', /イントロ|前奏/, 'イントロ', 'strong'],
   ['verse', /aメロ/, 'Aメロ', 'strong'],
@@ -91,6 +108,9 @@ const SOLO_EN: Record<string, string> = {
   ハーモニカ: 'Harmonica', 尺八: 'Shakuhachi', 三味線: 'Shamisen',
 }
 
+/** ラップだけは、見出しに「入れない」と書くので、読み終わった所として扱う */
+const NO_RAP = 'sung, no rap'
+
 /** 場所の近くでだけ意味を持つ言葉。上から順に取る */
 const WORDS: [RegExp, string, string, Item['kind']][] = [
   [/フェードアウト|消えるよう|消えて(い)?(く|き)/, 'fade out', 'だんだん消える', 'ending'],
@@ -100,6 +120,9 @@ const WORDS: [RegExp, string, string, Item['kind']][] = [
   [/無音|静寂|音が(止ま|消え|止|消)|一瞬(だけ)?止ま?|ブレイク/, 'sudden stop, brief silence', '音が止まる', 'sound'],
   [/転調|キー(が|を)上|半音上/, 'Key Change', '転調', 'sound'],
   [/アカペラ|(歌|声)(だけ|のみ)/, 'a cappella', '声だけ', 'sound'],
+  [/(フル)?バンド(の音|サウンド|演奏)?(?=(が|も)?(全員で)?(入|加わ|合流|鳴))/, 'full band', 'バンド', 'sound'],
+  [/ピアノの?(?:[1一]本の?)?弾き語り/, 'solo piano and vocals', 'ピアノ弾き語り', 'quiet'],
+  [/(ギター|アコギ)の?(?:[1一]本の?)?弾き語り|弾き語り/, 'solo acoustic guitar and vocals', '弾き語り', 'quiet'],
   [/楽器だけ|演奏だけ|インスト/, 'instrumental', '楽器だけ', 'sound'],
   [/大合唱|合唱|みんなで歌|全員で歌|一緒に歌|いっしょに歌|シンガロング/, 'big singalong vocals', 'みんなで歌う', 'loud'],
   [/ささや|囁|ウィスパー|つぶや|呟/, 'whispered vocals', 'ささやく', 'quiet'],
@@ -146,6 +169,8 @@ function itemsIn(text: string, from: number, to: number, fits: (a: number, b: nu
     for (let m = all.exec(rest); m; m = all.exec(rest)) {
       const [a, b] = [m.index, m.index + m[0].length]
       if (!fits(a, b)) continue
+      // 「Aメロはラップなし」。ラップだけは、入れないことも指示になる
+      if (re.source === 'ラップ' && negationLength(text, b) > 0) out.push({ from: a, to: b, add: NO_RAP, label: 'ラップなし', kind: 'off' })
       if (negatedAfter(text, b)) { rest = rest.slice(0, a) + '\u0000'.repeat(b - a) + rest.slice(b); continue }
       take({ from: a, to: b, ...make(m) })
     }
@@ -190,17 +215,21 @@ function itemsIn(text: string, from: number, to: number, fits: (a: number, b: nu
 /** 語のうしろに続く、送りがなと「〜する」「〜なる」まで */
 const TAIL = /^(?:[がげ](?:る|って|り)|け(?:る|て)|え(?:る|て)|る|め|しく|しい|しくて|くて|くなって|くなる|くなり|い|く|な(?=感じ|雰囲気|音)|になって|になる|になり|に|で|する|して|し|した|って|て)?(?:(?:が|を)(?:見える|感じる|感じられる|あふれる|ある|出る|出て))?(?:感じ|雰囲気)?(?:に|で)?(?:なって|なる|して|する|した|したい|入って|入る|始まって|始まる|終わって|終わる|終わりたい|ほしい|欲しい|いく|ほしく)*(?:ほしい|欲しい)?/
 
-const LOUD_AT_END = new Set<PlaceId>(['chorus', 'final', 'late', 'end'])
+const LOUD_AT_END = new Set<PlaceId>(['chorus', 'chorus1', 'chorus2', 'chorus12', 'final', 'late', 'end'])
 const SOFT_AT_HEAD = new Set<PlaceId>(['start', 'intro', 'verse', 'first', 'pre'])
 
 const PLACE_EN: Record<PlaceId, string> = {
   start: 'opening', intro: 'intro', verse: 'verses', first: 'first half', second: 'second verse', pre: 'pre-chorus', chorus: 'chorus',
   final: 'final chorus', drop: 'stripped-down chorus', break: 'instrumental break', bridge: 'middle section', late: 'second half',
-  outro: 'ending', end: 'ending',
+  outro: 'ending', end: 'ending', beforeFinal: 'moment before the final chorus', pre1: 'first pre-chorus', pre2: 'second pre-chorus',
+  half1: 'first verse and pre-chorus', half2: 'second verse and pre-chorus',
+  chorus1: 'first chorus', chorus2: 'second chorus', chorus12: 'first two choruses',
 }
 /** 歌の無い曲では、サビと言わずに山場と言う */
 const PLACE_EN_INST: Partial<Record<PlaceId, string>> = {
   verse: 'main theme', second: 'second section', pre: 'section before the climax', chorus: 'climax', final: 'final climax', drop: 'quiet section',
+  beforeFinal: 'moment before the final climax', pre1: 'section before the first climax', pre2: 'section before the second climax',
+  chorus1: 'first climax', chorus2: 'second climax', chorus12: 'first two climaxes',
 }
 
 function cuesOf(part: FlowPart): Cue[] {
@@ -217,6 +246,14 @@ function cuesOf(part: FlowPart): Cue[] {
     case 'second': return add(items, 'verse', 'second')
     case 'pre': return add(items, 'pre', 'all')
     case 'chorus': return add(items, 'chorus', 'all')
+    case 'pre1': return add(items, 'pre', 'first')
+    case 'pre2': return add(items, 'pre', 'second')
+    case 'half1': return [...add(items, 'verse', 'first'), ...add(items, 'pre', 'first')]
+    case 'half2': return [...add(items, 'verse', 'second'), ...add(items, 'pre', 'second')]
+    case 'chorus1': return add(items, 'chorus', 'first')
+    case 'chorus2': return add(items, 'chorus', 'second')
+    case 'chorus12': return [...add(items, 'chorus', 'first'), ...add(items, 'chorus', 'second')]
+    case 'beforeFinal': return add(items, 'beforeLast', 'last')
     case 'final': return add(items, 'chorus', 'last')
     // 曲の種類が変わるなら、サビだけでなく2番から変える
     case 'late': return [...add(items.filter((i) => i.kind === 'genre'), 'verse', 'second'), ...add(items, 'chorus', 'last')]
@@ -248,6 +285,12 @@ function styleOf(parts: FlowPart[]): string[] {
   for (const p of parts) {
     const genre = p.items.filter((i) => i.kind === 'genre').map((i) => i.add)
     if (genre.length > 0) out.push(`${genre.join(' and ')} in the ${PLACE_EN[p.place]}`)
+  }
+  // 弾き語りで始まることは、スタイル欄にも書かないと、はじめからバンドで鳴りやすい
+  const solo = parts.find((p) => p.place === 'start' || p.place === 'intro')?.items.find((i) => /^solo .+ and vocals$/.test(i.add))
+  if (solo) out.push(`${solo.add} in the opening`)
+  for (const p of parts) {
+    if (p.items.some((i) => i.add === 'full band')) out.push(`full band entering in the ${PLACE_EN[p.place]}`)
   }
   for (const p of parts) {
     if (p.place !== 'end' && p.place !== 'final' && p.place !== 'late') continue
@@ -302,6 +345,8 @@ export function readFlow(source: string): Flow {
         const from = base + m.index
         const to = from + m[0].length
         if (!fits(from, to)) continue
+        // 「3番のAメロ」「4番のサビ」は、どの見出しか決められない。全部に広げずに、知らせる
+        if (/^(verse|pre|chorus)$/.test(place) && /[3-9三四五]番目?の?$/.test(text.slice(Math.max(0, from - 4), from))) continue
         if (power === 'weak' && NOT_SONG_PLACE.test(text.slice(Math.max(0, from - 4), from))) continue
         marks.push({ place, at, from, to, strong: power === 'strong' })
         line = line.slice(0, m.index) + '\u0000'.repeat(m[0].length) + line.slice(m.index + m[0].length)
@@ -315,7 +360,7 @@ export function readFlow(source: string): Flow {
       if (near) near.part.items.push(...list.filter((i) => !near.part.items.some((x) => x.add === i.add)))
       else found.push({ at: from, part: { place, at, items: list } })
       // 打ち消しは、入れない音の説明にも要るので、範囲を残す
-      if (items.every((i) => i.kind !== 'off')) eat(from, to)
+      if (items.every((i) => i.kind !== 'off' || i.add === NO_RAP)) eat(from, to)
     }
 
     marks.forEach((mark, n) => {

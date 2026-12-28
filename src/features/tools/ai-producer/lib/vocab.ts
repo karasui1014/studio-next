@@ -261,6 +261,8 @@ export const EXTRA_GENRES: ExtraGenre[] = [
   { tag: 'pop rock', label: 'ポップロック', like: 'jrock', ja: ['ポップロック'], en: ['pop rock', 'pop-rock', 'power pop', 'pop punk'] },
   { tag: 'K-pop', label: 'K-POP', like: 'idol', ja: ['K-POP', 'Kポップ'], en: ['k-pop', 'kpop'] },
   { tag: "children's song", label: '童謡・こどもの歌', ja: ['童謡', 'こどもの歌', '子どもの歌', '子供の歌', '児童', '子ども向け', '子供向け', 'こども向け', '幼児向け', 'キッズソング'], en: ["children's song", "children's music", 'kids song', 'nursery rhyme'] },
+  // 「弾き語り」はフォークと読むが、ピアノの弾き語りにアコギを足すと、別の曲になる
+  { tag: 'solo piano and vocals', label: 'ピアノ弾き語り', ja: ['ピアノ弾き語り', 'ピアノの弾き語り', 'ピアノで弾き語り'], en: [] },
   { tag: 'lullaby', label: '子守唄', ja: ['子守唄', '子守歌', 'ララバイ'], en: ['lullaby'] },
   { tag: 'marching band', label: 'マーチ', ja: ['マーチ', '行進曲', 'マーチングバンド', 'ブラスバンド', '吹奏楽'], en: ['march', 'brass band'] },
   { tag: 'waltz', label: 'ワルツ', ja: ['ワルツ', '三拍子', '3拍子'], en: [] },
@@ -394,11 +396,11 @@ export const MOOD_CONFLICTS: [string, string][] = [
 export const SINGERS = [
   { id: 'female', label: '女性ボーカル', tag: 'female vocals', ja: ['女性ボーカル', '女性ヴォーカル', '女性の声', '女性の歌声', '女性歌手', '女声', '女の人の声', '女性が歌', '女ボーカル', '女性シンガー'] },
   { id: 'male', label: '男性ボーカル', tag: 'male vocals', ja: ['男性ボーカル', '男性ヴォーカル', '男性の声', '男性の歌声', '男性歌手', '男声', '男の人の声', '男性が歌', '男ボーカル', '男性シンガー'] },
-  { id: 'duet', label: '男女デュエット', tag: 'male and female duet vocals', ja: ['男女デュエット', 'デュエット', '掛け合い'] },
+  { id: 'duet', label: '男女デュエット', tag: 'male and female duet vocals', ja: ['男女デュエット', 'デュエット', '掛け合い', '男女ツインボーカル', 'ツインボーカル', '男女ボーカル'] },
   { id: 'girl', label: '少女の高い声', tag: 'youthful high-pitched female vocals', ja: ['少女の声', '女の子の声', '少女ボーカル'] },
   { id: 'boy', label: '少年の中性的な声', tag: 'youthful androgynous male vocals', ja: ['少年の声', '男の子の声', '少年ボーカル'] },
   { id: 'choir', label: 'コーラス隊', tag: 'layered choir vocals', ja: ['合唱', 'コーラス隊', '聖歌隊', 'クワイア'] },
-  { id: 'inst', label: '歌なし（インスト）', tag: 'instrumental, no vocals', ja: ['インスト', '歌なし', '歌はなし', '歌無し', '歌詞なし', 'ボーカルなし', 'ボーカル無し', '声なし', '歌は入れない'] },
+  { id: 'inst', label: '歌なし（インスト）', tag: 'instrumental, no vocals', ja: ['インスト', '歌なし', '歌はなし', '歌無し', '歌詞なし', 'ボーカルなし', 'ボーカル無し', 'ボーカルレス', '声なし', '歌は入れない'] },
 ] as const
 export type SingerId = (typeof SINGERS)[number]['id']
 
@@ -599,7 +601,7 @@ export const KANA_PARTS = [
   'ストーリー', 'レター', 'コメディ', 'ライク', 'ユニット', 'シンガー', 'ダンサー', 'ノイズ',
   'アシッド', 'ハード', 'フリー', 'スムース', 'スムーズ', 'メロディック', 'パワー', 'インディー', 'インディ', 'サイケ', 'サイケデリック', 'ガレージ',
   'ゴシック', 'シンフォニック', 'デス', 'ブラック', 'スラッシュ', 'モダン', 'ネオ', 'ニュー', 'ソフト', 'ライト', 'スロー', 'ミドル', 'ダンス', 'クラブ',
-  'ミニマル', 'ディープ', 'クリスマス', 'ウェディング', 'ウエディング', 'アメリカン', 'ブリティッシュ', 'ジャパニーズ', 'グランド', 'エレクトリック', 'ピアノ',
+  'レス', 'ミニマル', 'ディープ', 'クリスマス', 'ウェディング', 'ウエディング', 'アメリカン', 'ブリティッシュ', 'ジャパニーズ', 'グランド', 'エレクトリック', 'ピアノ',
 ]
 
 export function genreById(id: string): Genre | undefined { return GENRES.find((g) => g.id === id) }

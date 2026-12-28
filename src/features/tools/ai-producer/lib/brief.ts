@@ -5,7 +5,7 @@ import {
   castGenres, formatBpm, genreDefaults, readEra, JAPANESE, normalize, parseBpmField, readPrompt, readText, takeNames, uniqueBy, voiceTag,
   type Bpm, type GenreHit, type MoodHit, type PromptRead,
 } from './read'
-import { escapeRe } from './scan'
+import { affirmed, escapeRe } from './scan'
 import type { Choice, ProducerInput, SunoPlan } from './types'
 import { leftoversOf, type Unused } from './unused'
 import {
@@ -65,6 +65,20 @@ export interface Brief {
   /** 「80年代っぽく」のような、年代の希望 */
   era: { tag: string; label: string } | null
   wantsKeyChange: boolean
+  /** 転調は入れないと書かれている。ほかの困りごとの手順からも、転調の指示を外す */
+  noKeyChange: boolean
+  /** 「速くない」と書かれた側の速さ。候補から外す */
+  notTempo: ('fast' | 'slow')[]
+  /** ラップは入れないと書かれている */
+  noRap: boolean
+  /** 「入れない」と書かれたものの、日本語の名前 */
+  offWords: string[]
+  /** 変えたくない所。欄に書いたものと、「気になること」に「残したい」と書いたもの */
+  keep: string
+  /** そのうち、「気になること」から読み取ったもの */
+  keptFromNote: string[]
+  /** 「気になること」に、困っていないと書かれた所 */
+  fine: string[]
   scenes: Scene[]
   /** 歌詞に出てくる場面。候補を選ぶ手がかりにだけ使う */
   lyricScenes: Scene[]
@@ -183,7 +197,9 @@ export function buildBrief(input: ProducerInput): Brief {
   // 「最初は静かで」の「静か」は、曲全体の雰囲気ではない。先に取り出して、残りを全体の希望として読む
   const wishFlow = readFlow(named.rest)
   const aim = readText(wishFlow.rest)
-  const keep = readText(input.keep)
+  const note = readNote(input.note)
+  const keepText = [input.keep.trim(), ...note.keeps.filter((k) => !input.keep.includes(k))].filter(Boolean).join('、')
+  const keep = readText(keepText)
   const field = readText(input.genre)
 
   const customGenre = input.genre.trim()
@@ -201,13 +217,16 @@ export function buildBrief(input: ProducerInput): Brief {
   const genre: GenreHit | null = given ?? cast.main
 
   const { moods, dropped, extra } = settleMoods(aim.moods)
+  const bpm = parseBpmField(input.bpm) ?? prompt.bpm ?? aim.bpm
+  // 「アップテンポ」は速さとして使うので、雰囲気として外したことを、使わなかったとは言わない
+  const spare = (list: MoodHit[]) => list.filter((m) => !(m.word === 'アップテンポ' && (aim.tempo?.tag === 'fast tempo' || bpm)))
   const unused = [
-    ...leftoversOf(wish, aim, wishFlow, named.names),
+    ...leftoversOf(wish, aim, wishFlow, named.names, bpm ? formatBpm(bpm) : ''),
     ...overs(aim.genres.filter((g) => (given ? ![given, ...prompt.genres].some((x) => sameGenre(x, g) || sameGenre(g, x)) : cast.rest.includes(g))),
       wish, given ? `ジャンルは、${own ? '欄' : 'Sunoプロンプト'}に書かれた「${given.label}」を優先しました。こちらにしたいときは、そこを書き替えてください。`
         : 'ジャンルは、2つまでにしています。混ぜるほど、どれも薄まりやすいためです。'),
-    ...overs(dropped, wish, `「${moods.map((m) => m.label).join('・')}」と打ち消し合いやすいので、外しました。曲の途中で変えたいときは、「最後は〜」「サビは〜」のように、場所を付けて書いてください。`),
-    ...overs(extra, wish, '雰囲気の言葉は、2つまでにしています。多いほど、1つずつの効きが薄まりやすいためです。'),
+    ...overs(spare(dropped), wish, `「${moods.map((m) => m.label).join('・')}」と打ち消し合いやすいので、外しました。曲の途中で変えたいときは、「最後は〜」「サビは〜」のように、場所を付けて書いてください。`),
+    ...overs(spare(extra), wish, '雰囲気の言葉は、2つまでにしています。多いほど、1つずつの効きが薄まりやすいためです。'),
   ]
 
   const chosen = SINGERS.find((s) => s.id === input.singer)
@@ -221,11 +240,9 @@ export function buildBrief(input: ProducerInput): Brief {
     || qualityTag.split(' ').some((w) => prompt.source.toLowerCase().includes(w))
   const promptSaysVoice = Boolean(prompt.voice) && !(chosen && (prompt.voice?.singer !== chosen.id || !saysQuality))
 
-  const bpm = parseBpmField(input.bpm) ?? prompt.bpm ?? aim.bpm
   const flow = mergeFlows([prompt.flow, wishFlow])
 
   const picked = input.troubles.map(troubleById).filter((t): t is Trouble => Boolean(t))
-  const note = readNote(input.note)
   const fromNote = note.ids
     .filter((id) => !input.troubles.includes(id))
     .map((id) => troubleById(id)!)
@@ -252,7 +269,15 @@ export function buildBrief(input: ProducerInput): Brief {
     fieldMoods: readText(input.mood).moods.map((m) => m.id),
     flow,
     era: readEra(`${wish}\n${input.genre}`),
-    wantsKeyChange: /転調/.test(`${wish}${input.keep}`) && !flow.keyChange,
+    wantsKeyChange: affirmed(normalize(`${wish}\n${keepText}`), /転調/) !== null && !flow.keyChange,
+    noKeyChange: picked.concat(fromNote).some((t) => t.id === 'key-change-off')
+      || (/転調/.test(wish) && affirmed(normalize(wish), /転調/) === null && !flow.keyChange),
+    notTempo: aim.notTempo.map((n) => n.way),
+    noRap: aim.noRap || prompt.noRap, 
+    // 「ジャズっぽいけどジャズじゃない」。スタイル欄に入れたものを、「入れない」とは言わない
+    offWords: uniqueBy([...aim.offWords, ...prompt.offWords], (o) => o.label)
+      .filter((o) => ![genre?.tag, ...aim.genres.map((g) => g.tag), ...moods.map((m) => m.tag), ...aim.instruments].includes(o.tag)).map((o) => o.label),
+    keep: keepText, keptFromNote: note.keeps, fine: note.fine,
     scenes: readText(`${named.rest}\n${input.audience}`).scenes,
     lyricScenes: readText(lyrics.lines.join('\n')).scenes,
     troubles: picked,
@@ -328,7 +353,7 @@ const QUALITY_FOR_MOOD: Record<string, string> = {
 function singerChoice(brief: Brief): Choice {
   const given = brief.voiceQuality
   const enka = brief.genre?.id === 'enka'
-  const rap = brief.genre?.like === 'hiphop' || brief.genre?.like === 'trap'
+  const rap = !brief.noRap && (brief.genre?.like === 'hiphop' || brief.genre?.like === 'trap')
   const q = VOICE_QUALITIES.find((x) =>
     x.id === (given || (enka ? 'vibrato' : rap ? 'rap' : QUALITY_FOR_MOOD[brief.moods[0]?.id ?? ''] ?? 'clear')))!
   const sung = [
@@ -364,16 +389,21 @@ function bpmChoice(brief: Brief): Choice {
     { value: String(min), label: `${min}（ゆったり）` },
     { value: String(max), label: `${max}（速め）` },
   ]
+  // 「速くない」と書いた人に、速めを勧めない
+  const off = new Set(brief.notTempo.map((way) => String(way === 'fast' ? max : min)))
+  const avoided = brief.notTempo.length > 0 && !brief.tempo
   // 「速い曲」「ゆっくり」と書いた人には、その側から並べる
   const lead = wish === 'fast tempo' ? 2 : wish === 'slow tempo' ? 1 : 0
   return {
     field: 'bpm', label: 'テンポ',
-    reason: brief.tempo && brief.tempo.tag !== 'mid-tempo'
+    reason: avoided
+      ? `「${brief.notTempo.map((way) => (way === 'fast' ? '速くない' : '遅くない')).join('・')}」という希望から、${brief.notTempo.map((way) => (way === 'fast' ? '速め' : 'ゆったり')).join('と')}の候補は外してあります。`
+      : brief.tempo && brief.tempo.tag !== 'mid-tempo'
       ? `「${brief.tempo.label}」と書かれていたので、そちらから並べました。数字で書くと、思った速さに近づきやすくなります。`
       : like
       ? `「${brief.genre!.label}」でよく使われるのは ${min}〜${max} です。`
       : 'BPM は1分間の拍の数です。歩く速さが、だいたい 100〜120 です。',
-    options: uniqueBy([options[lead], ...options], (o) => o.value),
+    options: uniqueBy([options[lead], ...options], (o) => o.value).filter((o) => !off.has(o.value) || o.value === String(best)),
   }
 }
 
@@ -404,11 +434,14 @@ export function describe(brief: Brief): { label: string; value: string }[] {
     { label: '声', value: brief.singerLabel || (brief.eitherVoice ? '男女どちらでも' : '') },
     { label: '楽器', value: instrumentLabels(brief).join('・') },
     { label: '流れ', value: flowLabel(brief.flow) },
+    { label: '入れないもの', value: brief.offWords.join('・') },
     { label: '音の作り', value: brief.feels.map((f) => f.label).join('・') },
     { label: '年代', value: brief.era?.label ?? '' },
     { label: 'テンポ', value: brief.bpm ? formatBpm(brief.bpm) : prompt.tempoWord ? '言葉で指定あり' : brief.tempo?.label ?? '' },
     { label: '長さ', value: brief.minutes !== null ? formatMinutes(brief.minutes) : '' },
     { label: '場面', value: brief.scenes.map((s) => s.label).slice(0, 2).join('・') },
+    { label: '変えたくない所', value: brief.keptFromNote.join('・') },
+    { label: '困っていない所', value: brief.fine.join('・') },
     { label: '気になること', value: brief.inferred.map((t) => t.label).join('・') },
   ]
   return rows.filter((r) => r.value)
