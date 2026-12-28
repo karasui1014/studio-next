@@ -83,7 +83,7 @@ export function SongBar({
       <label className="block">
         <span className="text-[12px] font-semibold">曲一覧から読み込む</span>
         <select
-          className={`${inputClass} mt-1`}
+          className={`${inputClass} mt-1 min-h-[44px]`}
           value={current?.id ?? ''}
           onChange={(e) => {
             const song = songs.find((s) => s.id === e.target.value)

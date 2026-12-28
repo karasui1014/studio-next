@@ -79,8 +79,9 @@ describe('countMora(英語・数字)', () => {
   })
 
   it('混在した行も数えられる', () => {
-    // 24(5) + じかん(3) + えいぎょう…ではなく辞書外なので営(2)+業(2) + の(1)
-    expect(countMora('24時間')).toBe(8) // にじゅうよん(5) + じかん(3)
+    // 助数詞が付くと数字の読みが変わる。「にじゅうよんじかん」（8拍）ではなく「にじゅうよじかん」
+    expect(countMora('24時間')).toBe(7)
+    expect(countMora('24時間営業の')).toBe(12)
   })
 })
 
@@ -97,6 +98,10 @@ describe('maxMoraForBpm', () => {
     expect(maxMoraForBpm('999')).toBe(DEFAULT_MAX_MORA)
   })
 
+  it('1行を4小節で歌うなら、2倍の長さが入る', () => {
+    expect(maxMoraForBpm('160', 4)).toBe(24)
+  })
+
   it('単位つきの表記も読める', () => {
     expect(maxMoraForBpm('BPM 90')).toBe(maxMoraForBpm('90'))
     expect(maxMoraForBpm('120bpm')).toBe(16)
@@ -105,5 +110,6 @@ describe('maxMoraForBpm', () => {
   it('極端なテンポでも常識的な範囲に収まる', () => {
     expect(maxMoraForBpm('200')).toBe(14)
     expect(maxMoraForBpm('45')).toBe(34)
+    expect(maxMoraForBpm('140', 4)).toBeLessThanOrEqual(34)
   })
 })
