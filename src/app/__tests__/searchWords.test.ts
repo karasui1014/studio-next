@@ -57,12 +57,35 @@ const WANTS: Record<string, string[]> = {
   'screen:/news': ['Sunoの新しいバージョン', '最新の情報'],
   'screen:/picks': ['カラスイさんのおすすめ記事', 'メルマガ'],
   'screen:/': ['続きを書きたい', '最近開いたもの', '履歴'],
-  'tip:theme': ['ダークモード', '暗くしたい', '画面がまぶしい', '夜に見やすくしたい'],
+  'tip:theme': ['ダークモード', '暗くしたい', '画面がまぶしい', '夜に見やすくしたい', '暗い画面にしたい'],
+  'tip:zoom': ['文字を大きくしたい', '字が小さくて読めない', '画面を拡大したい'],
 }
+
+/** あとから見つけた言い方。先頭でなくてよいが、行き先に入っていてほしいもの */
+const ALSO: [string, string][] = [
+  ['曲を作りたい', 'tool:ai-producer'], ['曲を作りたい', 'external:style-prompt'], ['音をよくしたい', 'external:mastering'], ['点数', 'external:review'],
+  ['曲を添削してほしい', 'screen:/plans'], ['カラスイさんに相談したい', 'screen:/plans'], ['問い合わせ', 'screen:/plans'], ['サポートに連絡したい', 'screen:/plans'],
+  ['歌詞を書いて', 'tool:lyrics-review'], ['歌が下手に聞こえる', 'tool:ai-producer'], ['ショート動画', 'tool:mv-idea'],
+  ['TikTokに出したい', 'tool:ai-producer'], ['曲を配信したい', 'tool:ai-producer'], ['Spotifyに載せたい', 'tool:ai-producer'],
+  ['著作権が心配', 'tool:ai-producer'], ['YouTubeに出す前の確認', 'tool:ai-producer'], ['今日やること', 'screen:/'],
+  ['マスターって何ができる？', 'screen:/plans'], ['ツールが開かない', 'screen:/plans'], ['バグ', 'screen:/plans'], ['使い方がわからない', 'screen:/tools'],
+  ['サビの歌詞が弱い', 'tool:lyrics-review'], ['ボカロっぽい声にしたい', 'tool:ai-producer'], ['声をもっと低く', 'tool:ai-producer'], ['曲の構成', 'tool:ai-producer'],
+  ['子守唄を作って', 'external:style-prompt'], ['BGMを作りたい', 'external:style-prompt'], ['楽譜がほしい', 'external:guitar-chord-tab'],
+  ['キャラを固定したい', 'tool:mv-idea'], ['絵コンテを印刷したい', 'external:storyboard-external'], ['商用利用していい？', 'screen:/tools-guide'], ['サムネを作りたい', 'screen:/tools-guide'], ['スノの使い方', 'screen:/tools-guide'],
+]
 
 describe('やりたいこと・困りごとで探す', () => {
   it.each(Object.entries(WANTS).flatMap(([id, list]) => list.map((q) => [q, id])))('「%s」→ %s', (q, id) => {
     expect(ids(q, 'screen')[0]).toBe(id)
+  })
+
+  it.each(ALSO)('「%s」の行き先に、%s がある', (q, id) => {
+    expect(ids(q, 'screen')).toContain(id)
+  })
+
+  it('動きの言葉だけで、関係のない画面を出さない', () => {
+    for (const q of ['予定を管理したい', '文字を大きくしたい', 'TikTokに出したい']) expect(ids(q, 'screen'), q).not.toContain('screen:/data')
+    expect(ids('文字を大きくしたい', 'screen')).not.toContain('tool:lyrics-review')
   })
 
   it('行き先は、全部ほんとうにある', () => {

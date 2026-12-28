@@ -120,6 +120,9 @@ export function buildSearchDocs({
   const tips: SearchDoc[] = [{
     id: 'tip:theme', group: 'screen', title: '画面の色を変える', hidden: true, fields: [],
     sub: '右上の太陽・月・炎のボタンで、ライト・ダーク・琥珀から選べます',
+  }, {
+    id: 'tip:zoom', group: 'screen', title: '文字を大きくする', hidden: true, fields: [],
+    sub: 'スマホは2本の指で画面を広げます。パソコンは、⌘（Windowsは Ctrl）を押しながら「＋」を押します。もとに戻すのは「0」です',
   }]
 
   return [...songDocs, ...screens, ...tips, ...tools, ...external, ...prompts, ...guide, ...newsDocs]
