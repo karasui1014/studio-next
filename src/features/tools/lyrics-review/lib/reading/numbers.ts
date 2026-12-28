@@ -144,9 +144,10 @@ export function readCounted(digits: string, counterKey: string): string {
     if (n === 2) return `ふたり${counter.slice(2)}`
     return (last === 4 ? swap('よん', 'よ') : base) + counter
   }
-  // 1人前＝いちにんまえ。人数ではなく分量
+  // 1人分＝ひとりぶん、1人前＝いちにんまえ
+  if (counterKey === '人分' && (n === 1 || n === 2)) return n === 1 ? 'ひとりぶん' : 'ふたりぶん'
   if (counterKey === '人分' || counterKey === '人前') return (last === 4 ? swap('よん', 'よ') : base) + counter
-  if (counterKey === '駅' && (n === 1 || n === 2)) return (n === 1 ? 'ひと' : 'ふた') + counter
+  if ((counterKey === '駅' || counterKey === '皿') && (n === 1 || n === 2)) return (n === 1 ? 'ひと' : 'ふた') + counter
   if (counterKey.startsWith('日')) {
     if (DAYS[n]) return DAYS[n] + counter.slice(2)
     return base + counter
