@@ -331,7 +331,7 @@ export const MOODS: Mood[] = [
   { id: 'euphoric', label: '多幸感', tag: 'euphoric',
     ja: ['多幸感', '爽快', 'お祭り騒ぎ', 'パーティー', 'パーティ'], en: ['euphoric'] },
   { id: 'cozy', label: 'あたたかい', tag: 'warm and cozy',
-    ja: ['あたたか', '温か', '暖か', 'ほっこり', 'ぬくもり'], en: ['warm and cozy', 'cozy'] },
+    ja: ['あたたか', 'あったか', 'あったけ', '温か', '暖か', '温っか', '暖っか', 'ほっこり', 'ぬくもり', 'ほっとする', 'ほっとでき'], en: ['warm and cozy', 'cozy'] },
   { id: 'haunting', label: '幽玄・妖しい', tag: 'haunting',
     ja: ['幽玄', '妖し', '妖艶', '怪し'], en: ['haunting', 'eerie'] },
 ]
@@ -414,7 +414,7 @@ export const VOICE_QUALITIES = [
   { id: 'husky', label: 'ハスキー', tag: 'raspy husky', ja: ['ハスキー', 'かすれ', 'しゃがれ'] },
   { id: 'rapid', label: '早口', tag: 'rapid-fire', ja: ['早口', 'はやくち'] },
   { id: 'soulful', label: 'ソウルフル', tag: 'soulful emotional', ja: ['ソウルフル', '感情的', 'エモーショナル'] },
-  { id: 'gentle', label: 'やさしい', tag: 'gentle warm', ja: ['やさし', '優し', 'やわらか', '柔らか', '温か', 'あたたか'] },
+  { id: 'gentle', label: 'やさしい', tag: 'gentle warm', ja: ['やさし', '優し', 'やわらか', '柔らか', '温か', 'あたたか', 'あったか'] },
   { id: 'rap', label: 'ラップ', tag: 'rhythmic rap flow', ja: ['ラップ'] },
   { id: 'vibrato', label: 'こぶし・ビブラート', tag: 'deep vibrato kobushi', ja: ['こぶし', 'ビブラート'] },
   // ここから下は工房に無いもの。書かれることが多いのに、読めないまま消えていたので足した

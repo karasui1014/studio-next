@@ -1,12 +1,12 @@
 import { EMPTY_FLOW, mergeFlows, readFlow, type Flow } from './flow'
 import {
   GENRE_BY_WORD, GENRE_EN, INSTRUMENT_EN, JAPANESE, MOOD_BY_WORD, MOOD_EN, NOT_VOCAL, OTHER_MOOD_EN, PLACE_JA, VOICE_EN,
-  affirmed, blank, clauseAround, guardFor, inPlace, negationLength, normalize, scanJapanese, takeWords,
+  affirmed, blank, clauseAround, guardFor, inPlace, negationLength, normalize, scanJapanese, scanLatin, takeWords,
   type GenreHit, type MoodHit,
 } from './scan'
 import { readTempo, TEMPO_EN, type TempoRead } from './tempo'
 import { FEELS, SCENES, VOICE_QUALITIES, genreById, type Scene, type SingerId } from './vocab'
-import { aboutVoice, EITHER_VOICE, readVoice, topicFirst, voiceSpans, type VoiceHit } from './voice'
+import { aboutVoice, EITHER_VOICE, readVoice, refusedVoices, topicFirst, voiceSpans, type VoiceHit } from './voice'
 
 export { JAPANESE, normalize } from './scan'
 export type { GenreHit, MoodHit } from './scan'
@@ -87,6 +87,8 @@ export interface TextRead {
   /** 日本語で書かれた楽器を、スタイル欄に入れる英語にしたもの */
   instruments: string[]
   hasInstrument: boolean
+  /** 「ピアノだけの」「アコギ一本で」のように、ほかの楽器は要らないと書かれているときの、その言葉 */
+  onlyInstrument: string
   scenes: Scene[]
   /** 入れたくないもの（英語）。曲全体の話だけ */
   unwanted: string[]
@@ -121,6 +123,15 @@ const PLAIN_NAME: Record<string, string> = {
   バイオリン: 'violin', ヴァイオリン: 'violin', チェロ: 'cello', ブラス: 'brass', サックス: 'saxophone', トランペット: 'trumpet',
   フルート: 'flute', アルペジオ: 'arpeggios', 太鼓: 'taiko',
 }
+/** ジャンルも同じ。「EDMは入れたくない」を EDM festival anthem と書くと、祭り向けでない EDM は残ってしまう */
+const PLAIN_GENRE: Record<string, string> = {
+  'EDM festival anthem': 'EDM', 'emotional ballad': 'ballad', 'smooth R&B': 'R&B', 'lo-fi hip hop': 'lo-fi', 'melodic techno': 'techno',
+  'deep house': 'house', 'acoustic folk': 'folk', 'heavy metal': 'metal', 'enka Japanese traditional ballad': 'enka', 'funk soul': 'funk',
+  'cinematic orchestral': 'orchestral', 'epic Japanese orchestral': 'traditional Japanese instruments', 'Japanese city pop': 'city pop',
+}
+const plainGenre = (tag: string) => PLAIN_GENRE[tag] ?? tag
+/** 「ピアノだけ」「アコギ1本で」。ほかの楽器は要らない、という話 */
+const ONLY = /^(?:の音|の?演奏|の?伴奏)?(?:だけ|のみ|オンリー|[1一]本|[1一]台|[1一]つ)(?!で(?:は|も)?な|じゃな)/
 
 /** 打ち消された「ラップ」の場所。「スラップなし」の中のラップは拾わない */
 function negatedRap(text: string): number[] {
@@ -133,7 +144,7 @@ export function readText(source: string): TextRead {
   const unwantedInPlace: string[] = []
   const offWords: TextRead['offWords'] = []
   const whole = normalize(source)
-  const text = whole.replace(UNWANTED_EN, (all: string, before: string, what: string, at: number) => {
+  const said = whole.replace(UNWANTED_EN, (all: string, before: string, what: string, at: number) => {
     const start = at + before.length
     if (inPlace(clauseAround(whole, start, at + all.length))) {
       if (isSound(what)) unwantedInPlace.push(all.slice(before.length).trim())
@@ -145,7 +156,19 @@ export function readText(source: string): TextRead {
     return before + ' '.repeat(all.length - before.length)
   })
 
-  const ja = scanJapanese(text)
+  // 「EDMは入れたくない」「R&Bより激しく」。英字で書かれていても、打ち消し・くらべる相手は、指定として読まない
+  let text = said
+  for (const h of scanLatin(said).filter((x) => x.negated || x.compared)) {
+    text = text.slice(0, h.index) + ' '.repeat(h.end - h.index) + text.slice(h.end)
+    if (h.compared || h.excess) continue
+    const clause = clauseAround(said, h.index, h.end)
+    if (h.kind !== 'mood' && inPlace(clause)) { unwantedInPlace.push(clause); continue }
+    const hit = h.kind === 'genre' ? GENRE_BY_WORD.get(h.word) : h.kind === 'mood' ? MOOD_BY_WORD.get(h.word) : undefined
+    offWords.push({ label: hit?.label ?? h.word, tag: hit?.tag ?? h.word })
+    unwanted.push(hit ? plainGenre(hit.tag) : h.word)
+  }
+
+  const ja = scanJapanese(said).filter((h) => !h.taste)
   const notSingers: SingerId[] = []
   for (const h of ja.filter((x) => x.negated && !x.compared)) {
     if (h.kind === 'singer') {
@@ -161,7 +184,7 @@ export function readText(source: string): TextRead {
     // 「明る」のような切れはしを見せないよう、雰囲気は表の名前で出す
     offWords.push(h.kind === 'mood' ? { label: MOOD_BY_WORD.get(h.value)!.label, tag: MOOD_BY_WORD.get(h.value)!.tag }
       : { label: h.word, tag: h.kind === 'genre' ? GENRE_BY_WORD.get(h.value)!.tag : h.value })
-    if (h.kind === 'genre') unwanted.push(GENRE_BY_WORD.get(h.value)!.tag)
+    if (h.kind === 'genre') unwanted.push(plainGenre(GENRE_BY_WORD.get(h.value)!.tag))
     else if (h.kind === 'mood') unwanted.push(MOOD_BY_WORD.get(h.value)!.tag)
     else if (h.kind === 'instrument') unwanted.push(PLAIN_NAME[h.word] ?? h.value)
   }
@@ -169,6 +192,10 @@ export function readText(source: string): TextRead {
   for (const t of topicFirst(text).filter((x) => x.negated)) {
     notSingers.push(t.who)
     if (t.who === 'female' || t.who === 'male') unwanted.push(`${t.who} vocals`)
+  }
+  for (const who of refusedVoices(text)) {
+    notSingers.push(who)
+    if (who === 'female' || who === 'male') unwanted.push(`${who} vocals`)
   }
   // 「ラップなし」。楽器と同じように、場所が決まっていれば、曲全体の「入れない音」にはしない
   // 「英語のラップは入れないで、日本語ラップだけ」。ラップ自体は要るので、丸ごと外さない
@@ -199,6 +226,7 @@ export function readText(source: string): TextRead {
   const instruments = kept.filter((h) => h.kind === 'instrument').map((h) => h.value)
     .filter((i) => !(i === 'grand piano' && genres.some((g) => g.tag === 'solo piano and vocals')))
   if (withOther) instruments.push('grand piano')
+  const only = kept.find((h) => h.kind === 'instrument' && ONLY.test(text.slice(h.index + h.word.length)) && !inPlace(clauseAround(text, h.index, h.index + h.word.length)))
   const { tempo, not: notTempo, used } = readTempo(text)
   // 「choir claps」は声ではなく手拍子なので、楽器を探すときは戻しておく
   const instrumentText = /choir claps/.test(text) ? `${genreEn.rest} claps` : genreEn.rest
@@ -215,6 +243,7 @@ export function readText(source: string): TextRead {
     eitherVoice: EITHER_VOICE.test(text),
     instruments: [...new Set(instruments)],
     hasInstrument: instruments.length > 0 || takeWords(instrumentText, INSTRUMENT_EN).found.length > 0,
+    onlyInstrument: only ? `${only.word}${ONLY.exec(text.slice(only.index + only.word.length))![0]}` : '',
     scenes: SCENES.filter((s) => s.re.test(source)),
     unwanted: [...new Set(unwanted)], offWords: uniqueBy(offWords, (o) => o.label),
     unwantedInPlace: [...new Set(unwantedInPlace)],

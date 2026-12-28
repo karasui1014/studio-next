@@ -630,7 +630,7 @@ export function analyze(input: ProducerInput): ProducerResult {
     reading: describe(brief),
     steps, know,
     rulesCheckedAt: oldestCheckedAt(shownRules),
-    sheet, choices, unused: brief.unused,
+    sheet, choices, unused: [...brief.unused, ...(sheet?.style ? sheet.skipped : [])],
     good: goodPoints(brief),
     chorusIdeas: stage === 'release' ? [] : chorusIdeas(brief),
     titleIdeas: titleIdeas(brief),

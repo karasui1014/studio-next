@@ -588,7 +588,8 @@ export function ResultView({
         <h3 id="producer-consult" className="text-[14px] font-bold">AIに相談する文</h3>
         <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
           入力した内容と、上の結果をまとめました。コピーして、ふだん使っている ChatGPT や Claude に貼ってください。
-          歌詞も入っているので、貼る前に中身を確かめてください。
+          {/* 歌詞を入れていないのに「入っている」と言うと、どこかで漏れたのかと心配になる */}
+          {consult.includes('\n■ 歌詞\n') ? '歌詞も入っているので、貼る前に中身を確かめてください。' : '貼る前に、中身を確かめてください。'}
         </p>
         <details className="group mt-2 rounded-lg border border-border">
           <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 text-[12.5px] font-semibold [&::-webkit-details-marker]:hidden">

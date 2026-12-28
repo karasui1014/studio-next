@@ -1,6 +1,6 @@
 import type { Flow } from './flow'
 import { ERAS, isEmptyWord, LIKE_SUFFIX, NOT_A_NAME, type TextRead } from './read'
-import { GENRE_EN, INSTRUMENT_EN, MOOD_EN, affirmed, MILDLY, negationLength, normalize, OTHER_MOOD_EN, scanJapanese, takeWords, VOICE_EN } from './scan'
+import { GENRE_EN, INSTRUMENT_EN, MOOD_EN, affirmed, MILDLY, negationLength, normalize, OTHER_MOOD_EN, scanJapanese, scanLatin, takeWords, VOICE_EN } from './scan'
 import { readTempo, TEMPO_EN } from './tempo'
 import { FEELS, SCENES } from './vocab'
 import { EITHER_VOICE, voiceSpans } from './voice'
@@ -23,7 +23,7 @@ export interface Unused {
 const MARK = '\uE000'
 const NUMBERS = /\d{2,3}\s*([-~〜]\s*\d{2,3})?\s*bpm|bpm\s*[:=]?\s*\d{2,3}|テンポ\s*(は|を)?\s*\d{2,3}|\d{1,2}(\.\d)?\s*分\s*半?(くらい|ぐらい|ほど|程度|前後|以内)?|\d{2,3}\s*秒(くらい|ぐらい|ほど|程度|以内)?/
 /** それだけでは音の希望にも物語にもならない、ひらがなの言い回し */
-const HIRAGANA_FUNC = /^(?:ちょうど|みたい|よう|っぽ[いくさ]?|という|って|ほし[いく]|したい|りたい|れたい|えたい|ください|くださ|おねがい|します|しました|です|ます|まし|ました|ません|あ[るり]|あって|な[いくし]|なくて|い[るい]|なる|なり|なって|なった|した|して|する|しま|できれば|でき[るた]|でし|れる|られ|けれど|けど|だけど|でも|から|まで|くらい|ぐらい|ほど|とても|すごく|すごい|もっと|ちょっと|すこし|なんか|なんとなく|かなり|ずっと|いい|よい|よく|よさ|これ|それ|あの|この|その|こと|とき|ところ|もの|やつ|ため|ながら|たい|たく|だけ|など|とか|そう|どう|ので|のに|たり|てる|あと|また|そして|ついでに|なるべく|できるだけ|ひと|みな|みんな|わたし|ぼく|あなた|[はがをにでとのもなくていへやかるただしれさみんねよっぽきりうせけ])+$/
+const HIRAGANA_FUNC = /^(?:ちょうど|みたい|よう|っぽ[いくさ]?|という|って|ほし[いく]|したい|りたい|れたい|えたい|ください|くださ|おねがい|します|しました|です|ます|まし|ました|ません|あ[るり]|あって|な[いくし]|なくて|い[るい]|なる|なり|なって|なった|した|して|する|しま|できれば|でき[るた]|でし|れる|られ|けれど|けど|だけど|でも|から|まで|くらい|ぐらい|ほど|とても|すごく|すごい|もっと|ちょっと|すこし|なんか|なんとなく|かなり|ずっと|いい|よい|よく|よさ|これ|それ|あの|この|その|こと|とき|ところ|もの|やつ|ため|ながら|たい|たく|だけ|など|とか|そう|どう|ので|のに|たり|てる|あと|また|そして|ついでに|まじり|なるべく|できるだけ|ひと|みな|みんな|わたし|ぼく|あなた|[はがをにでとのもなくていへやかるただしれさみんねよっぽきりうせけ])+$/
 const REQUEST = /(?:(?:に|を|が)?(?:作って|つくって|作りたい|つくりたい|してほしい|して欲しい|してください|してみたい|したい|お願いします|おねがいします|お願い|ほしい|欲しい|入れたい|使いたい|入れて|使って|にして|いいな|いい|良い|よい)(?:です|な|ね)?)+$/
 const HEAD_NOUN = /(?:(?:みたいな|のような|ような|っぽい|的な|という|な|の)?(?:曲|楽曲|歌|音楽|ソング|ナンバー|感じ|雰囲気|イメージ|テイスト|サウンド|もの|やつ|作品|bgm))+$/
 const ENGLISH_FUNC = /\b(a|an|the|and|or|but|with|of|for|in|on|to|at|by|from|about|that|this|is|are|be|it|i|want|like|song|music|track|make|please|some|very|really|feel|feeling|sound|sounding|style|vibe|vibes|my|me|tempo)\b/g
@@ -31,6 +31,9 @@ const ENGLISH_FUNC = /\b(a|an|the|and|or|but|with|of|for|in|on|to|at|by|from|abo
 /** 「流したい」の「したい」は、「流す」の一部。取ると「流」だけが残って、書いた覚えのない言葉になる */
 const dropRequest = (all: string, at: number, whole: string) =>
   (all.startsWith('し') && /(^|[^一-龠々])[一-龠々]$/.test(whole.slice(0, at)) ? all : '')
+
+/** 「ちょっと」「ずっと」の「と」は、助詞ではない。取ると「ちょっ」という切れた言葉になる */
+const dropParticle = (all: string, at: number, whole: string) => ((all === 'と' && /[っッ]$/.test(whole.slice(0, at))) || (all === 'や' && whole.slice(0, at).endsWith('い')) ? all : '')
 
 /** 前後の助詞や「〜な曲」を外して、言葉の芯だけにする */
 function trim(piece: string, afterUsed: boolean): string {
@@ -43,7 +46,7 @@ function trim(piece: string, afterUsed: boolean): string {
   s = s.replace(/\s+/g, ' ')
   for (let before = ''; before !== s;) {
     before = s
-    s = s.replace(REQUEST, dropRequest).replace(HEAD_NOUN, '').replace(/(?:なのに|なので|だから|ですが|では|には|とは|にも|から|まで|けど|だけど|ので|[はがをにでとのもへや])$/, '').trim()
+    s = s.replace(REQUEST, dropRequest).replace(HEAD_NOUN, '').replace(/(?:なのに|なので|だから|ですが|では|には|とは|にも|から|まで|けど|だけど|ので|[はがをにでとのもへや])$/, dropParticle).trim()
   }
   return s
 }
@@ -65,9 +68,13 @@ function hasMeaning(piece: string, read: TextRead, head = false): boolean {
   })
 }
 
-/** 「恋人」の「恋」だけを使ったときに、「人を待つ」と切らない。漢字の続きは、つなげて見せる */
-function wholeWord(text: string, from: number, to: number): [number, number] {
-  const kanji = (i: number) => /[一-龠々]/.test(text[i] ?? '')
+/**
+ * 「恋人」の「恋」だけを使ったときに、「人を待つ」と切らない。漢字の続きは、つなげて見せる。
+ * ただし「昔好きだった」の「昔」と「好き」は、別の言葉。送りがなのある言葉は、そこで切れているとみなす。
+ */
+function wholeWord(text: string, from: number, to: number, used: [number, number][]): [number, number] {
+  const apart = (i: number) => used.some(([a, b]) => i >= a && i < b && /[ぁ-ん]/.test(text.slice(a, b)))
+  const kanji = (i: number) => /[一-龠々]/.test(text[i] ?? '') && !apart(i)
   let [a, b] = [from, to]
   while (kanji(a) && kanji(a - 1)) a -= 1
   while (kanji(b - 1) && kanji(b)) b += 1
@@ -80,7 +87,7 @@ function wholeWord(text: string, from: number, to: number): [number, number] {
   return [a, b]
 }
 
-export function leftoversOf(source: string, read: TextRead, flow: Flow, names: string[], bpm = ''): Unused[] {
+export function leftoversOf(source: string, read: TextRead, flow: Flow, names: string[], bpm = '', voices: [number, number][] = []): Unused[] {
   const text = normalize(source)
   // 流れとして読んだ所には、もう印が付いている
   let rest = flow.rest || text
@@ -89,18 +96,20 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
     for (const m of rest.matchAll(new RegExp(re.source, 'g'))) if (m[0]) cover(m.index, m.index + m[0].length)
   }
   // 続く言葉まで見て決めるものは、印を付ける前に場所を調べる
-  const spans = voiceSpans(rest, read.voice)
+  const spans = [...voiceSpans(rest, read.voice), ...voices]
   const pace = readTempo(rest)
+  const usedWords: [number, number][] = []
   const mild: string[] = []
   const slack: string[] = []
   const original = source.length === text.length ? source : text
   const feels = FEELS.flatMap((f) => [...rest.matchAll(new RegExp(f.re.source, 'g'))].map((m) => [m.index, m.index + m[0].length]))
-  for (const h of scanJapanese(rest)) {
-    const end = h.index + h.word.length
+  for (const h of [...scanJapanese(rest), ...scanLatin(rest).filter((x) => x.negated)]) {
+    const end = 'end' in h ? h.end : h.index + h.word.length
     // 「あんまり暗くしたくない」は、「あんまり」まで1つの言葉として見せる
     const soft = h.excess ? MILDLY.exec(text.slice(Math.max(0, h.index - 8), h.index))?.[0].length ?? 0 : 0
     if (h.excess && !feels.some(([a, b]) => h.index < b && end > a)) mild.push(original.slice(h.index - soft, end + negationLength(text, end)))
     cover(h.index - soft, end + (h.negated ? negationLength(text, end) : 0))
+    usedWords.push([h.index, end])
   }
   // 「高すぎない声」。高い・低いは中身の薄い言葉として飛ばすので、ここで拾わないと黙って消える
   for (const m of rest.matchAll(/(?:高|低|大き|小さ|長|短|強|弱|若|太|細)(?:す|過)ぎ(?:ない|ず)/g)) {
@@ -157,7 +166,7 @@ export function leftoversOf(source: string, read: TextRead, flow: Flow, names: s
     const piece = trim(after ? raw.trim().replace(LIKE_SUFFIX, '').replace(/^[なに]/, '') : raw, after)
     if (!hasMeaning(piece, read, !after)) continue
     const at = text.indexOf(piece, m.index)
-    words.push(at >= 0 ? original.slice(...wholeWord(text, at, at + piece.length)) : piece)
+    words.push(at >= 0 ? original.slice(...wholeWord(text, at, at + piece.length, usedWords)) : piece)
   }
   const out: Unused[] = []
   if (likes.length > 0) {

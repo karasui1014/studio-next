@@ -1,3 +1,4 @@
+import type { PlaceId } from './flow'
 import { NOT_VOCAL, INST_EN, VOICE_EN, affirmed, blank, escapeRe, negatedAfter, negationLength, normalize, takeWords, type JaHit } from './scan'
 import { SINGERS, VOICE_QUALITIES, type SingerId } from './vocab'
 
@@ -129,6 +130,79 @@ function whoSings(text: string): SingerId | null {
     return singerOf(m[1])
   }
   return null
+}
+
+/** 歌う場所・役割の名前。「サビは女性が歌う」「2番は男性」「ラップは男の人」 */
+const PART_WORD = '(?:最後の|ラス|大|落ち)サビ|サビ|[1-4一二三四]番|[abcd]メロ|前半|後半|ラップ(?:部分|パート)?|歌(?:の部分|部分|パート)?|メロディ|主旋律'
+const PART_PLACE: [RegExp, PlaceId, string][] = [
+  [/^(?:最後の|ラス|大)サビ/, 'final', '最後のサビ'], [/^落ちサビ/, 'drop', '落ちサビ'], [/^サビ/, 'chorus', 'サビ'],
+  [/^[1一]番/, 'first', '1番'], [/^[2二]番/, 'second', '2番'], [/^aメロ/, 'verse', 'Aメロ'], [/^bメロ/, 'pre', 'Bメロ'],
+  [/^[cd]メロ/, 'bridge', 'Cメロ'], [/^前半/, 'first', '前半'], [/^後半/, 'late', '後半'],
+]
+
+export interface SharedVoices {
+  voice: VoiceHit
+  /** 場所ごとに歌う人。歌詞の見出しに書く指示にする */
+  parts: { place: PlaceId; at: string; who: 'female' | 'male' }[]
+  /** 声の話として使った範囲 */
+  spans: [number, number][]
+}
+
+/**
+ * 「1番は女性、2番は男性」「Aメロはラップ、サビは女性が歌う。男性の低い声」。場所ごとに歌う人がちがう曲。
+ * 先に見つけた1人だけを採ると、もう1人が黙って消えてしまう。女性と男性の両方が出てきたときだけ、2人の声とみなす。
+ * コーラスやハモリは、主役の声ではないので数えない。
+ */
+export function sharedVoices(text: string): SharedVoices | null {
+  if (NO_VOICE.test(text) || EITHER_VOICE.test(text)) return null
+  const said: { who: 'female' | 'male'; from: number; to: number; part: string }[] = []
+  const add = (who: string, from: number, to: number, part: string) => {
+    const after = text.slice(to)
+    if (/^の?(?:コーラス|ハモリ|合いの手|語り|セリフ)/.test(after) || NOT_WHO.test(after) || negatedAfter(text, to)) return
+    // 「女性よりも男性がいい」の、くらべる相手
+    if (new RegExp(`(?:より(?:も)?|では?なく|じゃなく)て?[、\\s]*$`).test(text.slice(0, from)) && said.length > 0) said.pop()
+    const singer = singerOf(who)
+    said.push({ who: singer === 'girl' ? 'female' : singer === 'boy' ? 'male' : singer === 'female' ? 'female' : 'male', from, to, part })
+  }
+  for (const m of text.matchAll(new RegExp(`(${PART_WORD})の?(?:ボーカル|声|歌)?(?:だけ)?(?:は|が|を|:)\\s*(?:[^、,。\\n]{0,6}?[なのい])?(${WHO})(?=$|[\\s、。,.!?)]|(?:の声|の人の声|ボーカル|の歌声)?(?:で|が(?:歌|担当|いい)|に(?:歌|し)|の声|ボーカル|の(?:ラップ|歌)|ラップ))`, 'g'))) {
+    add(m[2], m.index, m.index + m[0].length, m[1])
+  }
+  for (const m of text.matchAll(new RegExp(`(${WHO})(?:の[^、,。\\n]{0,8}?)?(?:ボーカル|ヴォーカル|歌声|声(?!援)|シンガー|ラップ|ラッパー|が歌[うっい]|が担当)`, 'g'))) {
+    const [from, to] = [m.index, m.index + m[0].length]
+    if (new RegExp(WHO).test(m[0].slice(m[1].length)) || said.some((s) => from < s.to && to > s.from)) continue
+    add(m[1], from, to, /ラップ|ラッパー/.test(m[0]) ? 'ラップ' : '')
+  }
+  const whos = new Set(said.map((s) => s.who))
+  // 場所や役割の話が1つも無いもの（「男性と女性の声で」など）は、これまでの読み方に任せる
+  if (whos.size < 2 || !said.some((s) => s.part)) return null
+  const quality = readQuality(text)
+  const other = (who: 'female' | 'male') => (who === 'female' ? 'male' : 'female')
+  const rapBy = said.find((s) => s.part.startsWith('ラップ'))?.who
+    // 「Aメロはラップ、サビは女性」。サビを歌う人ではないほうが、ラップの人
+    ?? (affirmed(text, /ラップ/) ? (said.filter((s) => /サビ|歌|メロディ|主旋律/.test(s.part)).map((s) => other(s.who))[0] ?? null) : null)
+  const name = (who: string) => (who === 'female' ? '女性' : '男性')
+  const q = VOICE_QUALITIES.find((x) => x.id === quality && x.id !== 'rap')
+  // 「男性の低い声」の低さは、男性のほうだけに付ける
+  const low = q ? said.find((s) => q.ja.some((w) => text.slice(s.from, s.to).includes(normalize(w)))) : undefined
+  const tagFor = (who: 'female' | 'male', role: string) => `${low?.who === who && q ? `${q.tag} ` : ''}${who} ${role}`
+  const voice: VoiceHit = rapBy
+    ? { singer: 'duet', quality: 'rap', tag: `${tagFor(rapBy, 'rap verses')}, ${tagFor(other(rapBy), 'sung vocals')}`, label: `${name(rapBy)}のラップ＋${name(other(rapBy))}の歌` }
+    : low && q ? { singer: 'duet', quality, tag: `duet, ${tagFor('male', 'vocals')} and ${tagFor('female', 'vocals')}`, label: labelOf('duet') }
+      : { singer: 'duet', quality, tag: voiceTag('duet', quality), label: labelOf('duet') }
+  const parts = said.flatMap((s) => {
+    const hit = PART_PLACE.find(([re]) => re.test(s.part))
+    return hit ? [{ place: hit[1], at: hit[2], who: s.who }] : []
+  })
+  return { voice, parts, spans: said.map((s) => [s.from, s.to]) }
+}
+
+/** 「男の声は好きじゃない」。名前の表に無い言い方で断られた声 */
+export function refusedVoices(text: string): SingerId[] {
+  const out: SingerId[] = []
+  for (const m of text.matchAll(new RegExp(`(${WHO})(?:の)?(?:ボーカル|ヴォーカル|歌声|声(?!援)|シンガー|歌手)`, 'g'))) {
+    if (negationLength(text, m.index + m[0].length) > 0) out.push(singerOf(m[1]))
+  }
+  return out
 }
 
 /** 「ボーカルは入れないで」。「イントロにボーカルは入れない」のような一部の話は、頭に場所が付くので拾わない */

@@ -24,8 +24,21 @@ export function tempoWish(note: string): 'slower' | 'faster' | null {
   return null
 }
 
+/** 「テンポをもうちょっと上げたい、130くらい」の数字。BPM としてありえる範囲だけを読む */
+export function wishedBpm(note: string): number | null {
+  const t = normalize(note).replace(/\s+/g, '')
+  const m = /bpm(?:は|が|を|で)?([0-9]{2,3})|([0-9]{2,3})bpm|(?:^|[^0-9.])([0-9]{2,3})(?![0-9.]|分|秒|回|番|年|曲|歳|才|代|人|%|hz|小節)(?=くらい|ぐらい|ほど|程度|前後|まで|に(?:し|上|下)|$)/.exec(t)
+  const n = m ? Number(m[1] ?? m[2] ?? m[3]) : 0
+  return n >= 50 && n <= 220 ? n : null
+}
+
+/** 「もう少し短くしたい。3分くらい」の長さ */
+const LENGTH = /([0-9]+(?:\.[0-9])?(?:分半?|秒)(?:[0-9]+秒)?)(?=くらい|ぐらい|ほど|程度|前後|以内|まで|に(?:し|収|お|ま)|で(?:$|、|。|終)|$)/
+
 function tempoHint(brief: Brief): string {
   const wish = tempoWish(brief.input.note)
+  const goal = wishedBpm(brief.input.note)
+  if (goal) return `目標は ${goal} BPM と読み取りました。作り直すなら、スタイル欄の BPM を ${goal} にします。${brief.bpm ? '' : 'いまの BPM が分からないときは、できた曲に合わせて手をたたき、1分間の回数を数えると、おおよその差が分かります。'}`
   if (!brief.bpm) return wish ? 'いまの BPM が分からないので、数字は出していません。スタイル欄に書いた BPM を「くわしく伝える」に入れると、次に試す数字を出します。' : ''
   const now = Math.round((brief.bpm.min + brief.bpm.max) / 2)
   const range = (a: number, b: number) => `${Math.min(a, b)}〜${Math.max(a, b)}`
@@ -42,6 +55,11 @@ export function hintFor(trouble: Trouble, brief: Brief): string {
   const sung = brief.instrumental ? [] : lyrics.lines
   switch (trouble.id) {
     case 'tempo': return tempoHint(brief)
+    case 'too-long':
+    case 'too-short': {
+      const goal = LENGTH.exec(normalize(brief.input.note).replace(/\s+/g, ''))?.[1]
+      return goal && !brief.input.duration ? `目標の長さは「${goal}」と読み取りました。切る所や足す所は、この長さに近づくように選んでください。` : ''
+    }
     case 'noise': {
       const hit = wordsIn(brief, /\b(lo-?fi|vinyl crackle|vinyl|crackle|tape|distorted|distortion|gritty|dusty|raw|bitcrushed)\b/)
       if (hit.length > 0) return `スタイル欄に${quote(hit)}があります。ざらついた音を呼ぶ言葉なので、わざとでなければ、まずここを消してみてください。`

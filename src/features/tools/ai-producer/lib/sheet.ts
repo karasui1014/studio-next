@@ -4,6 +4,7 @@ import { CHORUS_LIFT, type Trouble } from './fixRoutes'
 import { applyCues, cueLines, suggestHeadings, tagOf, type Cue } from './lyrics'
 import { formatBpm, genreDefaults, JAPANESE, readText, spiceTag, voiceTag, type StyleToken, type TokenKind } from './read'
 import type { Sheet } from './types'
+import type { Unused } from './unused'
 import { INSTRUMENTS } from './vocab'
 
 /**
@@ -343,9 +344,16 @@ function baseTokens(brief: Brief): StyleToken[] {
   ))
 }
 
-function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: string[]; tokens: StyleToken[] } {
+/** 「ドラムなし」と書いた人に、軽い打楽器も足さない */
+const SAME_FAMILY: Record<string, string[]> = { drum: ['percussion', 'beat', 'kick', 'snare', 'breakbeat', 'handclap', 'clap'], string: ['orchestra'], brass: ['horn', 'trumpet'] }
+
+function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: string[]; tokens: StyleToken[]; skipped: Unused[] } {
   const { prompt } = brief
   const notes: string[] = []
+  const skipped: Unused[] = []
+  const skip = (moods: Brief['moods'], reason: string) => {
+    if (moods.length > 0) skipped.push({ kind: 'over', items: moods.map((m) => m.label), reason })
+  }
   const add: StyleToken[] = []
   const push = (kind: TokenKind, text: string, note: string) => {
     add.push({ kind, text })
@@ -383,13 +391,23 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
       ? !saysMood(prompt, m)
       : !saysMood(prompt, m) && !prompt.moods.some((p) => closeMood(p.id, m.id) || conflicts(p.id, m.id))))
     const asked = missingMoods.some((m) => brief.fieldMoods.includes(m.id))
+    // 足さなかったものは、必ず理由と一緒に見せる。黙っていると、狙いが入ったと思って貼ってしまう
+    const others = brief.moods.filter((m) => !saysMood(prompt, m) && !missingMoods.includes(m))
+    const written = quoteAll([...new Set(prompt.moods.map((m) => asWritten(prompt.source, m.word ?? m.tag)))])
+    const howTo = '入れたいときは、「くわしく伝える」の「雰囲気」に書いてください。'
+    skip(others.filter((m) => prompt.moods.some((p) => conflicts(p.id, m.id))),
+      `Sunoプロンプトの${written}と打ち消し合いやすいので、スタイル欄に足していません。こちらにしたいときは、${written}を消すか、「くわしく伝える」の「雰囲気」に書いてください。`)
+    skip(others.filter((m) => !prompt.moods.some((p) => conflicts(p.id, m.id))),
+      `Sunoプロンプトの${written}と近い言葉なので、スタイル欄に足していません。${howTo}`)
     // すでに3つ以上あるなら足さない。減らすほうが先
-    if (missingMoods.length > 0 && (asked || prompt.moods.length < 3)
-      && (asked || prompt.moods.length === 0 || missingMoods.length === brief.moods.length)) {
+    if (missingMoods.length > 0 && (asked || prompt.moods.length < 3)) {
       // すでに雰囲気が書いてあるなら、足すのは1つだけ（多いほど、1つずつの効きが薄まる）
       const take = missingMoods.slice(0, prompt.hasMood ? 1 : 2)
       for (const m of take) add.push({ kind: 'mood', text: m.tag })
       notes.push(`書いてもらった内容から、雰囲気「${take.map((m) => m.label).join('・')}」を足しました。`)
+      skip(missingMoods.slice(take.length), `雰囲気の言葉がもうあるので、足すのは「${take.map((m) => m.label).join('・')}」の1つだけにしています。多いほど、1つずつの効きが薄まりやすいためです。`)
+    } else if (missingMoods.length > 0) {
+      skip(missingMoods, `Sunoプロンプトに、雰囲気の言葉がもう${prompt.moods.length}つあるので、足していません。${written}のどれかと入れ替えてください。`)
     } else if (vibe && brief.moods.length > 0 && missingMoods.length === 0) {
       notes.push('狙いの雰囲気の言葉は、もう書かれています。それでも違うなら、楽器かテンポを1つだけ替えて試してください。')
     }
@@ -441,8 +459,11 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
   for (const i of wanted) add.push({ kind: 'instrument', text: i })
   if (wanted.length > 0) notes.push(`書いてもらった楽器（${wanted.join(', ')}）を足しました。`)
   const like = genreDefaults(brief.genre ?? undefined)
-  if (!prompt.hasInstrument && wanted.length < 2 && like) {
-    const off = new Set(brief.unwanted.flatMap((u) => u.split(/\s+/).map((w) => w.replace(/s$/, ''))))
+  if (brief.onlyInstrument) {
+    if (!prompt.hasInstrument && wanted.length > 0) notes.push(`「${brief.onlyInstrument}」と書かれていたので、ほかの楽器は足していません。`)
+  } else if (!prompt.hasInstrument && wanted.length < 2 && like) {
+    const plain = brief.unwanted.flatMap((u) => u.split(/\s+/).map((w) => w.replace(/s$/, '')))
+    const off = new Set(plain.flatMap((w) => [w, ...(SAME_FAMILY[w] ?? [])]))
     const side = genreDefaults(brief.genre2 ?? undefined)
     // 2つのジャンルを合わせるときは、主役の楽器を1つずつ出し合う
     const pool = side && side !== like && prompt.genres.length === 0 ? [like.inst[0], side.inst.find((i) => nounOf(i) !== nounOf(like.inst[0])) ?? side.inst[0]] : like.inst
@@ -482,7 +503,7 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
   if (prompt.source.length > SUNO_LIMITS.style) {
     const over = prompt.source.length - SUNO_LIMITS.style
     return {
-      style: prompt.source, tokens: prompt.tokens,
+      style: prompt.source, tokens: prompt.tokens, skipped: [],
       notes: [`目安の ${SUNO_LIMITS.style.toLocaleString()}字を ${over}字 超えているので、何も変えていません。後ろから削ってください。`],
     }
   }
@@ -492,7 +513,7 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
     const style = proseStyle(brief, editProse(brief, vibe), extras, notes)
     // 足せなかったときに「足しました」と書かない
     const added = extras.length === 0 || style.startsWith(extras[0])
-    return { style, tokens, notes: added ? [...own, ...notes] : [...own.filter((n) => !/足しました。/.test(n)), ...notes] }
+    return { style, tokens, skipped, notes: added ? [...own, ...notes] : [...own.filter((n) => !/足しました。/.test(n)), ...notes] }
   }
 
   const sortTokens = (list: StyleToken[]) => ORDER.flatMap((k) => list.filter((t) => t.kind === k))
@@ -509,12 +530,14 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
   if (kept.length > 1 && join(sortTokens(kept)) !== join(kept)) {
     notes.push('ジャンル → 雰囲気 → 声 → テンポ → 楽器の順に並べ替えました。前のほうが効きやすいためです。')
   }
-  if (prompt.form !== 'empty' && notes.length === 0) notes.push('足りないものは無かったので、何も変えていません。')
-  return { style, notes, tokens }
+  if (prompt.form !== 'empty' && notes.length === 0) {
+    notes.push(skipped.length > 0 ? '何も変えていません。狙いの雰囲気のうち、足さなかったものは「使っていない所」に理由を書きました。' : '足りないものは無かったので、何も変えていません。')
+  }
+  return { style, notes, tokens, skipped }
 }
 
 export function buildSheet(brief: Brief, troubles: Trouble[]): Sheet {
-  const { style, notes, tokens } = buildStyle(brief, troubles)
+  const { style, notes, tokens, skipped } = buildStyle(brief, troubles)
   const cues = buildCues(brief, troubles)
   const exclude = buildExclude(brief, style, tokens.filter((t) => t.kind !== 'unwanted'), troubles)
 
@@ -543,6 +566,7 @@ export function buildSheet(brief: Brief, troubles: Trouble[]): Sheet {
     lyrics, lyricsNote,
     exclude: exclude.text, excludeNote: exclude.note,
     settings: buildSettings(brief, troubles),
+    skipped,
   }
 }
 

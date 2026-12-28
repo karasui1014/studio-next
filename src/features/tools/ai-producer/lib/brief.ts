@@ -1,5 +1,5 @@
 import { readNote, troubleById, type Trouble } from './fixRoutes'
-import { flowLabel, mergeFlows, readFlow, type Flow } from './flow'
+import { flowLabel, mergeFlows, partsFlow, readFlow, type Flow } from './flow'
 import { readLyrics, type LyricRead } from './lyrics'
 import {
   castGenres, formatBpm, genreDefaults, readEra, JAPANESE, normalize, parseBpmField, readPrompt, readText, takeNames, uniqueBy, voiceTag,
@@ -8,6 +8,7 @@ import {
 import { affirmed, escapeRe } from './scan'
 import type { Choice, ProducerInput, SunoPlan } from './types'
 import { leftoversOf, type Unused } from './unused'
+import { sharedVoices } from './voice'
 import {
   EXTRA_MOODS, GENRES, INSTRUMENTS, MOODS, MOOD_CONFLICTS, SINGERS, VOICE_QUALITIES, moodById,
   type Scene,
@@ -43,6 +44,8 @@ export interface Brief {
   bpm: Bpm | null
   /** 狙いや残したい所に書かれた楽器（英語） */
   instruments: string[]
+  /** 「ピアノだけの」と書かれているときの、その言葉。定番の楽器を足さない */
+  onlyInstrument: string
   unwanted: string[]
   /** 場所の決まった「入れたくない」。曲全体に効く Exclude には入れない */
   unwantedInPlace: string[]
@@ -220,8 +223,10 @@ export function buildBrief(input: ProducerInput): Brief {
   const bpm = parseBpmField(input.bpm) ?? prompt.bpm ?? aim.bpm
   // 「アップテンポ」は速さとして使うので、雰囲気として外したことを、使わなかったとは言わない
   const spare = (list: MoodHit[]) => list.filter((m) => !(m.word === 'アップテンポ' && (aim.tempo?.tag === 'fast tempo' || bpm)))
+  // 「1番は女性、2番は男性」。場所の話として分けて読むと、もう1人の声が消えてしまうので、分ける前の文で見る
+  const shared = sharedVoices(normalize(named.rest))
   const unused = [
-    ...leftoversOf(wish, aim, wishFlow, named.names, bpm ? formatBpm(bpm) : ''),
+    ...leftoversOf(wish, shared ? { ...aim, voice: shared.voice } : aim, wishFlow, named.names, bpm ? formatBpm(bpm) : '', shared?.spans),
     ...overs(aim.genres.filter((g) => (given ? ![given, ...prompt.genres].some((x) => sameGenre(x, g) || sameGenre(g, x)) : cast.rest.includes(g))),
       wish, given ? `ジャンルは、${own ? '欄' : 'Sunoプロンプト'}に書かれた「${given.label}」を優先しました。こちらにしたいときは、そこを書き替えてください。`
         : 'ジャンルは、2つまでにしています。混ぜるほど、どれも薄まりやすいためです。'),
@@ -233,14 +238,18 @@ export function buildBrief(input: ProducerInput): Brief {
   const quality = VOICE_QUALITIES.find((q) => q.id === input.quality)?.id ?? null
   const voiceHit = chosen
     ? { singer: chosen.id, tag: voiceTag(chosen.id, quality), label: chosen.label }
-    : prompt.voice ?? aim.voice
+    : prompt.voice ?? shared?.voice ?? aim.voice
   // 選んだ声の感じ（ハスキーなど）がプロンプトに無いときも、書いてあることにはしない
   const qualityTag = VOICE_QUALITIES.find((q) => q.id === quality)?.tag ?? ''
   const saysQuality = !qualityTag || prompt.voice?.quality === quality
     || qualityTag.split(' ').some((w) => prompt.source.toLowerCase().includes(w))
   const promptSaysVoice = Boolean(prompt.voice) && !(chosen && (prompt.voice?.singer !== chosen.id || !saysQuality))
 
-  const flow = mergeFlows([prompt.flow, wishFlow])
+  // 声を1人に選び直した人の歌詞に、もう1人の声の指示は書かない
+  const cast2 = shared && voiceHit === shared.voice
+    ? partsFlow(shared.parts.map((p) => ({ place: p.place, at: p.at, add: `${p.who} vocals`, label: `${p.who === 'female' ? '女性' : '男性'}の声` })))
+    : null
+  const flow = mergeFlows([prompt.flow, wishFlow, ...(cast2 ? [cast2] : [])])
 
   const picked = input.troubles.map(troubleById).filter((t): t is Trouble => Boolean(t))
   const fromNote = note.ids
@@ -261,6 +270,7 @@ export function buildBrief(input: ProducerInput): Brief {
     eitherVoice: !voiceHit?.singer && aim.eitherVoice,
     unused,
     instruments: [...new Set([...aim.instruments, ...keep.instruments])],
+    onlyInstrument: aim.onlyInstrument || prompt.onlyInstrument,
     // 「ドラムがない所が寂しい」のような感想まで「入れない音」にしないよう、気になることの文は、外したいと書かれた所だけを使う
     unwanted: [...new Set([...prompt.unwanted, ...aim.unwanted, ...readText(note.wishes.join('\n')).unwanted])],
     unwantedInPlace: [...new Set([...prompt.unwantedInPlace, ...readText(named.rest).unwantedInPlace])],

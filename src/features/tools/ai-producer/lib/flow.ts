@@ -187,7 +187,7 @@ function itemsIn(text: string, from: number, to: number, fits: (a: number, b: nu
   }
   for (const [re, add, label, kind] of WORDS) each(re, () => ({ add, label, kind }))
   for (const h of scanJapanese(rest)) {
-    if (h.index < from || h.compared) continue
+    if (h.index < from || h.compared || h.taste) continue
     const at = { from: h.index, to: h.index + h.word.length }
     if (h.negated) {
       if (h.kind === 'instrument') out.push({ ...at, add: `no ${h.value.split(' ').pop()}`, label: `${h.word}なし`, kind: 'off' })
@@ -436,6 +436,17 @@ function assemble(parts: FlowPart[], gradual: Flow['gradual'], styles: string[],
     keyChange: real.some((p) => p.items.some((i) => i.add === 'Key Change')),
     rest,
   }
+}
+
+/** ほかの読み取り（場所ごとに歌う人など）を、流れの形にする */
+export function partsFlow(items: { place: PlaceId; at: string; add: string; label: string }[]): Flow {
+  const parts: FlowPart[] = []
+  for (const { place, at, add, label } of items) {
+    const same = parts.find((p) => p.place === place)
+    if (same) same.items.push({ add, label, kind: 'sound' })
+    else parts.push({ place, at, items: [{ add, label, kind: 'sound' }] })
+  }
+  return assemble(parts, null, [], '')
 }
 
 /** 別々の欄に書かれた流れを、1つにまとめる */

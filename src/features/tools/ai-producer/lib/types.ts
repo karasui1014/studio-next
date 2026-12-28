@@ -139,6 +139,8 @@ export interface Sheet {
   exclude: string
   excludeNote: string
   settings: { label: string; value: string; why: string }[]
+  /** 狙いの雰囲気のうち、スタイル欄に足さなかったものと、その理由 */
+  skipped: Unused[]
 }
 
 export interface ProducerResult {
