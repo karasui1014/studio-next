@@ -570,7 +570,7 @@ export function ReviewResult({
                         <ul className="mt-1.5 space-y-0.5 rounded-lg bg-muted px-3 py-2 text-[12.5px]">
                           {n.lines.slice(0, 8).map((i) => {
                             const after = n.fix?.edits.find((e) => e.index === i)?.text
-                            return <li key={i} className="break-words">{review.lines[i].text.trim()}{after && <> → <span className="font-semibold">{after}</span></>}</li>
+                            return <li key={i} className="break-words">{review.lines[i].text.trim()}{after !== undefined && <> → <span className="whitespace-pre-line font-semibold">{after || '（行を空けます）'}</span></>}</li>
                           })}
                           {n.lines.length > 8 && <li>ほか{n.lines.length - 8}行</li>}
                         </ul>

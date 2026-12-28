@@ -28,8 +28,14 @@ interface Edge {
 }
 
 /** ほかの漢字とくっついて並んでいても、1語として立ちやすい字（「今君に会いたい」「全部夢だった」） */
-const FREE = new Set('君僕俺私今誰夢愛恋心皆昔夜朝昼花空星雨雪風涙春夏秋冬嘘何又只唯')
+const FREE = new Set('君僕俺私今誰夢愛恋心皆昔夜朝昼花空星雨雪風涙春夏秋冬嘘何又只唯雲')
 
+/**
+ * すぐ前がかなで、すぐ後ろに FREE の字が来たときは、前の1字も1語として立つ（「あの日君が」「あの時僕は」「あの街君と」）。
+ * つなげて音読みにすると「あのにっくんが」になる。辞書にある2字の語（日本・時間・青空）は、そちらのほうが先に選ばれる。
+ */
+const standsBefore = (text: string, at: number): boolean =>
+  at > 0 && isHiragana(text[at - 1]) && FREE.has(text[at + 1] ?? '')
 /** 漢字の語のすぐ後ろに付いたときの読み（子供＋達、公園＋側） */
 const SUFFIXES: Record<string, string> = {
   達: 'たち', 様: 'さま', 等: 'ら', 的: 'てき', 者: 'しゃ', 性: 'せい', 化: 'か', 感: 'かん', 線: 'せん', 式: 'しき', 用: 'よう', 内: 'ない', 論: 'ろん', 機: 'き', 語: 'ご', 団: 'だん', 隊: 'たい', 軍: 'ぐん', 員: 'いん', 士: 'し',
@@ -74,6 +80,8 @@ function matchGodan(cls: string, stem: string, next: string, after: string): boo
   if (IKU.has(stem) && next === 'っ') return cls === 'く'
   if (cls === 'く') return next === 'い' && after !== '' && 'てたちと'.includes(after)
   if (cls === 'ぐ') return next === 'い' && after !== '' && 'でだじど'.includes(after)
+  // 「恋って難しい」は こい＋って。「恋う（こう）」が「恋って」になる言い方は、いまの歌詞には出てこない
+  if (stem === '恋' && next === 'っ') return false
   if ('つるう'.includes(cls)) return next === 'っ' && after !== '' && 'てたちとぱ'.includes(after)
   if ('ぬぶむ'.includes(cls)) return next === 'ん' && after !== '' && 'でだじど'.includes(after)
   return false
@@ -333,7 +341,7 @@ export function createReader(dictionary: Dictionary): Reader {
           const touching = prevKanji || isKanji(text[end] ?? '')
           // 「現れる」を 現（うつつ）＋れる と読まないように、すぐ後ろが る・れ の1字は「推定」に回す
           const conjugated = isKanji(ch) && 'るれ'.includes(text[end] ?? ' ')
-          edges.push({ end, cost: conjugated ? 30 : touching ? (FREE.has(surface) ? 12 : 20) : 10, reading: contextReading(text, at, surface, word), source: 'dict', kind: 'word' })
+          edges.push({ end, cost: conjugated ? 30 : touching ? (FREE.has(surface) || standsBefore(text, at) ? 12 : 20) : 10, reading: contextReading(text, at, surface, word), source: 'dict', kind: 'word' })
         }
       }
       const entries = verbs.get(surface)

@@ -1,4 +1,4 @@
-import { englishHeading, rewriteHeading, type ParsedStructure } from './structure'
+import { englishHeading, rewriteHeading, rewriteTag, type ParsedStructure } from './structure'
 
 /**
  * 構成と、角かっこの指示について気づいたこと。
@@ -7,7 +7,7 @@ import { englishHeading, rewriteHeading, type ParsedStructure } from './structur
  * 「こう書いてあります」「こういう書き方も試せます」までにとどめる。
  */
 export interface StructureNote {
-  id: 'broken' | 'no-chorus' | 'no-headings' | 'headings-style' | 'empty' | 'paren-direction' | 'preamble' | 'skipped'
+  id: 'broken' | 'no-chorus' | 'no-headings' | 'headings-style' | 'empty' | 'paren-direction' | 'tags' | 'preamble' | 'skipped'
   title: string
   detail: string
   /** 関係する行（いまの並びの番号） */
@@ -26,7 +26,17 @@ function toStandard(structure: ParsedStructure, index: number): string | null {
   const section = structure.sections.find((s) => s.headingLine === index)
   // 「1番」だけの行のすぐ後に「Aメロ」が続くときは、2つの見出しが並んでしまうので触らない
   if (!section || (heading.base === '番' && section.endLine < section.startLine)) return null
-  return rewriteHeading(heading)
+  // 「【1番】【Aメロ】」のように番号だけが上の行にあるときは、番号を受けついで [Verse 1] にする
+  const above = heading.kind === 'verse' && heading.num === null ? partNumber(structure, index) : null
+  return rewriteHeading(above === null ? heading : { ...heading, num: above.num })
+}
+
+/** すぐ上に「1番」だけの見出しがあれば、その番号と行 */
+function partNumber({ info }: ParsedStructure, index: number): { num: number | null; index: number } | null {
+  let i = index - 1
+  while (i >= 0 && info[i].type === 'blank') i -= 1
+  const heading = i >= 0 && info[i].type === 'heading' ? info[i].heading : null
+  return heading?.base === '番' && !heading.direction && heading.num ? { num: heading.num, index: i } : null
 }
 
 export function structureNotes(structure: ParsedStructure): StructureNote[] {
@@ -65,6 +75,11 @@ export function structureNotes(structure: ParsedStructure): StructureNote[] {
     const text = info[index].broken ? null : toStandard(structure, index)
     return text ? [{ index, text }] : []
   })
+  // 「1番」だけの行。番号を下の見出しへ移せたら消し、移せなければ残す
+  const parts = headings.filter((i) => info[i].heading!.base === '番' && !odd.some((o) => o.index === i))
+  const moved = parts.filter((i) => odd.some((o) => info[o.index].heading!.kind === 'verse' && info[o.index].heading!.num === null && partNumber(structure, o.index)?.index === i))
+  const stay = parts.filter((i) => !moved.includes(i))
+  const names = (list: number[]): string => list.map((i) => `「${lines[i].trim()}」`).join('')
   // 英語にすると言葉が落ちてしまう見出しは、変えずに残していることを伝える
   const left = headings.filter((i) => !info[i].broken && !info[i].heading!.standard && !odd.some((o) => o.index === i) && info[i].heading!.base !== '番')
   if (odd.length > 0) {
@@ -73,9 +88,11 @@ export function structureNotes(structure: ParsedStructure): StructureNote[] {
       id: 'headings-style', title: bare ? '角かっこの無い見出しがあります' : '日本語の見出しがあります',
       detail: `${bare ? '[ ] で囲んでいないと、見出しの言葉が歌詞として歌われることがあります。' : '日本語の見出しがどこまで効くかは、公式に書かれていません。'}`
         + 'サビがうまく分かれないときは、英語の見出しを試せます。'
-        + (left.length > 0 ? `${left.map((i) => `「${lines[i].trim()}」`).join('')}は、英語にすると伝わらない言葉が出るので、そのまま残します。` : ''),
-      lines: odd.map((o) => o.index),
-      fix: { label: '見出しを [Chorus] の形にそろえる', edits: odd },
+        + (left.length > 0 ? `${names(left)}は、英語にすると伝わらない言葉が出るので、そのまま残します。` : '')
+        + (moved.length > 0 ? `${names(moved)}は、番号を下の見出しに移して（[Verse ${info[moved[0]].heading!.num}] など）、行は空けます。` : '')
+        + (stay.length > 0 ? `${names(stay)}は、そのまま残します。Suno に貼るときは、消しておくと安心です。` : ''),
+      lines: [...odd.map((o) => o.index), ...moved].sort((a, b) => a - b),
+      fix: { label: '見出しを [Chorus] の形にそろえる', edits: [...odd, ...moved.map((index) => ({ index, text: '' }))].sort((a, b) => a.index - b.index) },
     })
   }
 
@@ -96,7 +113,9 @@ export function structureNotes(structure: ParsedStructure): StructureNote[] {
     })
   }
 
-  const parens = info.flatMap((l, i) => (l.type === 'lyric' && PAREN_DIRECTION.test(lines[i].trim()) ? [i] : []))
+  const inParens = (i: number): boolean => PAREN_DIRECTION.test(lines[i].trim())
+  // 「（静かに）」だけの行は、名札としてではなく、こちらで知らせる
+  const parens = info.flatMap((l, i) => ((l.type === 'lyric' || (l.type === 'direction' && l.tag)) && inParens(i) ? [i] : []))
   if (parens.length > 0) {
     notes.push({
       id: 'paren-direction', title: '（　）で書いた指示のような行があります',
@@ -106,6 +125,31 @@ export function structureNotes(structure: ParsedStructure): StructureNote[] {
         label: '[ ] に替える',
         edits: parens.map((index) => ({ index, text: lines[index].trim().replace(/^[（(]\s*/, '[').replace(/\s*[)）]$/, ']') })),
       },
+    })
+  }
+
+  const tagged = info.flatMap((l, i) => (l.tag && !parens.includes(i) ? [i] : []))
+  if (tagged.length > 0) {
+    const kinds = [...new Set(tagged.map((i) => info[i].tag!))]
+    // 同じ人が続けて歌う行では、指示をくり返さない
+    let last = ''
+    const edits = lines.flatMap((_, index) => {
+      const { tag, sung, type } = info[index]
+      if (!tag) {
+        if (type !== 'blank') last = ''
+        return []
+      }
+      const next = rewriteTag(tag)
+      const text = [...(next === last ? [] : [next]), ...(type === 'lyric' ? [sung.trim()] : [])].join('\n')
+      last = next
+      return [{ index, text }]
+    })
+    notes.push({
+      id: 'tags', title: '歌い手や歌い方の名札が、歌詞の行に付いています',
+      detail: `${kinds.slice(0, 4).map((k) => `「${k}」`).join('')}${kinds.length > 4 ? 'など' : ''}は、拍に入れずに数えています。このまま Suno に貼ると、名札まで歌われることがあります。`
+        + '[ ] の指示にして上の行に分ける書き方を試せます（どこまで効くかは、公式に書かれていません）。',
+      lines: tagged,
+      fix: { label: '名札を [ ] にして、上の行に分ける', edits },
     })
   }
 

@@ -37,6 +37,33 @@ export function writeReadings(readings: Record<string, string>, storage: Pick<St
   }
 }
 
+/** 直した読み1つ。reading が null なら、覚えた読みを忘れる */
+export interface ReadingChange {
+  key: string
+  reading: string | null
+}
+
+export function changeReadings(readings: Record<string, string>, changes: readonly ReadingChange[]): Record<string, string> {
+  const next = { ...readings }
+  for (const { key, reading } of changes) {
+    if (reading === null) delete next[key]
+    else next[key] = reading
+  }
+  return next
+}
+
+/**
+ * 直した読みだけを、いま端末にある読みに足して書く。
+ * 画面が開いたときの読みをまるごと書くと、別のタブで直した読みが消える。
+ */
+export function saveReadings(
+  changes: readonly ReadingChange[],
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null = safeStorage(),
+): { ok: boolean; readings: Record<string, string> } {
+  const readings = changeReadings(readReadings(storage), changes)
+  return { ok: writeReadings(readings, storage), readings }
+}
+
 function safeStorage(): Storage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage

@@ -247,8 +247,10 @@ export function firstStep(review: LyricsReview, confirmed: readonly string[]): F
   if (widest && Math.abs(widest.d.diff) >= 4) return compareStep()
   if (review.long.length > 0) {
     const line = [...review.long].sort((a, b) => b.mora / b.than - a.mora / a.than)[0]
+    // 選ぶのは「まわりや目安とくらべて、いちばん長い行」。拍の数がいちばん多いとは限らないので、題を分ける
+    const longest = review.lines.every((l) => l.mora <= line.mora)
     return {
-      title: 'いちばん長い行を歌ってみる',
+      title: longest ? 'いちばん長い行を歌ってみる' : line.why === 'stands-out' ? 'まわりより長い行を歌ってみる' : '目安より長い行を歌ってみる',
       text: `${placeOf(review, line.index)}「${review.lines[line.index].text.trim()}」が${line.mora}拍です。声に出してみて、息が続かなければ分けるか、短くします。`,
       goto: 'notes-length',
     }

@@ -47,6 +47,8 @@ export interface LineInfo {
   sung: string
   /** かっこの片方が無い */
   broken: boolean
+  /** 「女：」「（コーラス）」のような、歌い手や歌い方の名札。sung からは外してある */
+  tag?: string
 }
 
 export interface ParsedSection {
@@ -144,6 +146,30 @@ const DECO = '\\s*#_`>＞■□●○◆◇▼▽▲△★☆◎※♪♫♬♩�
 const LEAD = new RegExp(`^[${DECO}]+`, 'u')
 const TRAIL = new RegExp(`[${DECO.replace('>＞', '<＜')}]+$`, 'u')
 const undecorate = (text: string): string => text.replace(LEAD, '').replace(TRAIL, '')
+/**
+ * デュエットの歌詞などで、行の頭に付ける名札（「女：」「（女性）」「A：」）。歌う言葉ではないので、拍に入れない。
+ * 「（みんな）歌おう」は歌う言葉かもしれないので、（　）のほうは言い切れる言葉だけにする。「夢：それは光」も歌詞のまま。
+ */
+const TAG_EN = /^(?:(?:fe)?male|both|duet|choir|(?:back(?:ing|up|ground)|lead)\s?vocals?|spoken|whisper(?:ed)?)$/i
+const isTag = (word: string, colon: boolean): boolean =>
+  TAG_EN.test(word) || (DIRECTION_WORD.test(word) && (colon || word !== 'みんな'))
+  || (colon && /^(?:[A-D]|僕|ぼく|私|わたし|俺|おれ|彼女?|[二2]人|ふたり)$/.test(word))
+
+/** 行の名札を探す。行の終わりの（女性）も見る。無ければ null */
+function findTag(raw: string): { tag: string; sung: string } | null {
+  const lead = raw.length - raw.replace(LEAD, '').length
+  const body = raw.slice(lead)
+  const head = body.match(/^[（(]([^（()）]{1,12})[)）]\s*[:：]?/) ?? body.match(/^([^\s:：（(）)「『]{1,8})\s*[:：]/)
+  if (head && isTag(head[1].normalize('NFKC').trim(), /[:：]$/.test(head[0]))) {
+    return { tag: head[0].trim(), sung: `${raw.slice(0, lead)}${' '.repeat(head[0].length)}${body.slice(head[0].length)}` }
+  }
+  const tail = raw.match(/[（(]([^（()）]{1,12})[)）]\s*$/)
+  if (tail && isTag(tail[1].normalize('NFKC').trim(), false)) {
+    return { tag: tail[0].trim(), sung: `${raw.slice(0, tail.index)}${' '.repeat(tail[0].length)}` }
+  }
+  return null
+}
+
 /** < > で囲んだ見出し。歌詞の飾りにも使う形なので、中が見出しの言葉だけのときに限る */
 const ANGLED = /^(?:<([^<>]+)>|[〈《]([^〈〉《》]+)[〉》])$/
 
@@ -289,6 +315,11 @@ export function classifyLine(raw: string): LineInfo {
   }
   // © や ※ は飾りとして外れてしまうので、もとの行でも見る
   if (isNote(plain) || isNote(raw.normalize('NFKC').trim())) return { type: 'note', heading: null, sung: '', broken: false }
+  const tagged = findTag(sung)
+  if (tagged) {
+    const alone = undecorate(tagged.sung) === ''
+    return { type: alone ? 'direction' : 'lyric', heading: null, sung: alone ? '' : tagged.sung, broken: unpaired, tag: tagged.tag }
+  }
   return lyric(sung, null, unpaired)
 }
 
@@ -466,6 +497,17 @@ const SOLOS: Record<string, string> = {
 const VOICES: Record<string, string> = {
   女: 'female vocal', 女性: 'female vocal', 女声: 'female vocal', 女性ボーカル: 'female vocal', 男: 'male vocal', 男性: 'male vocal', 男声: 'male vocal', 男性ボーカル: 'male vocal',
   男女: 'duet', デュエット: 'duet', 全員: 'group vocals', みんな: 'group vocals', ささやき: 'whispered', 囁き: 'whispered', ささやくように: 'whispered',
+}
+
+/** 名札だけに使う、歌い方の言葉 */
+const TAG_VOICES: Record<string, string> = {
+  コーラス: 'backing vocals', ハモリ: 'harmony vocals', セリフ: 'spoken', せりふ: 'spoken', 台詞: 'spoken', 語り: 'spoken', ナレーション: 'spoken', 二人: 'duet', '2人': 'duet', ふたり: 'duet',
+}
+
+/** 「女：」を [female vocal] の形に書き直したもの。英語にできない名札は、言葉をそのまま [ ] に入れる */
+export function rewriteTag(tag: string): string {
+  const word = tag.normalize('NFKC').replace(/[():]/g, '').trim()
+  return `[${VOICES[word] ?? TAG_VOICES[word] ?? word}]`
 }
 
 /**

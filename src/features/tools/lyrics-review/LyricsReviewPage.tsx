@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ListChecks } from 'lucide-react'
 
@@ -13,7 +13,7 @@ import { smallButton } from './LineList'
 import { ReviewResult } from './ReviewResult'
 import { pendingCount, startWork, workText } from './lib/document'
 import { overrideFor, readLine, type ReadToken } from './lib/reading'
-import { readReadings, writeReadings } from './lib/readingStore'
+import { changeReadings, readReadings, READINGS_KEY, saveReadings, type ReadingChange } from './lib/readingStore'
 import { reviewLyrics } from './lib/review'
 import { createSampleDraft } from './lib/sample'
 import { classifyLine, classifyLines } from './lib/structure'
@@ -95,20 +95,29 @@ export function LyricsReviewPage() {
     start(draft.lyrics)
   }
 
-  const keepReadings = (next: Record<string, string>) => {
+  /** まだ端末に覚えられていない直し。次に保存できるときに、一緒に入れる */
+  const unsaved = useRef<ReadingChange[]>([])
+  const keepReading = (change: ReadingChange) => {
+    const changes = [...unsaved.current, change]
+    const { ok, readings: next } = saveReadings(changes)
+    unsaved.current = ok ? [] : changes
     setReadings(next)
     // 覚えられなかったときは、画面全体の帯が知らせる
-    reportSave('lyrics-review:readings', writeReadings(next))
+    reportSave('lyrics-review:readings', ok)
   }
+  // 別のタブで読みを直したら、こちらの拍数も数え直す
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === READINGS_KEY || e.key === null) setReadings(changeReadings(readReadings(), unsaved.current))
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
   const setReading = (token: ReadToken, value: string) => {
     const { key, reading } = overrideFor(token, value)
-    keepReadings({ ...readings, [key]: reading })
+    keepReading({ key, reading })
   }
-  const removeReading = (key: string) => {
-    const next = { ...readings }
-    delete next[key]
-    keepReadings(next)
-  }
+  const removeReading = (key: string) => keepReading({ key, reading: null })
 
   const conditions = activeConditions(draft)
   const hasContent = draft.lyrics.trim() !== '' || hasEdits
