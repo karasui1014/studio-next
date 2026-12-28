@@ -1,6 +1,7 @@
-import { hashText, TIMES } from './extract'
+import { hashText, TIMES, type CastMember, type Found } from './extract'
 import { matchMotifs, type CutLine, type Line, type Material } from './motifs'
 import { actsOf, cutsOf, firstFit, isIndoor, type SongKit } from './songKit'
+import { TALES, taleBeats, taleById } from './tales'
 import type { MvApproach } from './types'
 
 /**
@@ -30,6 +31,8 @@ export interface Device {
   leaves?: boolean
   /** 最後に人物を入れるか */
   endWithHero: boolean
+  /** 話が読み取れた曲のための仕掛けか（tales.ts） */
+  tale?: boolean
 }
 
 /** 企画の文とショットの両方で使う、要になる3つの場面 */
@@ -44,6 +47,15 @@ export interface KeyBeats {
   /** 終わりが説明に書かれていたら、その言葉 */
   toldEnd?: string
   toldChorus?: string
+  // --- 話が読み取れた曲だけにあるもの ---
+  /** 見せ場を、主語まで入れた1文にしたもの */
+  climaxText?: string
+  openPlace?: Found | null
+  climaxPlace?: Found | null
+  endPlace?: Found | null
+  /** その場面に出る人。空なら、人のいない画 */
+  peakCast?: CastMember[]
+  endCast?: CastMember[]
 }
 
 /** 主語を足して1文にする。引用だけの場面には主語を付けない */
@@ -644,6 +656,8 @@ export function keyBeats(k: SongKit, d: Device): KeyBeats {
     : openMotif ? firstFit(openMotif.motif.cuts, k.time.id, k)
     : firstFit(cutsOf(k.p1.motifs), k.time.id, k, k.seed)
 
+  if (d.tale && k.story) return taleBeats(k, d, open)
+
   const actLines = k.ex.acts.flatMap((a) => (a.motifs.some((m) => m.big) ? actsOf(a.motifs) : []))
   const calmActs = k.ex.acts.flatMap((a) => actsOf(a.motifs))
   const nonHuman = d.approach === 'lyric-graphic'
@@ -787,14 +801,15 @@ function toldLine(k: SongKit, text: string): Line {
 
 /** 曲に合う順に並べる。同じ点のときは曲ごとの種で決める */
 export function rankDevices(k: SongKit, approach: MvApproach): Device[] {
-  return DEVICES.filter((d) => d.approach === approach)
+  // 話が読めた曲は、その話を見せる仕掛けだけから選ぶ
+  return (k.story ? TALES : DEVICES).filter((d) => d.approach === approach && (!d.tale || d.fit(k) > -50))
     .map((d) => ({ d, score: d.fit(k) * 10 + (hashText(`${k.h}:${d.id}`) % 32) }))
     .sort((a, b) => b.score - a.score)
     .map((x) => x.d)
 }
 
 export function deviceById(id: string | undefined): Device | undefined {
-  return DEVICES.find((d) => d.id === id)
+  return DEVICES.find((d) => d.id === id) ?? taleById(id)
 }
 
 /** 昔の場面に使う光 */

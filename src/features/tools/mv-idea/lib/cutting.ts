@@ -1,9 +1,10 @@
 import { newId } from './deps'
 import { MATERIALS, MEMORY_LIGHT, type Device, type KeyBeats } from './devices'
-import { TIMES, hashText, type Found } from './extract'
+import { TIMES, hashText, type CastMember, type Found } from './extract'
 import { MOTIFS, motifById, type CutLine, type Line, type Motif, type TimeOfDay } from './motifs'
 import { CAMERA_MOVES as M, COMPOSITIONS as C, type Phrase } from './phrases'
 import { fits, lightAt, offHours, suits, type SongKit } from './songKit'
+import { storyOptions, type Phase } from './taleCuts'
 import { assignLyrics, type Block } from './timeline'
 import type { MvApproach, MvConsistency, MvShot, MvSubject, MvWords } from './types'
 
@@ -84,7 +85,7 @@ interface Slot {
 }
 
 /** 人物のカットと、人のいないカットを先に割り振る */
-function planSlots(blocks: Block[], tempo: Tempo, noHuman: boolean, endHasHero: boolean, offsetSec: number): Slot[] {
+function planSlots(blocks: Block[], tempo: Tempo, noHuman: boolean, endHasHero: boolean, offsetSec: number, peakHuman = true): Slot[] {
   const slots: Slot[] = []
   blocks.forEach((block, blockIndex) => {
     const cuts = cutBlock(block, block.kind === 'chorus' ? tempo.chorus : tempo.quiet)
@@ -104,11 +105,11 @@ function planSlots(blocks: Block[], tempo: Tempo, noHuman: boolean, endHasHero: 
     const mine = slots.filter((s) => s.blockIndex === bi && s.role === 'plain')
     const head = mine.find((s) => {
       const i = slots.indexOf(s)
-      return noHuman || !(slots[i + 1]?.role === 'end' && slots[i + 1].human)
+      return noHuman || !peakHuman || !(slots[i + 1]?.role === 'end' && slots[i + 1].human)
     })
     if (!head) return
     head.role = 'peak'
-    head.human = !noHuman
+    head.human = !noHuman && peakHuman
   })
   if (noHuman) return slots
   // 残りは、前後が人物でない所にだけ人物を入れる
@@ -126,9 +127,9 @@ function planSlots(blocks: Block[], tempo: Tempo, noHuman: boolean, endHasHero: 
 // 何を映すか
 // ---------------------------------------------------------------------------
 
-type Source = 'place' | 'prop' | 'who' | 'nature' | 'mood' | 'near' | 'act' | 'material' | 'other'
+export type Source = 'place' | 'prop' | 'who' | 'nature' | 'mood' | 'near' | 'act' | 'material' | 'other'
 
-interface Option {
+export interface Option {
   line: CutLine
   source: Source
   weight: number
@@ -137,11 +138,22 @@ interface Option {
   member?: SongKit['other']
   /** どの曲にも合う景色（時刻の景色、ジャンルによくある小物）。使いすぎると、別の曲と同じ映像になる */
   common?: boolean
+  // --- 話が読み取れた曲だけ ---
+  /** 画面に出る人（2人なら2人とも、参照画像を付ける） */
+  cast?: CastMember[]
+  /** 主語ではないが、同じ画に映る人 */
+  also?: CastMember[]
+  /** 英語で主語が複数になる文か */
+  many?: boolean
+  /** そのできごとの場所 */
+  place?: Found | null
+  /** 昔のこと。金色の光で見せる */
+  past?: boolean
 }
 
 /** 時間帯そのものを見せるカット（朝焼け、伸びる影など）。クリスマスや誕生日は、曲に出てきたときだけ使う */
 const HOURS = new Set(['dawn', 'morning', 'noon', 'dusk', 'night', 'midnight'])
-const TIME_MOTIFS = MOTIFS.filter((m) => HOURS.has(m.id))
+export const TIME_MOTIFS = MOTIFS.filter((m) => HOURS.has(m.id))
 
 function optionsWithoutPeople(k: SongKit, place: Found, d: Device, time: TimeOfDay): Option[] {
   if (d.approach === 'abstract') {
@@ -221,9 +233,19 @@ const SMALL = /すみ|手前|角が|ふち|しずく|粒|ガラス|机|テーブ
 interface Look { comps: Phrase[]; cams: Phrase[] }
 
 const NO_FACE = new Set(['hands'])
+/** 話を見せる企画の、仕掛けごとの構図。企画の文に書いた見せ方を、カットでもそのとおりにする */
+const TALE_COMPS: Record<string, Phrase[]> = {
+  'tale-gesture': [C.bust, C.handsOnly, C.closeUp, C.shoulderDown, C.overShoulder],
+  'tale-behind': [C.overShoulder, C.backView, C.shoulderDown, C.medium],
+  'tale-shadow': [C.silhouetteLong, C.fullBody, C.sideWide, C.backView],
+  'tale-witness': [C.throughFrame, C.medium, C.fullBody, C.backView, C.profile],
+}
+/** 2人とも画面に入る構図 */
+const PAIR_COMPS: Phrase[] = [C.medium, C.fullBody, C.wideAngle, C.lowAngle, C.sideWide]
+const PAIR_MOVING: Phrase[] = [C.fullBody, C.sideTrack, C.wideAngle, C.backView, C.lowAngle]
 const isSmall = (o: Option) => o.motif?.kind === 'prop' || o.source === 'prop' || o.source === 'who'
 
-function lookFor(o: { small?: boolean; line: Line; human: boolean; role: Slot['role']; source: Source; approach: MvApproach; deviceId: string; chorus: boolean }): Look {
+function lookFor(o: { small?: boolean; pair?: boolean; line: Line; human: boolean; role: Slot['role']; source: Source; approach: MvApproach; deviceId: string; chorus: boolean }): Look {
   const ja = o.line.ja
   if (o.approach === 'abstract') {
     return {
@@ -241,6 +263,13 @@ function lookFor(o: { small?: boolean; line: Line; human: boolean; role: Slot['r
     return o.human
       ? { comps: [C.throughFrame, C.sideWide, C.backView, C.roomWide], cams: [M.fixed, M.verySlowZoomIn, M.verySlowZoomOut] }
       : { comps: [C.fixedWide, C.throughFrame, C.objectFront, C.topDown], cams: [M.verySlowZoomIn, M.fixed, M.verySlowZoomOut] }
+  }
+  const own = o.human && !o.chorus ? TALE_COMPS[o.deviceId] : undefined
+  if (o.human && (o.pair || own)) {
+    const moving = MOVING.test(lastMove(ja))
+    const comps = o.pair ? (moving ? PAIR_MOVING : PAIR_COMPS) : own as Phrase[]
+    const plain = lookFor({ ...o, pair: false, deviceId: '' })
+    return { comps, cams: plain.cams }
   }
   // 静止画を動かすときは、編集で付けられる寄り・引き・横・縦だけを使う
   const still = o.approach === 'still-anime'
@@ -370,7 +399,26 @@ export interface CutPlan {
   consistency: MvConsistency
 }
 
-function placeFor(slot: Slot, k: SongKit, d: Device, blocks: Block[]): Found {
+/** 話のどのあたりか。前＝できごとの前、核＝サビ、後＝できごとのあと、静＝いちばん静かな所 */
+function phaseOf(slot: Slot, blocks: Block[]): Phase {
+  const { kind } = slot.block
+  if (kind === 'chorus') return 'core'
+  if (kind === 'bridge') return 'still'
+  const before = blocks.slice(0, slot.blockIndex)
+  return before.some((b) => b.kind === 'chorus') || kind === 'outro' ? 'after' : 'before'
+}
+
+function placeFor(slot: Slot, k: SongKit, d: Device, blocks: Block[], beats: KeyBeats): Found {
+  if (k.story && d.tale) {
+    if (slot.role === 'open') return beats.openPlace ?? k.p1
+    if (slot.role === 'end') return beats.endPlace ?? k.p1
+    if (slot.role === 'peak' && !(k.story.journey && slot.blockIndex >= blocks.length / 2)) return beats.climaxPlace ?? k.p1
+    // 旅の話は、前半が出発した場所、後半が着く場所
+    if (k.story.journey) return ['before', 'core'].includes(phaseOf(slot, blocks)) && slot.blockIndex < blocks.length / 2 ? k.story.journey.from : k.story.journey.to
+    // もう1つ場所が書いてあれば、間奏といちばん静かな所で見せる
+    if (!d.onePlace && (slot.block.kind === 'interlude' || slot.block.kind === 'bridge' || (slot.block.kind === 'verse' && !slot.human && slot.k % 2 === 1))) return k.p2
+    return k.p1
+  }
   if (d.onePlace || slot.role === 'open' || slot.role === 'end') return k.p1
   const kind = slot.block.kind
   if (kind === 'chorus' || kind === 'intro' || kind === 'outro') return k.p1
@@ -383,7 +431,9 @@ function placeFor(slot: Slot, k: SongKit, d: Device, blocks: Block[]): Found {
 
 const TIME_MOVES = new Set(['onenight', 'waiting', 'fixed', 'slowhours', 'fourlights'])
 
-function timeFor(slot: Slot, k: SongKit, d: Device, total: number): TimeOfDay {
+function timeFor(slot: Slot, k: SongKit, d: Device, total: number, place: Found): TimeOfDay {
+  // 旅の話は、着いた先で時間が進んでいる
+  if (k.story?.journey && d.tale) return place.id === k.story.journey.to.id ? k.timeEnd.id : k.time.id
   const changes = k.ex.timeEnd !== null || TIME_MOVES.has(d.id)
   if (!changes) return k.time.id
   return slot.role === 'end' || slot.startSec / total >= 0.85 ? k.timeEnd.id : k.time.id
@@ -412,7 +462,8 @@ export function buildShotList(plan: CutPlan): MvShot[] {
   const { kit: k, device: d, beats, blocks, consistency } = plan
   const noHuman = d.approach === 'lyric-graphic' || d.approach === 'abstract'
   const tempo = tempoOf(d.approach, plan.bpm, k.ex.genre.pace, k.input.mode === 'low-budget', plan.totalSec)
-  const slots = planSlots(blocks, tempo, noHuman, beats.endHasHero, plan.offsetSec)
+  const tale = k.story && d.tale ? k.story : null
+  const slots = planSlots(blocks, tempo, noHuman, beats.endHasHero, plan.offsetSec, !tale || (beats.peakCast?.length ?? 0) > 0)
   const sings = canSing(k, d)
 
   const usedLine = new Map<string, number>()
@@ -437,8 +488,14 @@ export function buildShotList(plan: CutPlan): MvShot[] {
   const shots: MvShot[] = []
 
   slots.forEach((slot, i) => {
-    const place = placeFor(slot, k, d, blocks)
-    const time = timeFor(slot, k, d, plan.totalSec)
+    let place = placeFor(slot, k, d, blocks, beats)
+    // 1つ目の見せ場の直前か。「のぞくと」のような、きっかけの場面を置く
+    const lead = slots.slice(i + 1).find((s) => s.human || s.role === 'peak')
+    const told = tale ? storyOptions({
+      k, d, story: tale, phase: phaseOf(slot, blocks), human: slot.human, leadIn: lead?.role === 'peak' && peaks === 0,
+      side: slot.block.kind === 'verse' && blocks.slice(0, slot.blockIndex).some((b) => b.kind === 'verse') ? 'other' : 'hero', place, noHuman, late: slot.startSec / plan.totalSec > 0.66,
+    }) : null
+    const time = timeFor(slot, k, d, plan.totalSec, place)
     const chorus = slot.block.kind === 'chorus'
     let chosen: Option
     let again: Line | null = null
@@ -469,36 +526,46 @@ export function buildShotList(plan: CutPlan): MvShot[] {
     }
 
     if (slot.role === 'open') chosen = { line: beats.open, source: d.approach === 'abstract' ? 'material' : 'place', weight: 0 }
-    else if (slot.role === 'end') chosen = { line: beats.end, source: beats.endHasHero ? 'act' : 'prop', weight: 0 }
+    else if (slot.role === 'end') chosen = { line: beats.end, source: beats.endHasHero ? 'act' : 'prop', weight: 0, cast: beats.endCast, motif: tale?.end?.thing?.motifs[0] }
     else if (slot.role === 'peak' && (peaks === 0 || slot.blockIndex === lastChorus)) {
       // 最後のサビは、1回目と同じ見せ場にもどる。くり返すほど、その曲の絵として覚えてもらえる
-      chosen = { line: beats.climax, source: 'act', weight: 0 }
+      chosen = { line: beats.climax, source: 'act', weight: 0, cast: beats.peakCast, also: noHuman ? undefined : tale?.core.also, motif: tale?.core.thing?.motifs[0] }
       if (peaks > 0) again = { ja: '1回目より広く、明るく', en: 'wider and brighter than the first time' }
+      peaks++
+    } else if (tale && slot.role === 'peak' && !noHuman) {
+      // 2回目のサビも、同じできごとを見せる。相手や別の向きから見た画が無ければ、同じ場面を反対側から
+      const toward = tale.journey ? { ja: `${tale.journey.to.short}が見えてきて、足を速める`, en: `quickens the pace as ${tale.journey.to.en} comes into view` } : null
+      const alt = toward ? { ...toward, cast: tale.core.cast, also: undefined, many: undefined } : tale.core.alts.find((c) => (c.cast.length > 0) === slot.human && (usedLine.get(c.ja) ?? 0) === 0)
+      chosen = alt
+        ? { line: alt, source: 'act', weight: 0, cast: alt.cast, also: alt.also, many: alt.many, motif: tale.core.thing?.motifs[0] }
+        : { line: beats.climax, source: 'act', weight: 0, cast: beats.peakCast, also: tale.core.also, motif: tale.core.thing?.motifs[0] }
+      if (!alt) again = AGAIN[1]
       peaks++
     } else if (slot.human) {
       // 歌うカットは、歌詞のあるサビの2つ目の人物カットから。数をしぼって、口の合うモデルで作る
       const cap = d.approach === 'performance' ? 2 : 1
       const spot = chorus || (d.id === 'stage' && slot.block.kind === 'verse')
       if (sings && spot && sungHere < cap && (slot.role !== 'peak') && slot.endSec - slot.startSec >= 2) {
-        chosen = { line: SING[(k.h + sung) % SING.length], source: 'act', weight: 0 }
+        chosen = { line: SING[(k.h + sung) % SING.length], source: 'act', weight: 0, ...(tale ? { cast: [k.hero] } : {}) }
         singing = true
         sung++
         sungHere++
       } else {
-        chosen = takeFrom(optionsWithHero(k, place, chorus, d), 'h')
+        chosen = takeFrom(told ?? optionsWithHero(k, place, chorus, d), 'h')
       }
       if (slot.role === 'peak') peaks++
     } else {
-      chosen = takeFrom(optionsWithoutPeople(k, place, d, time), 'n')
+      chosen = takeFrom(told && d.approach !== 'abstract' ? told : optionsWithoutPeople(k, place, d, time), 'n')
     }
 
+    if (chosen.place) place = chosen.place
     const uses = usedLine.get(chosen.line.ja) ?? 0
     if (uses > 0 && slot.role === 'plain' && !singing && d.approach !== 'abstract') again = AGAIN[(repeats++ + (k.h % 4)) % AGAIN.length]
     usedLine.set(chosen.line.ja, slot.role === 'open' ? 2 : uses + 1)
     prevSource = chosen.source
     if (chosen.common) common++
 
-    const look = lookFor({ line: chosen.line, human, role: slot.role, source: chosen.source, approach: d.approach, deviceId: d.id, chorus, small: isSmall(chosen) })
+    const look = lookFor({ line: chosen.line, human, role: slot.role, source: chosen.source, approach: d.approach, deviceId: d.id, chorus, small: isSmall(chosen), pair: (chosen.cast?.length ?? 0) + (chosen.also?.length ?? 0) > 1 })
     let comp: Phrase
     if (slot.role === 'open') {
       comp = noHuman || d.approach === 'loop' ? look.comps[0] : C.wideEstablish
@@ -515,7 +582,7 @@ export function buildShotList(plan: CutPlan): MvShot[] {
     prevComp = comp.ja
     prevCam = cam.ja
 
-    const light = lightFor(slot, k, d, time, place, { ja: consistency.light, en: consistency.en?.[consistency.light] ?? consistency.light })
+    const light = chosen.past ? MEMORY_LIGHT : lightFor(slot, k, d, time, place, { ja: consistency.light, en: consistency.en?.[consistency.light] ?? consistency.light })
     shots.push({
       id: newId(),
       no: i + 1,
@@ -529,7 +596,7 @@ export function buildShotList(plan: CutPlan): MvShot[] {
       transition: transitionFor(slots, i),
       singing: singing || undefined,
       ...describe({
-        k, d, line: chosen.line, source: chosen.source, motif: chosen.motif, member: chosen.member ?? null,
+        k, d, line: chosen.line, source: chosen.source, motif: chosen.motif, member: chosen.member ?? null, cast: chosen.cast, also: chosen.also, many: chosen.many,
         human: slot.human, peak: slot.role === 'peak', last: slot.role === 'end', singing, again, place, time, light, comp, cam, salt: i, turn: human ? turn++ : 0,
       }),
     })
@@ -544,6 +611,9 @@ interface Described {
   source: Source
   motif?: Motif
   member: SongKit['other']
+  cast?: CastMember[]
+  also?: CastMember[]
+  many?: boolean
   human: boolean
   peak: boolean
   last: boolean
@@ -562,12 +632,16 @@ interface Described {
 /** 選んだ場面・構図・カメラを、日本語と英語の組にしてショットの項目へ書き出す */
 function describe(o: Described) {
   const { k, d, line, human } = o
-  const who = o.member ?? k.hero
+  const cast = o.cast && o.cast.length > 0 ? o.cast : [o.member ?? k.hero]
+  const who = cast[0]
+  // 2人のときは、英語でも2人の名前を書く。1つのまとまりとして単数で受ける文と、複数で受ける文がある
+  const whoJa = cast.map((c) => c.short).join('と')
+  const whoEn = cast.length === 1 ? who.en : o.many ? cast.map((c) => c.en).join(' and ') : `the pair, ${cast.map((c) => c.en).join(' and ')},`
   const words: MvWords = {}
   const put = (l: Line): string => { words[l.ja] = l.en; return l.ja }
   const quote = line.ja.startsWith('「')
-  const bodyJa = human && !quote ? `${who.short}が、${line.ja}` : line.ja
-  const bodyEn = human && !quote ? `${who.en} ${line.en}` : line.en
+  const bodyJa = human && !quote ? `${whoJa}が、${line.ja}` : line.ja
+  const bodyEn = human && !quote ? `${whoEn} ${line.en}` : line.en
   const abstract = d.approach === 'abstract'
   const endPool = endsFor(line.ja, !human ? 'none' : who.creature ? 'animal' : 'human', { last: o.last, singing: o.singing })
   const subject: MvSubject = abstract ? 'abstract'
@@ -590,7 +664,7 @@ function describe(o: Described) {
     endState: put(endPool[o.salt % endPool.length]),
     subject,
     cautions: cautionsFor(line.ja, abstract || o.singing ? '' : o.place.short),
-    refIds: refsFor(k, d, o.place, human, o.motif, o.member),
+    refIds: refsFor(k, d, o.place, human, o.motif, o.member, o.cast && [...o.cast, ...(o.also ?? [])]),
     en: words,
   }
 }
@@ -604,13 +678,18 @@ export function rerollCut(k: SongKit, d: Device, shots: MvShot[], index: number,
   const time = (Object.keys(TIMES) as TimeOfDay[]).find((t) => shot.background.includes(`（${TIMES[t].ja}）`)) ?? k.time.id
   const chorus = (shot.block ?? '').includes('サビ')
   const used = new Set(shots.map((s) => s.subjectMove))
-  const options = (human ? optionsWithHero(k, place, chorus, d) : optionsWithoutPeople(k, place, d, time))
+  const block = shot.block ?? ''
+  const told = k.story && d.tale && d.approach !== 'abstract' ? storyOptions({
+    k, d, story: k.story, human, place, leadIn: false, side: 'hero', late: index > shots.length * 0.66, noHuman: d.approach === 'lyric-graphic',
+    phase: chorus ? 'core' : /Cメロ|ブリッジ|落ち/.test(block) ? 'still' : index < shots.length * 0.35 ? 'before' : 'after',
+  }) : null
+  const options = (told ?? (human ? optionsWithHero(k, place, chorus, d) : optionsWithoutPeople(k, place, d, time)))
     .filter((o) => fits(o.line, time, k) && suits(o.line, place) && o.line.ja !== shot.subjectMove)
     .sort((a, b) => Number(used.has(a.line.ja)) - Number(used.has(b.line.ja)) || b.weight - a.weight)
   const n = Math.max(0, turn - 1)
   const pick = options[n % Math.max(1, Math.min(options.length, 12))]
   if (!pick) return shot
-  const look = lookFor({ line: pick.line, human, role: 'plain', source: pick.source, approach: d.approach, deviceId: d.id, chorus, small: isSmall(pick) })
+  const look = lookFor({ line: pick.line, human, role: 'plain', source: pick.source, approach: d.approach, deviceId: d.id, chorus, small: isSmall(pick), pair: (pick.cast?.length ?? 0) + (pick.also?.length ?? 0) > 1 })
   const near = (key: 'composition' | 'cameraMove') => new Set([shots[index - 1]?.[key], shots[index + 1]?.[key]])
   const choose = (list: Phrase[], key: 'composition' | 'cameraMove') => {
     const open = list.filter((p) => !near(key).has(p.ja))
@@ -621,9 +700,9 @@ export function rerollCut(k: SongKit, d: Device, shots: MvShot[], index: number,
     ...shot,
     singing: undefined,
     ...describe({
-      k, d, line: pick.line, source: pick.source, motif: pick.motif, member: pick.member ?? null, human,
-      peak: shot.scene.startsWith('見せ場:'), last: index === shots.length - 1, singing: false, again: null, place, time,
-      light: { ja: shot.light, en: shot.en?.[shot.light] ?? shot.light },
+      k, d, line: pick.line, source: pick.source, motif: pick.motif, member: pick.member ?? null, cast: pick.cast, also: pick.also, many: pick.many, human,
+      peak: shot.scene.startsWith('見せ場:'), last: index === shots.length - 1, singing: false, again: null, place: pick.place ?? place, time,
+      light: pick.past ? MEMORY_LIGHT : { ja: shot.light, en: shot.en?.[shot.light] ?? shot.light },
       comp: choose(look.comps, 'composition'), cam: choose(look.cams, 'cameraMove'), salt: index + n, turn: index + n,
     }),
   }
@@ -681,23 +760,33 @@ function canSing(k: SongKit, d: Device): boolean {
   return k.ex.genre.vocal || k.ex.lyrics.sections.some((s) => s.lines.length > 0)
 }
 
-function refsFor(k: SongKit, d: Device, place: Found, human: boolean, motif: Motif | undefined, member: SongKit['other']): string[] {
+function refsFor(k: SongKit, d: Device, place: Found, human: boolean, motif: Motif | undefined, member: SongKit['other'], cast?: CastMember[]): string[] {
   if (d.approach === 'abstract') return []
   const ids: string[] = []
-  if (human) ids.push(member ? 'other' : 'hero')
+  // 2人出るカットは、2人とも参照画像を付ける
+  if (human && cast && cast.length > 0) ids.push(...cast.map((c) => castRef(k, c)).filter((x) => x !== ''))
+  else if (human) ids.push(member ? 'other' : 'hero')
   ids.push(place.id === k.p1.id ? 'place1' : place.id === k.p2.id ? 'place2' : 'place3')
   if (motif && k.prop.motifs.some((m) => m.id === motif.id)) ids.push('prop')
   return ids
 }
 
+/** 参照画像の印。3人目からは other2、other3 */
+export function castRef(k: SongKit, c: CastMember): string {
+  const i = k.cast.indexOf(c)
+  return i <= 0 ? (i === 0 || c === k.hero ? 'hero' : '') : i === 1 ? 'other' : `other${i}`
+}
+
 function memoFor(slot: Slot, i: number, d: Device, plan: CutPlan): string {
   const parts: string[] = []
+  const k0 = plan.kit
   if (slot.lyric && d.approach === 'lyric-graphic') {
     parts.push(`表示する歌詞「${slot.lyric}」。文字は編集ソフトで載せます（生成した絵に文字を描かせない）`)
   }
   if (slot.role === 'open') parts.push('曲より先に絵を出し、ゆっくり明るくして入る。AI動画は頭が止まりがちなので、最初の数コマは切る')
   if (slot.role === 'peak') parts.push('サビの1拍目に、カットの頭をぴったり合わせる')
-  if (slot.role === 'end') parts.push(`1本目と同じ構図・同じ場所。${plan.beats.endHasHero ? '並べて見て、ちがいが分かるようにする' : '物の位置だけが変わって見えるようにする'}`)
+  if (slot.role === 'end' && k0.story?.journey) parts.push('1本目と同じ構図で、場所だけが変わっている。並べて見て、旅をしたことが分かるようにする')
+  else if (slot.role === 'end') parts.push(`1本目と同じ構図・同じ場所。${plan.beats.endHasHero ? '並べて見て、ちがいが分かるようにする' : '物の位置だけが変わって見えるようにする'}`)
   if (d.approach === 'still-anime' && i > 0) parts.push('寄り・引きは編集ソフトで付ける（倍率は1.0→1.1くらいまで）')
   return parts.join('。')
 }

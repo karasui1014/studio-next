@@ -47,6 +47,9 @@ function characterText(c: MvConsistency, ja: boolean): string {
   return ja ? values.filter(Boolean).join('、') : values.filter(Boolean).map((v) => toEnglish(v, c.en)).join(', ')
 }
 
+/** 2人目の人が出るカットか */
+const hasOther = (shot: PromptShot) => shot.refIds?.includes('other') ?? false
+
 function eraText(c: MvConsistency): string {
   const era = meaningful(c.era)
   return era && era !== '現代' ? era : ''
@@ -73,6 +76,7 @@ export function buildShotPrompts(shot: PromptShot, c: MvConsistency, approach?: 
   const en = (v: string | undefined) => toEnglish(meaningful(v), shot.en, c.en)
   const abstract = shot.subject === 'abstract' || approach === 'abstract'
   const heroIn = isHuman(shot, c) && hasHero(shot) && !abstract
+  const otherIn = isHuman(shot, c) && hasOther(shot) && !abstract && meaningful(c.other) !== ''
   const background = meaningful(shot.background) || meaningful(c.stage)
   const light = meaningful(shot.light) || meaningful(c.light)
   const roomForText = shot.lyricText && approach === 'lyric-graphic'
@@ -82,6 +86,7 @@ export function buildShotPrompts(shot: PromptShot, c: MvConsistency, approach?: 
     sentence(sceneEn(shot, c)),
     line('Setting', [en(background), en(eraText(c))].filter(Boolean).join(', ')),
     heroIn ? line('Character', characterText(c, false)) : '',
+    otherIn ? line(heroIn ? 'Second character' : 'Character', en(c.other)) : '',
     abstract ? 'Only shapes, light and color; no people and no recognizable objects.' : '',
     line('Light', en(light)),
     line('Color', en(c.colors)),
@@ -93,6 +98,7 @@ export function buildShotPrompts(shot: PromptShot, c: MvConsistency, approach?: 
     jaLine('場面', plainScene(shot.scene) || shot.subjectMove),
     jaLine('場所', [background, eraText(c)].filter(Boolean).join('、')),
     heroIn ? jaLine('人物', characterText(c, true)) : '',
+    otherIn ? jaLine(heroIn ? '2人目' : '人物', meaningful(c.other)) : '',
     abstract ? '形と光と色だけ。人や物は出さない。' : '',
     jaLine('光', light),
     jaLine('色', c.colors),

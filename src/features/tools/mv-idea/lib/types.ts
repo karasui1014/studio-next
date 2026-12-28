@@ -152,6 +152,8 @@ export interface MvConsistency {
   lens: string // レンズ感
   texture: string // 映像の質感
   forbidden: string // 禁止事項
+  /** 2人目の人の、名前と見た目。出てくる曲だけにある */
+  other?: string
   /** 上の日本語に対応する英語。ここに無い言葉は、訳さずに引用してプロンプトへ入れる */
   en?: MvWords
 }
@@ -223,6 +225,18 @@ export interface MvGeneration {
 }
 
 /** 拾ったものの札。画面で外したり足したりする */
+/** 読み取った話。どの案も、この順番と人で組んでいる */
+export interface MvStory {
+  /** 1文にまとめたもの */
+  gist: string
+  steps: { text: string; role: 'before' | 'peak' | 'end' | 'past' | 'then' }[]
+  /** 音のことばとして読み、画面には出さなかったもの（「ギターの歪み」） */
+  sounds: string[]
+  /** 書いていないので、こちらで決めたこと */
+  assumed: string[]
+  from: 'description' | 'lyrics'
+}
+
 export interface MvEvidence {
   id: string
   kind: 'place' | 'prop' | 'who' | 'nature' | 'time' | 'act'
@@ -309,6 +323,10 @@ export interface MvIdeaResult {
   missing?: string[]
   /** 仮に置いた場所や小道具。札と同じように、外して別のものに替えられる */
   guesses?: MvEvidence[]
+  /** 説明（または歌詞）から読み取った話。読めなかった曲には無い */
+  story?: MvStory
+  /** 使えなかった部分。書かれたままの言葉 */
+  unused?: string[]
 }
 
 export function createEmptyInput(): MvIdeaInput {

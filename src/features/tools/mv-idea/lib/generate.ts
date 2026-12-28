@@ -7,6 +7,8 @@ import { neutralizeInput, neutralizeStyleText } from './names'
 import { buildGenerations, buildShotPrompts, referencePrompt } from './prompts'
 import { CAMERA_MOVES, COMPOSITIONS, type Phrase } from './phrases'
 import { buildKit, type SongKit } from './songKit'
+import { sentenceOf, type Story } from './story/story'
+import { symbolOf, taleEnd } from './tales'
 import { buildStructure, type Block } from './timeline'
 import { colorEn } from './words'
 import type {
@@ -112,10 +114,13 @@ function prepare(input: MvIdeaInput): { input: MvIdeaInput; notes: string[] } {
 /** 企画の文。ショットの1本目・サビ・最後と、同じ場面を使う */
 function chorusText(k: SongKit, d: Device, b: KeyBeats): string {
   const noHuman = !APPROACH_META[d.approach].hasHumanSubject
+  if (b.climaxText) return `${d.chorusLead(k)}${b.climaxText}`
   return `${d.chorusLead(k)}${noHuman ? b.climax.ja : withHero(k, b.climax)}`
 }
 
 function endingText(k: SongKit, d: Device, b: KeyBeats): string {
+  // 話の読めた曲は、書いてある終わり方をそのまま使っている
+  if (k.story && d.tale) return `${b.endText}${b.toldEnd ? k.story.fromLyrics ? '（歌詞に書いてあるできごと）' : k.story.end?.marker === 'end' ? '（説明に書いてある終わり方）' : '（説明の最後のできごと）' : ''}。${d.endTail(k)}`
   const told = !b.toldEnd || b.end.ja.startsWith('「') ? ''
     : b.toldEnd.includes(b.end.ja) ? '（説明に書いてある終わり方）' : `（説明の「${b.toldEnd}」の場面）`
   // 説明に書いた終わり方のときは、仕掛けの決まり文句（「まだマイクのそばにいる」など）と食いちがうので足さない
@@ -150,11 +155,11 @@ function conceptsFrom(k: SongKit): MvConcept[] {
       deviceId: device.id,
       conceptTitle: device.title(k),
       oneLiner: device.line(k),
-      aim: `${k.excerpt ? `説明の「${k.excerpt}」を、` : ''}${device.how(k)}で伝えます。届けたいのは、${k.listener}`,
+      aim: `${k.story ? `${k.story.fromLyrics ? '歌詞' : '説明'}の「${k.story.quote}」を、` : k.excerpt ? `説明の「${k.excerpt}」を、` : ''}${device.how(k)}で伝えます。届けたいのは、${k.listener}`,
       world: device.world(k),
       mainVisuals: [
         meta.visual,
-        ...(approach === 'abstract' ? [] : [`${k.p1.ja}の${k.time.ja}の光`, `くり返し映る「${k.prop.short}」`]),
+        ...(approach === 'abstract' ? [] : [`${k.p1.ja}の${k.time.ja}の光`, ...(k.story && k.prop.source === 'fallback' ? [] : [`くり返し映る「${k.prop.short}」`])]),
         `画風: ${k.ex.style.ja}`,
         ...(wish ? [`希望の映像表現: ${wish}`] : []),
         ...(shorts ? ['縦型。最初の1秒に、いちばん強い画を置く'] : []),
@@ -174,6 +179,9 @@ function conceptsFrom(k: SongKit): MvConcept[] {
 // 第2段階: 詳細企画書への展開
 // ---------------------------------------------------------------------------
 
+/** 2人目の見た目が書いていないときに入れる、見本 */
+const OTHER_LOOK = { ja: '主人公とはっきり見分けがつく服と髪型', en: 'clothes and a hairstyle clearly different from the main character' }
+
 /**
  * 一貫性設定を組み立てる。
  * 値はどれも日本語で持ち、英語は en に別に持つ。英語を値に入れると、
@@ -191,7 +199,7 @@ function consistencyFrom(k: SongKit, approach: MvApproach): MvConsistency {
   const colors = color || k.mood.color.ja
   const stage = k.input.stage.trim() || k.p1.ja
   const en: MvWords = {
-    [heroName]: quoteEn(hero.en, heroName, hero.motifs[0]?.ja ?? ''),
+    [heroName]: k.story && !typed ? hero.en : quoteEn(hero.en, heroName, hero.motifs[0]?.ja ?? ''),
     [colors]: color ? colorEn(color) : k.mood.color.en,
     [stage]: k.p1.source === 'input' || stage !== k.p1.ja ? quoteEn(k.p1.en, stage, k.p1.motifs[0]?.ja ?? '') : k.p1.en,
   }
@@ -199,6 +207,11 @@ function consistencyFrom(k: SongKit, approach: MvApproach): MvConsistency {
   for (const p of k.places) en[p.ja] = p.en
   for (const f of [k.p1, k.p2, k.prop, k.prop2]) en[f.ja] ??= f.en
   if (k.other) en[k.other.ja] = k.other.en
+  for (const c of k.cast) en[c.ja] ??= c.en
+  // 2人目がいる話では、2人目の見た目も全部のカットで同じにする
+  const second = !noHuman && k.story ? k.cast[1] : undefined
+  const other = second ? [second.ja, second.look?.ja ?? (second.creature ? '' : OTHER_LOOK.ja)].filter(Boolean).join('、') : undefined
+  if (second && other) en[other] = [second.en, second.look?.en ?? (second.creature ? '' : OTHER_LOOK.en)].filter(Boolean).join(', ')
   return {
     characters: noHuman ? '人物なし' : heroName,
     ageRange: noHuman || !blank ? '' : '20代前後',
@@ -212,6 +225,7 @@ function consistencyFrom(k: SongKit, approach: MvApproach): MvConsistency {
     lens: approach === 'still-anime' ? '平らな遠近のイラスト' : approach === 'story' ? '35mm・背景は少しぼかす' : '28〜50mm・ゆがみを少なく',
     texture: k.ex.style.ja,
     forbidden: ['実在の人物・有名人の顔', '実在のロゴ・商標', '読めない崩れた文字', k.input.avoid.trim()].filter(Boolean).join('、'),
+    ...(other ? { other } : {}),
     en,
   }
 }
@@ -226,22 +240,56 @@ function summaryFor(b: Block, i: number, blocks: Block[], flow: string[], k: Son
   const strip = (s: string) => s.replace(/。$/, '')
   const abstract = d.approach === 'abstract'
   const nth = blocks.slice(0, i).filter((x) => x.kind === b.kind).length
+  const tale = k.story && d.tale ? k.story : null
   const lastChorus = b.kind === 'chorus' && nth > 0 && !blocks.slice(i + 1).some((x) => x.kind === 'chorus')
   switch (b.kind) {
     case 'intro': return strip(flow[0])
     case 'verse':
       if (nth === 0) return strip(flow[1])
+      if (tale && !abstract) return taleVerse(k, d)
       return abstract ? '最初の動きを、逆の向きから見せる' : `1回目と同じ流れを、別の角度と光で。${k.prop2.source === 'fallback' ? `${k.p2.short}の場面` : k.prop2.short}を加える`
-    case 'pre': return abstract ? '動きの間かくを、少しずつせまくする' : `サビの前。画面を少しずつ近づけ、${k.p1.short}へ向かう`
+    case 'pre': if (tale && !abstract) return `サビの前。${taleLead(tale)}`
+      return abstract ? '動きの間かくを、少しずつせまくする' : `サビの前。画面を少しずつ近づけ、${k.p1.short}へ向かう`
     case 'chorus':
       if (nth === 0) return strip(flow[2])
       return lastChorus
         ? `${d.chorusLead(k)}1回目のサビより、広い画と明るい光で`
         : 'サビの2回目。同じ見せ場を、別の角度から'
-    case 'bridge': return abstract ? 'いちばん静かな所。動きを1つだけにする' : `いちばん静かな所。${k.prop.short}を中心に、動きを減らして最後のサビをためる`
-    case 'interlude': return abstract ? '色だけが、ゆっくり入れかわる' : `歌の無い所。人を急がせず、${k.p1.short}や${k.p2.short}の景色で息をつく`
+    case 'bridge': if (tale && !abstract) return taleStill(k)
+      return abstract ? 'いちばん静かな所。動きを1つだけにする' : `いちばん静かな所。${k.prop.short}を中心に、動きを減らして最後のサビをためる`
+    case 'interlude': return abstract ? '色だけが、ゆっくり入れかわる' : `歌の無い所。人を急がせず、${k.p1.id === k.p2.id ? k.p1.short : `${k.p1.short}や${k.p2.short}`}の景色で息をつく`
     case 'outro': return strip(flow[3] ?? beats.endText)
   }
+}
+
+/** サビの直前。「のぞくと」のようなきっかけが書いてあれば、それを置く */
+function taleLead(s: Story): string {
+  const trigger = s.events.find((e) => e.trigger && e.start < s.core.start)
+  if (trigger) return sentenceOf(trigger)
+  const [a, b] = s.core.before.filter((c) => c.cast.length > 0)
+  const lead = b ?? a
+  return lead ? sentenceOf(lead) : '画面を少しずつ近づける'
+}
+
+/** 2番。できごとのあとのこと、または相手の側から見たこと */
+function taleVerse(k: SongKit, d: Device): string {
+  const s = k.story
+  if (!s) return ''
+  const later = s.events.filter((e) => e !== s.core && e !== s.end && e.start > s.core.start && !e.past && !e.def?.state)
+  const other = k.other && !k.other.gone ? k.other.short : null
+  if (later.length > 0) return `できごとのあと。${later.slice(0, 2).map(sentenceOf).join('。続けて、')}`
+  if (other && d.id === 'tale-sides') return `同じできごとを、${other}の側から見せる`
+  const trigger = s.events.find((e) => e.trigger)
+  const alt = [...s.core.alts, ...s.core.after, ...(trigger?.alts ?? []), ...(trigger?.after ?? [])].find((c) => c.cast.length > 0)
+  return `1番の続き。${alt ? sentenceOf(alt) : `${k.hero.short}の動きを、別の角度と光で見せる`}`
+}
+
+/** Cメロ。昔のことがあればそれを、無ければ話に出てくる物を静かに見せる */
+function taleStill(k: SongKit): string {
+  const past = k.story?.events.find((e) => e.past)
+  if (past) return `いちばん静かな所。金色の光の中に、${sentenceOf(past)}`
+  const thing = symbolOf(k)
+  return `いちばん静かな所。${thing ? `${thing.short}を静かに見せて` : '動きを減らして'}、最後のサビをためる`
 }
 
 function modeLimit(input: MvIdeaInput): number | null {
@@ -261,6 +309,7 @@ function buildReferences(k: SongKit, d: Device, c: MvConsistency, shots: MvShot[
   const list: { id: string; role: MvReference['role']; name: string; look?: string }[] = [
     { id: 'hero', role: 'character', name: c.characters },
     ...(k.other ? [{ id: 'other', role: 'character' as const, name: k.other.ja, look: k.other.look?.ja || '主人公とはっきり見分けがつく服と髪型' }] : []),
+    ...k.cast.slice(2).map((c, i) => ({ id: `other${i + 2}`, role: 'character' as const, name: c.ja, look: c.look?.ja || OTHER_LOOK.ja })),
     { id: 'place1', role: 'place', name: k.p1.ja },
     { id: 'place2', role: 'place', name: k.p2.ja },
     ...(third ? [{ id: 'place3', role: 'place' as const, name: third.ja }] : []),
@@ -323,14 +372,17 @@ function buildChecklist(input: MvIdeaInput, approach: MvApproach, detail: Pick<M
   return list
 }
 
+/** 大写しにする物。仮に置いた物は、曲の話と関係がないので使わない */
+const symbol = (k: SongKit) => (k.story ? symbolOf(k)?.short ?? `${k.hero.short}の横顔` : k.prop.short)
+
 function buildThumbnailIdeas(k: SongKit, d: Device, b: KeyBeats): string[] {
   const noHuman = !APPROACH_META[d.approach].hasHumanSubject
   return [
-    `サビの「${noHuman ? b.climax.ja : withHero(k, b.climax)}」を1枚にし、${k.input.title.trim() ? `曲名「${k.input.title}」` : '曲名'}を大きく載せる`,
+    `サビの「${b.climaxText ?? (noHuman ? b.climax.ja : withHero(k, b.climax))}」を1枚にし、${k.input.title.trim() ? `曲名「${k.input.title}」` : '曲名'}を大きく載せる`,
     d.approach === 'abstract'
       ? `${k.mood.color.ja}の形を真ん中に1つだけ置き、まわりを空ける`
-      : `${k.p1.ja}を広く見せ、${noHuman ? k.prop.short : k.hero.short}を小さく置く。空いた所に曲名`,
-    `${k.prop.short}の大写しに、短い言葉を1つだけ(例：歌詞のいちばん強い一語)`,
+      : `${k.p1.ja}を広く見せ、${noHuman && !k.story ? k.prop.short : k.story?.other && !k.story.other.gone ? `${k.hero.short}と${k.story.other.short}` : k.hero.short}を小さく置く。空いた所に曲名`,
+    `${symbol(k)}の大写しに、短い言葉を1つだけ(例：歌詞のいちばん強い一語)`,
   ]
 }
 
@@ -343,7 +395,7 @@ function buildShortsIdeas(shots: MvShot[], timeline: MvTimelineBlock[], k: SongK
   return [
     `${no(peak)}〜${no(end)}（${formatSec(peak.startSec)}〜${formatSec(end.endSec)}）を縦に切り出し、${no(peak)}を最初の1秒に置く`,
     `${no(shots[0])}（冒頭）から${no(peak)}（サビの見せ場）へ直接つなぎ、変わる前と後だけで見せる`,
-    `${k.prop.short}の出るカットだけを集めて、15〜20秒にまとめる`,
+    `${k.story ? symbolOf(k)?.short ?? k.hero.short : k.prop.short}の出るカットだけを集めて、15〜20秒にまとめる`,
     '最後のカットが最初のカットにつながる形で切ると、くり返し見てもらいやすくなります',
   ]
 }
@@ -400,8 +452,8 @@ export function expandConcept(
   })
   const references = buildReferences(k, device, consistency, raw)
   for (const r of references) {
-    const f = [k.hero, k.other, ...k.places, k.p2, k.prop].find((x) => x?.ja === r.name)
-    if (f && consistency.en) consistency.en[r.name] ??= quoteEn(f.en, f.ja, f.motifs[0]?.ja ?? '')
+    const f = [...k.cast, k.hero, k.other, ...k.places, k.p2, k.prop].find((x) => x?.ja === r.name)
+    if (f && consistency.en) consistency.en[r.name] ??= k.story ? f.en : quoteEn(f.en, f.ja, f.motifs[0]?.ja ?? '')
   }
 
   const notes = [...structure.notes]
@@ -474,7 +526,11 @@ export function refreshDetail(
   const references = (detail.references ?? []).map((r) => {
     if (!changed) return r
     const name = r.id === 'hero' && consistency.characters.trim() ? consistency.characters.trim() : r.name
-    return r.id === 'other' ? r : { ...r, name, ...referencePrompt(r.role, name, consistency) }
+    if (r.id === 'other' && consistency.other?.trim()) {
+      const [who, ...rest] = consistency.other.split('、')
+      return { ...r, name: who.trim() || r.name, ...referencePrompt(r.role, who.trim() || r.name, consistency, rest.join('、')) }
+    }
+    return /^other/.test(r.id) ? r : { ...r, name, ...referencePrompt(r.role, name, consistency) }
   })
   const generations = buildGenerations(shots, consistency, references, {
     modelId, approach: detail.approach, orientation: detail.orientation, songOffsetSec: detail.songOffsetSec, mood: detail.mood,
@@ -528,6 +584,7 @@ export function editPlan(
     for (const key of ['characters', 'ageRange', 'hair', 'outfit', 'expression', 'era', 'colors', 'light', 'lens', 'texture', 'forbidden'] as const) {
       next[key] = neutralizeStyleText(sanitizeText(next[key], 300)).text
     }
+    if (next.other !== undefined) next.other = neutralizeStyleText(sanitizeText(next.other, 300)).text
     // 色は、辞書に無くても色味だけは英語で伝えられる
     if (next.colors !== before.colors) next.en = { ...next.en, [next.colors]: next.en?.[next.colors] ?? colorEn(next.colors) }
     // 光は1カットずつに書いてある。まとめて変えたいときのために、元の設定と同じ所だけ入れかえる
@@ -573,14 +630,65 @@ export function regenerateShot(
   return reapplyConsistency({ ...shot, composition, cameraMove }, consistency, approach)
 }
 
+/** 拾った言葉。話が読めた曲では、人と物の呼び名を、話で使っているものにそろえる */
+function foundIn(k: SongKit): MvEvidence[] {
+  const list = k.ex.evidence.map((e) => ({ id: e.id, kind: e.kind, label: e.label, sourceLabel: SOURCE_LABEL[e.source], word: e.word }))
+  if (!k.story) return list
+  const label = k.story.fromLyrics ? SOURCE_LABEL.lyrics : SOURCE_LABEL.description
+  const people = k.cast.filter((c) => c.source !== 'fallback')
+  const props = new Map(k.props.map((p) => [p.id, p.ja]))
+  return [
+    ...people.map((c) => {
+      const same = list.find((e) => e.kind === 'who' && (e.id === c.id || e.label === c.ja))
+      return same ? { ...same, label: c.ja } : { id: c.id, kind: 'who' as const, label: c.ja, sourceLabel: SOURCE_LABEL[c.source] ?? label, word: c.word }
+    }),
+    ...list.filter((e) => e.kind !== 'who' && e.kind !== 'act').map((e) => ({ ...e, label: props.get(e.id) ?? e.label })),
+    ...list.filter((e) => e.kind === 'act' && k.story?.events.some((x) => !x.past && x.plain.startsWith(e.word.slice(0, 2)) && e.word.length >= 2)),
+  ].filter((e, i, all) => all.findIndex((x) => x.id === e.id && x.label === e.label) === i)
+}
+
+/** 拾えなかったもの。話のほうで使えたものは、「無い」と言わない */
+function missingIn(k: SongKit): string[] {
+  const s = k.story
+  if (!s) return k.ex.missing
+  const used = s.events.map((e) => `${e.ja}${e.where}${e.place?.ja ?? ''}${e.thing?.ja ?? ''}`).join('。') + s.cast.map((c) => c.ja).join('。')
+  const unread = k.ex.unread.filter((w) => !used.includes(w))
+  return [
+    ...(unread.length > 0 ? [`「${unread.join('」「')}」は、場所か物か分からなかったので使っていません。場所なら「舞台」に入れてください`] : []),
+    ...(k.p1.source === 'fallback' ? ['場所が書いていないので、仮の場所で組んでいます。「舞台」に入れると、その場所の企画になります'] : []),
+    ...(k.hero.source === 'fallback' ? ['だれの話かが書いていないので、「主人公」として組んでいます。「登場人物」に入れると、その人の企画になります'] : []),
+    ...(k.ex.moodNote ? [k.ex.moodNote] : []),
+  ]
+}
+
+/** 読み取った話と、使えなかった部分、こちらで決めたこと */
+function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
+  const s = k.story
+  if (!s) return {}
+  const assumed: string[] = []
+  const last = taleEnd(k)
+  if (!s.end) assumed.push(`終わり方が書いていないので、「${last.cast.length > 0 ? `${last.cast.map((c) => c.short).join('と')}が、` : ''}${last.line.ja}」で終わらせています`)
+  const guessed = k.places.filter((p) => p.id.startsWith('free:') && k.ex.unread.some((w) => p.ja.includes(w)))
+  if (guessed.length > 0) assumed.push(`「${guessed.map((p) => p.ja).join('」「')}」は、場所として読みました`)
+  if (k.time.source === 'fallback') assumed.push(`時間帯が書いていないので、「${k.time.ja}」にしています`)
+  if (s.journey && k.ex.timeEnd === null) assumed.push(`着いた先の時間帯は、「${k.timeEnd.ja}」にしています`)
+  const roleOf = (e: Story['core']): NonNullable<MvIdeaResult['story']>['steps'][number]['role'] =>
+    e === s.core ? 'peak' : e === s.end ? 'end' : e.past ? 'past' : e.start < s.core.start ? 'before' : 'then'
+  return {
+    story: { gist: s.gist, steps: s.events.map((e) => ({ text: sentenceOf(e), role: roleOf(e) })), sounds: s.sounds, assumed, from: s.fromLyrics ? 'lyrics' : 'description' },
+    ...(s.unused.length > 0 ? { unused: s.unused } : {}),
+  }
+}
+
 /** この曲から拾ったものを、画面の札の形で返す（案を出す前の確認にも使える） */
-export function readSong(input: MvIdeaInput): { found: MvEvidence[]; missing: string[]; guesses: MvEvidence[] } {
+export function readSong(input: MvIdeaInput): Pick<MvIdeaResult, 'story' | 'unused'> & { found: MvEvidence[]; missing: string[]; guesses: MvEvidence[] } {
   const k = buildKit(prepare(input).input)
   return {
-    found: k.ex.evidence.map((e) => ({ id: e.id, kind: e.kind, label: e.label, sourceLabel: SOURCE_LABEL[e.source], word: e.word })),
-    missing: k.ex.missing,
-    guesses: [k.p1, k.p2, k.prop, k.prop2].filter((f, i, all) => f.source === 'fallback' && all.findIndex((x) => x.id === f.id) === i)
+    found: foundIn(k),
+    missing: missingIn(k),
+    guesses: (k.story ? [k.p1] : [k.p1, k.p2, k.prop, k.prop2]).filter((f, i, all) => f.source === 'fallback' && all.findIndex((x) => x.id === f.id) === i)
       .map((f) => ({ id: f.id, kind: f.kind as MvEvidence['kind'], label: f.ja, sourceLabel: SOURCE_LABEL.fallback, word: '' })),
+    ...storyIn(k),
   }
 }
 

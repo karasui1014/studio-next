@@ -1,0 +1,121 @@
+import type { Option, Source } from './cutting'
+import type { Device } from './devices'
+import type { Found } from './extract'
+import type { CutLine, Motif } from './motifs'
+import { isIndoor, type SongKit } from './songKit'
+import type { Story, StoryCut, StoryEvent } from './story/story'
+
+/**
+ * 話が読み取れた曲の、1カットごとの候補。
+ * 書いてあるできごとと、その前・あいだ・あとの動きを先に使い、
+ * 足りない所だけを「書いてある場所」「書いてある物」「天気と時刻」で埋める。
+ * 書いていない小物や動物（室外機の猫・砂時計など）は、ここでは候補に入れない。
+ */
+export type Phase = 'before' | 'core' | 'after' | 'still'
+
+export interface TaleSlot {
+  k: SongKit
+  d: Device
+  story: Story
+  phase: Phase
+  human: boolean
+  /** 次の人物カットが、最初の見せ場か */
+  leadIn: boolean
+  /** 曲の終わりに近いか。最後のできごとの前ぶれは、ここから先だけに置く */
+  late: boolean
+  /** 2番か。「2つの視点」の企画では、2番を相手の側から見せる */
+  side: 'hero' | 'other'
+  place: Found
+  /** 人を出さない企画（歌詞グラフィック）か */
+  noHuman: boolean
+}
+
+/** できごとが、どこに置かれるものか */
+function phaseOfEvent(e: StoryEvent, s: Story): Phase {
+  if (e.past) return 'still'
+  return e.start < s.core.start ? 'before' : 'after'
+}
+
+const NEAR: Record<Phase, Record<Phase, number>> = {
+  before: { before: 1, core: 0.35, after: 0.2, still: 0.45 },
+  core: { before: 0.1, core: 1, after: 0.55, still: 0.2 },
+  after: { before: 0, core: 0.6, after: 1, still: 0.55 },
+  still: { before: 0.4, core: 0.4, after: 0.6, still: 1.2 },
+}
+
+export function storyOptions(o: TaleSlot): Option[] {
+  const { k, d, story: s, phase, human } = o
+  const out: Option[] = []
+  const push = (c: StoryCut, e: StoryEvent, weight: number, source: Source = 'act') => {
+    if ((c.cast.length > 0) !== human) return
+    const bySide = d.id === 'tale-sides' && phase !== 'core' && k.other && c.cast.length === 1
+      ? (c.cast[0] === k.other) === (o.side === 'other') ? 1.6 : -1.2 : 0
+    out.push({
+      line: c, source, weight: weight + bySide, motif: e.thing?.motifs[0], cast: c.cast, also: c.also, many: c.many,
+      place: e.place ?? (e.past ? k.p1 : null), past: e.past,
+    })
+  }
+  let order = 0
+  for (const e of s.events) {
+    const near = NEAR[phase][e === s.core ? 'core' : e === s.end ? 'after' : phaseOfEvent(e, s)]
+    if (e !== s.core && e !== s.end) {
+      // 書かれた動きは、順番どおりに、必ず1回は使う
+      push(e, e, (e.trigger && o.leadIn && e.start < s.core.start ? 11 : 4 + near * 3) - order++ * 0.25)
+    }
+    // 「最後は二人で踊る」の手前の動きを、まだ追いかけている所で見せない
+    if (e === s.end && !o.late) continue
+    const alts = e === s.end ? 0.6 : 1
+    for (const [i, c] of e.before.entries()) push(c, e, (e === s.core ? (phase === 'before' ? 5 : 1.6) : e === s.end ? (phase === 'after' ? 4 : 1) : near < 0.3 ? 0.4 : 1.8 + near * 1.6) - i * 0.3)
+    for (const [i, c] of e.alts.entries()) push(c, e, (near < 0.3 ? 1.2 : 2.2 + near * 2.6) * alts - i * 0.2)
+    for (const [i, c] of e.after.entries()) push(c, e, (e === s.core ? (phase === 'after' ? 4.4 : 1) : 1.4 + near * 1.6) * alts - i * 0.3)
+  }
+  const add = (motifs: Motif[], key: 'cuts' | 'acts', source: Source, weight: number, common = false, place: Found | null = null) => {
+    for (const m of motifs) {
+      if (m.id.startsWith('free')) continue
+      for (const line of m[key]) out.push({ line, source, weight, motif: m, common, place, ...(human ? { cast: [k.hero] } : {}) })
+    }
+  }
+  const { place } = o
+  if (human) {
+    // ここから先は埋め草。主役だけの、小さな動きにする
+    add(place.motifs, 'acts', 'place', 2.4, false, place)
+    // なくした物を、なくす前のように手に持たせない
+    const lost = new Set(s.events.filter((e) => /^(lose|missed|steal|throw|give|break|burn)$/.test(e.def?.id ?? '')).flatMap((e) => e.thing?.motifs.map((m) => m.id) ?? []))
+    for (const p of k.props.slice(0, 4)) if (!p.motifs.some((m) => lost.has(m.id))) add(p.motifs, 'acts', 'prop', 1.9)
+    // 別れや、なくした物の話で、急に笑わせない
+    const sad = s.events.some((e) => /^(part|lose|cry|missed|passaway|vanish)$/.test(e.def?.id ?? ''))
+    for (const m of [k.mood, k.mood2]) for (const line of (m ? (phase === 'core' ? m.peaks : m.acts) : []).filter((l) => !(sad && /笑/.test(l.ja)) && !(isIndoor(place) && /外の空気/.test(l.ja)))) out.push({ line, source: 'mood', weight: 1.7, cast: [k.hero] })
+    for (const line of quietActs(place)) out.push({ line, source: 'mood', weight: 1.5, cast: [k.hero], place })
+    if (d.id === 'tale-sides' && o.side === 'other' && k.other && !k.other.gone) {
+      for (const line of quietActs(place)) out.push({ line, source: 'other', weight: 2.6, cast: [k.other], place })
+    }
+    return out
+  }
+  const witness = d.id === 'tale-witness' ? 1.4 : 0
+  add(place.motifs, 'cuts', 'place', 3, false, place)
+  for (const [i, p] of k.props.slice(0, 5).entries()) add(p.motifs, 'cuts', 'prop', 3 + witness - i * 0.3)
+  for (const n of k.ex.nature.slice(0, 3)) add(n.motifs, 'cuts', 'nature', 2.7)
+  for (const line of emptyCuts(place)) out.push({ line, source: 'place', weight: 2.2, place })
+  for (const e of s.events) {
+    const t = e.thing
+    if (!t || e.cast.length === 0 || e.def?.inner || k.props.some((p) => t.ja.includes(p.short)) || s.cast.some((c) => t.ja.includes(c.word)) || t.motifs[0]?.kind === 'place' || t.motifs[0]?.kind === 'nature') continue
+    // 映像の辞書に無い物も、書いてある物なら映せる
+    out.push({ line: { ja: `${t.short}に、光がゆっくり当たる`, en: `light slowly falls on ${t.en}` }, source: 'prop', weight: 2.8, motif: t.motifs[0], place: e.place })
+  }
+  return out
+}
+
+/** どの場所でもできる、物を使わない動き */
+const quietActs = (p: Found): CutLine[] => [
+  { ja: `${p.short}を、ゆっくり見わたす`, en: `slowly looks around ${bare(p.en)}` },
+  { ja: '目を閉じて、息をととのえる', en: 'closes the eyes and steadies the breath' },
+  { ja: '一歩だけ、前へ出る', en: 'takes a single step forward' },
+  { ja: '光のほうへ、ゆっくり顔を向ける', en: 'slowly turns the face toward the light' },
+]
+/** その場所にあるもの（光・影・空気）だけの画 */
+const emptyCuts = (p: Found): CutLine[] => [
+  { ja: `${p.short}を、光の筋がゆっくり横切る`, en: `a streak of light slowly crosses ${bare(p.en)}` },
+  { ja: `人のいない${p.short.replace(/の中$/, '')}に、影がのびていく`, en: `shadows stretch across the empty ${bare(p.en).replace(/^the /, '')}` },
+  { ja: `${p.short.replace(/の中$/, '')}の空気の中を、細かいちりが光って流れる`, en: `fine dust drifts and glints in the air of ${bare(p.en)}` },
+]
+const bare = (en: string) => en.replace(/^(inside|on top of|under|in front of|beside|beyond|deep in|at the edge of|in the middle of) /, '')

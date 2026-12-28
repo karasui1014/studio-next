@@ -2,6 +2,7 @@ import { STYLES, findGenre, findStyle, type GenreFamily } from './genres'
 import { parseLyrics, type ParsedLyrics } from './lyrics'
 import { MOODS, findMoods, moodById, type Mood } from './moods'
 import { matchMotifs, motifById, OUT_OF_REACH, PERSON_PREFIX, type Line, type Motif, type MotifMatch, type TimeOfDay } from './motifs'
+import { SOUND_OF, SOUND_SOURCE } from './story/lexicon'
 import type { MvIdeaInput } from './types'
 
 /**
@@ -92,6 +93,10 @@ export interface Extraction {
   evidence: Evidence[]
   /** 拾えなかったものの説明 */
   missing: string[]
+  /** 場所か物か分からず、使えなかった言葉 */
+  unread: string[]
+  /** 感情を、どう読んだか（読めたときは空） */
+  moodNote: string
   /** 避けたい表現に当たる文か */
   isAvoided: (text: string) => boolean
 }
@@ -125,7 +130,7 @@ const SONG_WORDS =
  * 「…を歌ったバラード」「…しながら聴く曲」の「歌った」「聴く」は、曲の説明のための言葉で、
  * 画面の中の動きではない。同じ長さの空白にして、拾わないようにする（位置はずらさない）。
  */
-function maskMeta(text: string): string {
+export function maskMeta(text: string): string {
   const meta = new RegExp(
     `(を|について|の気持ちを|をテーマに|を題材に|が)?(歌う|歌った|歌っている|描く|描いた|表現する|表現した|つづった|綴った|聴く|聴きたい|聴いてほしい|流したい|踊れる|歌える)([^、。\\n]{0,14}?)${SONG_WORDS}`,
     'g',
@@ -376,6 +381,8 @@ export function extractSong(input: MvIdeaInput): Extraction {
       if (m.absent && m.motif.kind !== 'who') continue
       const after = text.slice(m.index + m.word.length, m.index + m.word.length + 10)
       if (source === 'description' && m.motif.kind !== 'act' && AS_GENRE.test(after)) continue
+      // 「ギターの歪み」「ドラムの鼓動」は、音のこと。画面に出す物にしない
+      if (source === 'description' && m.motif.kind === 'prop' && SOUND_SOURCE.test(m.word) && SOUND_OF.test(after)) continue
       let score = WEIGHT[source] * rate - m.index * 0.002
       if (/^(の|みたい|のよう)(よう|な|に)/.test(after)) score *= 0.5
       if (m.motif.kind === 'prop' && m.motif.material === 'sound' && source === 'description'
@@ -387,7 +394,11 @@ export function extractSong(input: MvIdeaInput): Extraction {
       if (m.motif.kind === 'place' && /^(に|へ)(引っ越|引越|嫁|転校|転勤|帰っていく|旅立)/.test(after)) score *= 0.4
       if (/^を?(逃し|逃す|乗り過ご|忘れ|なくし)/.test(after)) score *= 0.4
       if (told.stage && m.motif.kind === 'place' && told.stage.includes(m.word) && source === 'description') score += 6
-      hits.push({ ...m, source, text, score })
+      // 「会社帰りの男性」の会社は、場所ではなく、その人のようす
+      if (m.motif.kind === 'place' && /^帰り(の|に|で|、|$)/.test(after)) continue
+      // 「終電の中」は、ホームではなく電車の中の話
+      const aboard = m.motif.kind === 'place' && /^の(中|車内)/.test(after) && /^(終電|始発|電車|列車|最終電車|地下鉄)$/.test(m.word) ? motifById('trainride') : undefined
+      hits.push({ ...m, ...(aboard ? { motif: aboard } : {}), source, text, score })
     }
   }
   collect(description, 'description')
@@ -414,7 +425,7 @@ export function extractSong(input: MvIdeaInput): Extraction {
       // 歌詞の言葉は、1字だと読みちがえやすいので、物の名前がはっきりしているときだけ使う
       && (best.source !== 'lyrics' || (m.kind === 'prop' && best.word.length >= 2))
     const role = m.kind === 'who' && named ? best.text.slice(Math.max(0, best.index - 2), best.index).match(PERSON_PREFIX)?.[1] ?? '' : ''
-    const readable = `${role}${named ? (RELABEL[best.word] ?? best.word) : m.ja}`
+    const readable = `${role}${named ? (m.id === 'trainride' && /^の中/.test(best.text.slice(best.index + best.word.length)) ? `${best.word}の中` : RELABEL[best.word] ?? best.word) : m.ja}`
     const start = best.index - role.length
     const mod = best.source === 'description' && named
       ? modifierBefore(best.text, start) || (m.kind === 'who' ? creatureBefore(best.text, start) : '') : ''
@@ -592,20 +603,22 @@ export function extractSong(input: MvIdeaInput): Extraction {
   if (places.length === 0) missing.push('場所が見つかりませんでした。「舞台」に入れると、その場所の企画になります')
   if (hero.source === 'fallback') missing.push('だれの話かが見つかりませんでした。「登場人物」に入れると、その人の企画になります')
   if (props.length === 0) missing.push('小道具が見つかりませんでした。説明に、曲に出てくる物を1つ足すと具体的になります')
+  let moodNote = ''
   if (moodHits.length === 0) {
-    missing.push(input.mood.trim()
+    moodNote = (input.mood.trim()
       ? `感情の言葉が辞書に無かったので、「${moods[0].ja}」で仮に組んでいます`
       : `感情が分からなかったので、「${moods[0].ja}」で仮に組んでいます。「感情」に入れると変わります`)
   } else if (sung.length > 0) {
-    missing.push(`感情は、歌詞の言葉から「${moods[0].ja}」と読みました。ちがうときは「感情」に入れてください`)
+    moodNote = `感情は、歌詞の言葉から「${moods[0].ja}」と読みました。ちがうときは「感情」に入れてください`
   }
+  if (moodNote) missing.push(moodNote)
 
   return {
     hero, others, places, props, nature, acts, time, timeEnd, weather, moods, moodMatched: moodHits.length > 0,
     genre, genreMatched: genreHit.matched, style, lyrics: parsed,
     daytime: ['morning', 'noon'].includes(time.id) && (time.source !== 'fallback' || DAYTIME.test(description)),
     told: { ending: told.ending, chorus: told.chorus, opening: told.opening },
-    evidence, missing,
+    evidence, missing, unread, moodNote,
     isAvoided: avoid.test,
   }
 }

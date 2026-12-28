@@ -1,6 +1,7 @@
-import { extractSong, hashText, TIMES, type CastMember, type Extraction, type Found, type TimeSetting } from './extract'
+import { extractSong, hashText, maskMeta, TIMES, type CastMember, type Extraction, type Found, type TimeSetting } from './extract'
 import { motifById, type CutLine, type Line, type Material, type Motif, type TimeOfDay } from './motifs'
 import type { Mood } from './moods'
+import { readStory, type Story } from './story/story'
 import type { MvIdeaInput } from './types'
 
 /**
@@ -31,6 +32,10 @@ export interface SongKit {
   excerpt: string
   /** だれに届けるか */
   listener: string
+  /** 説明（または歌詞）から読み取った話。読めなければ null で、従来どおり場所と物から組む */
+  story: Story | null
+  /** 画面に出る人の全員。0番が主役 */
+  cast: CastMember[]
 }
 
 /** 時刻が進んだ先の時間帯 */
@@ -102,7 +107,7 @@ const SCENE_OF: Record<string, string[]> = {
   depart: ['station', 'platform', 'busstop'], drive: ['highway', 'road'], car: ['highway', 'road', 'parking'], motorcycle: ['highway', 'tunnel', 'road'],
   bicycle: ['riverside', 'road'], cook: ['kitchen', 'restaurant'], sleep: ['room', 'window'], dancer: ['club', 'rooftop'], idol: ['livehouse', 'rooftop'],
   band: ['livehouse', 'rooftop'], stars: ['mountain', 'meadow', 'rooftop'], moon: ['rooftop', 'veranda', 'lake'], fireworks: ['riverside', 'rooftop', 'festival'],
-  bride: ['church', 'garden'], baby: ['room', 'park'], chef: ['kitchen', 'restaurant'], nurse: ['hospital'], detective: ['agency', 'alley'],
+  bride: ['church', 'garden'], wedding: ['church', 'garden'], baby: ['room', 'park'], chef: ['kitchen', 'restaurant'], nurse: ['hospital'], detective: ['agency', 'alley'],
   bury: ['garden', 'park'], confess: ['rooftop', 'riverside', 'schoolyard'], practice: ['musicroom', 'riverside', 'room'], fishing: ['breakwater', 'riverside', 'lake'],
   clean: ['room', 'stairs'], florist: ['shotengai', 'garden'], bartender: ['bar'], farmer: ['ricefield', 'meadow'], carpenter: ['factory', 'village'],
   police: ['city', 'crossing'], photographer: ['riverside', 'footbridge'], king: ['castle'], nightworker: ['downtown', 'bar'], loner: ['room', 'window'],
@@ -165,41 +170,66 @@ export function buildKit(input: MvIdeaInput): SongKit {
     return at(open.length > 0 ? open : last.filter(usable).length > 0 ? last.filter(usable) : last, n)
   }
 
+  const story = readStory({
+    description: maskMeta(input.description.normalize('NFKC')),
+    lyricLines: ex.lyrics.sections.flatMap((s) => s.lines.map((l) => ({ text: l.text.normalize('NFKC'), chorus: s.kind === 'chorus' }))),
+    hero: ex.hero, others: ex.others, places: ex.places, props: ex.props,
+    typed: input.characters.trim() !== '' || ex.hero.source === 'input',
+    usable: (id) => !(input.motifOff ?? []).includes(id) && !(motifById(id) && motifById(id)?.keys.some((x) => x.length >= 2 && ex.isAvoided(x))),
+    isAvoided: ex.isAvoided,
+  })
+  // 話の舞台になっている場所を、先に使う。「舞台」の欄に書いた場所があれば、それがいちばん
+  const staged = ex.places[0]?.source === 'input'
+  const scene = staged ? null : story?.journey?.from ?? story?.core.place ?? null
+
   // 場所が書かれていないときは、拾ったものの近くから選ぶ（桜の曲なら桜の道や公園）。それも無ければジャンルから
-  const hinted = [...ex.props, ...ex.nature, ...ex.acts, ...ex.hero.motifs.map((m) => ({ motifs: [m] }))]
+  const hinted = [...ex.props, ...ex.nature, ...ex.evidence.filter((e) => e.kind === 'time' && SCENE_OF[e.id]).flatMap((e) => { const m = motifById(e.id); return m ? [{ motifs: [m] }] : [] }), ...ex.acts, ...ex.hero.motifs.map((m) => ({ motifs: [m] }))]
     .flatMap((f) => f.motifs).flatMap((m) => [...m.near, ...(SCENE_OF[m.id] ?? [])]).filter((id) => motifById(id)?.kind === 'place')
-  const p1 = ex.places[0] ?? fallbackFound(choose(hinted.length > 0 ? hinted : ex.genre.places, h + seed))
+  const p1 = scene ?? ex.places[0] ?? story?.events.find((e) => e.place)?.place ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
   // 名前が出てきただけの場所（「文化祭の前の夜」）を、2つ目の舞台にはしない
-  const p2 = ex.places.find((p) => p.id !== p1.id && p.score >= 0.5)
-    ?? fallbackFound(choose(contrastPlaces(p1, ex).filter((id) => id !== p1.id), (h >>> 3) + seed))
+  // 話が読めた曲には、書いていない場所を足さない
+  const p2 = (staged ? null : story?.journey?.to) ?? ex.places.find((p) => p.id !== p1.id && p.score >= 0.5
+    // 「街が見える」の街は、見えているもの。カメラを置く場所ではない
+    && !story?.events.some((e) => e.thing && e.cast.length === 0 && e.thing.ja.includes(p.word)))
+    ?? (story ? p1 : null) ?? fallbackFound(choose(contrastPlaces(p1, ex).filter((id) => id !== p1.id), (h >>> 3) + seed))
   // 小道具が無いときは、まず場所のそばにありそうな物から選ぶ（駅なら時計、喫茶店ならコーヒー）
   const nearProps = p1.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')
   // 部屋の中の曲に、仮の「傘」や「自転車」を持ちこまない
   const spare = [...nearProps, ...ex.genre.props.filter((id) => (!isIndoor(p1) || !OUTDOOR_PROPS.has(id)) && (id !== 'umbrella' || ex.weather === 'rain'))]
-  const prop = ex.props[0] ?? fallbackFound(choose(spare, (h >>> 5) + seed, 'prop'))
+  // 話に出てくる物は、話で使っている短い呼び名にそろえる（「亡くなった祖母から届いた手紙」→「手紙」）
+  const things = story?.events.flatMap((e) => (e.thing ? [e.thing] : [])) ?? []
+  // 「灯火の港町」の灯火は、町の名前の一部。くり返し映す物ではない
+  const inName = (p: Found) => story !== null && ex.places.some((x) => x.ja.includes(`${p.word}の`)) && !things.some((t) => t.motifs[0]?.id === p.motifs[0]?.id)
+  const props = ex.props.filter((p) => !inName(p)).map((p) => { const t = things.find((x) => x.motifs[0]?.id === p.motifs[0]?.id && p.motifs[0]?.kind === 'prop'); return t ? { ...p, ja: t.ja, short: t.short, en: t.en } : p })
+  const prop = props[0] ?? fallbackFound(choose(spare, (h >>> 5) + seed, 'prop'))
   // 曲の中に物が見つかっているときは、ジャンルの物を足さない。書いていない物が急に映ると、別の話に見える
   const spare2 = ex.props.length > 0 ? [...nearProps, ...prop.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')] : spare
-  const prop2 = ex.props.find((p) => p.id !== prop.id)
+  const prop2 = props.find((p) => p.id !== prop.id)
     ?? fallbackFound(choose((spare2.some((id) => id !== prop.id) ? spare2 : ['clock', 'lamp']).filter((id) => id !== prop.id), (h >>> 7) + seed, 'prop'))
 
-  const other = ex.others[0] ?? null
+  const other = story ? story.other : ex.others[0] ?? null
+  const hero = story?.hero ?? ex.hero
   // 場所を仮に置いたときは、その場所に合う時間にする（ネオン街なら夜）
   const own = /終電|花火|星空|流れ星/.test(input.description) ? 'night' as const
     : ex.places.length === 0 && !ex.daytime ? p1.motifs.find((m) => m.time)?.time : undefined
   const time: TimeSetting = ex.time.source === 'fallback' && own ? { ...TIMES[own], id: own, source: 'fallback', word: '' } : ex.time
   const timeEnd: TimeSetting = ex.timeEnd
+    // 灯火のともる町へ着くころには、夜になっている
+    ?? (story?.journey && time.id !== 'night' && /灯|明かり|あかり|夜|ネオン/.test(story.journey.to.ja) ? { ...TIMES.night, id: 'night' as const, source: 'description' as const, word: story.journey.to.ja } : null)
     ?? { ...TIMES[NEXT_TIME[time.id]], id: NEXT_TIME[time.id], source: 'fallback', word: '' }
   const material = ([...ex.places, ...ex.props, ...ex.nature].flatMap((f) => f.motifs).find((m) => m.material)
     ?? prop.motifs[0])?.material ?? 'light'
 
   return {
     input, ex, h, seed,
-    hero: ex.hero, other, p1, p2, places: ex.places.length > 0 ? ex.places : [p1],
-    prop, prop2, props: ex.props, mood: { ...ex.moods[0], light: lightAt(ex.moods[0].light, time.id, p1) }, mood2: ex.moods[1] ?? null,
+    hero, other, p1, p2, places: placesOf([p1, ...ex.places, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, cast: story?.cast ?? [hero, ...(other ? [other] : [])],
+    prop, prop2, props, mood: { ...ex.moods[0], light: lightAt(ex.moods[0].light, time.id, p1) }, mood2: ex.moods[1] ?? null,
     time, timeEnd, material, excerpt: excerptOf(input.description),
     listener: input.audience.trim() || (ex.genre.id === 'kids' ? '小さな子どもと、いっしょに見る大人' : ex.moods[0].listener),
   }
 }
+
+const placesOf = (list: Found[]): Found[] => list.filter((p, i) => list.findIndex((q) => q.id === p.id) === i)
 
 /** その時間・天気の場面で使ってよい文か */
 /** その時間帯に見えるはずのない光。夜の祭りに「夕日」が差しこまないようにする */

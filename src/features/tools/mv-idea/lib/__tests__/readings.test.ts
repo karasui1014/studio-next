@@ -107,7 +107,11 @@ describe('仮に置いたものを、曲に書いてあるように見せない'
 
   it('場所か物か分からない言葉は、使っていないと知らせる', () => {
     expect(readSong(song('スケボーパークで友達と笑う')).missing.join('')).not.toContain('undefined')
-    expect(readSong(song('アトラクションに少女が乗る')).missing.join('')).toContain('「アトラクション」')
+    // 話の中で使えた言葉は「使っていない」と言わず、使えなかった言葉だけを知らせる
+    const used = readSong(song('アトラクションに少女が乗る'))
+    expect(used.missing.join('')).not.toContain('「アトラクション」')
+    expect(used.story?.gist).toContain('アトラクション')
+    expect(readSong(song('アトラクションで流れる明るい曲')).missing.join('')).toContain('「アトラクション」')
   })
 })
 
