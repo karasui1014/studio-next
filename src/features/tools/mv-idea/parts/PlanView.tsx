@@ -4,6 +4,7 @@ import { VIDEO_CHECKED_AT, VIDEO_MODELS } from '@/core/facts/video'
 import { cn } from '@/core/ui/cn'
 import { CheckedAt, CopyButton, Field } from '../../ui'
 import { lengthGap, sectionDrift } from '../lib/edit'
+import { untranslatedIn } from '../lib/english'
 import type { MvRun } from '../lib/runs'
 import { formatSec, type MvConsistency, type MvPlanDetail } from '../lib/types'
 import { Bullets, buttonClass, fieldClass, Fold, Notice, PromptText } from './common'
@@ -39,6 +40,7 @@ export function PlanView({
   const still = detail.approach === 'still-anime'
   const drift = useMemo(() => sectionDrift(detail.timeline, detail.shots), [detail])
   const gap = lengthGap(detail.timeline, detail.shots)
+  const leftover = useMemo(() => untranslatedIn(detail), [detail])
   const total = Math.round(detail.shots[detail.shots.length - 1]?.endSec ?? 0)
   const allOpen = detail.timeline.every((b) => openSections.has(b.label))
   const singing = generations.filter((g) => g.singing).length
@@ -103,6 +105,21 @@ export function PlanView({
         </div>
       )}
       {!still && <ModelTable selectedId={modelId} onPick={onModel} />}
+
+      {/* 日本語版をコピーする人には、関係のない知らせ */}
+      {lang === 'en' && leftover.length > 0 && (
+        <Notice tone="warn">
+          <p className="font-bold">ここは英語にできていません</p>
+          <ul className="mt-1 space-y-0.5">
+            {leftover.map(({ word, shots }) => (
+              <li key={word} className="break-words">
+                「{word}」{shots.length > 0 && <span className="text-muted-foreground">（{shots.slice(0, 4).map((n) => `S${String(n).padStart(2, '0')}`).join('・')}{shots.length > 4 ? ' ほか' : ''}）</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5">まちがった訳にならないよう、英語のプロンプトの中に “ ” で囲んで日本語のまま残してあります。動画AIに伝わらないことがあるので、貼る前に、その部分を英語に書きかえてください。</p>
+        </Notice>
+      )}
 
       {references.length > 0 && (
         <Fold title={`先に作る参照画像（${references.length}枚）`} note={references.map((r) => r.name).join('・')}>

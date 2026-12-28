@@ -1,5 +1,6 @@
 import { extractSong, hashText, maskMeta, TIMES, type CastMember, type Extraction, type Found, type TimeSetting } from './extract'
 import { motifById, type CutLine, type Line, type Material, type Motif, type TimeOfDay } from './motifs'
+import { heroActs, suitsHero } from './heroFit'
 import type { Mood } from './moods'
 import { readStory, type Story } from './story/story'
 import type { MvIdeaInput } from './types'
@@ -287,8 +288,10 @@ export const cutsOf = (motifs: Motif[]): CutLine[] => motifs.flatMap((m) => m.cu
 export const actsOf = (motifs: Motif[]): CutLine[] => motifs.flatMap((m) => m.acts)
 
 /** 使ってよい最初の文を返す。無ければ予備 */
-export function firstFit(lines: CutLine[], time: TimeOfDay, k: SongKit, skip = 0, spare?: Line): Line {
-  const open = lines.filter((l) => fits(l, time, k))
+export function firstFit(lines: CutLine[], time: TimeOfDay, k: SongKit, skip = 0, spare?: Line, body = false): Line {
+  const fit = lines.filter((l) => fits(l, time, k) && suitsHero(l.ja, k, body))
+  // 合うものが1つも残らない主役（人魚・侍・動物など）には、その主役ならではの動きを使う
+  const open = fit.length > 0 || !body ? fit : heroActs(k)
   const here = open.filter((l) => suits(l, k.p1))
   const ok = here.length > 0 ? here : open
   if (ok.length === 0) return spare ?? { ja: `${k.p1.short}に、光がゆっくり差していく`, en: `light slowly moves across ${k.p1.en}` }

@@ -1,3 +1,4 @@
+import { labelEn } from './story/label'
 import { STYLES, findGenre, findStyle, type GenreFamily } from './genres'
 import { parseLyrics, type ParsedLyrics } from './lyrics'
 import { MOODS, findMoods, moodById, type Mood } from './moods'
@@ -223,7 +224,8 @@ function groupEn(en: string, suffix: string): string {
 /** 日本語の呼び名が辞書の言葉より詳しいときは、訳さずに引用を添える */
 export function quoteEn(en: string, label: string, plain: string): string {
   if (!label || label === plain || !/[ぁ-んァ-ヶ一-龯]/.test(label)) return en
-  return `${en} (“${label}”)`
+  // 話の辞書で全部訳せるなら、日本語を残さない
+  return labelEn(label) ?? `${en} (“${label}”)`
 }
 
 const INSTRUMENT_AS_SOUND = /^(の音|の?ソロ|の?サウンド|ロック|アレンジ|伴奏|主体|中心|メイン|と|や|が鳴|が響|の?リフ|の?イントロ|による|1本|一本)/
@@ -297,7 +299,9 @@ function unreadPlaces(text: string, matches: MotifMatch[], guesses: Guess[]): st
 /** 辞書に無い場所・物を、日本語を引用したまま使える形にする */
 export function freeFound(kind: 'place' | 'prop', text: string, source: FoundSource, index = 0): Found {
   const label = text.trim()
-  const quoted = `“${label}”`
+  // 「ホール」「練習室」。映像の辞書に無くても、話の辞書で訳せるなら英語にする
+  const name = labelEn(label)
+  const quoted = name?.replace(/^(inside|on top of|under|in front of|beside|beyond|deep in|at the edge of|in the middle of|around) /, '') ?? `“${label}”`
   const motif: Motif = kind === 'place'
     ? {
         id: `free:${label}`, kind, ja: label, en: quoted, keys: [], near: [],
@@ -317,7 +321,7 @@ export function freeFound(kind: 'place' | 'prop', text: string, source: FoundSou
         ],
         acts: [{ ja: `${label}に、片手をのばす`, en: `reaches one hand toward ${quoted}` }],
       }
-  return { id: motif.id, kind, ja: label, short: label, en: quoted, source, word: label, score: WEIGHT[source] - index * 0.002, motifs: [motif] }
+  return { id: motif.id, kind, ja: label, short: label, en: name ?? quoted, source, word: label, score: WEIGHT[source] - index * 0.002, motifs: [motif] }
 }
 
 // ---------------------------------------------------------------------------

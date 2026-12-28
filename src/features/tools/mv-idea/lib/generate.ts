@@ -671,7 +671,8 @@ function leftoverIn(input: MvIdeaInput): string[] {
   const known = new RegExp(`${SONG_WORDS}|テンポ|リズム|ビート|ギター|ピアノ|ドラム|ベース|(最後|サビ|最初|冒頭|イントロ|ラスト|舞台|主人公)(は|で|に|の|:|：)`)
   return input.description.normalize('NFKC').split(/[。！!？?\n]+/).map((t) => t.trim())
     // 「プロレスラーが花道で倒れこむ」。言葉は拾えても、できごとのほうは使えていない
-    .filter((t) => t.length >= 4 && !known.test(t) && (/[をがにで].*[うくすつぬむぶるぐただ]$/.test(t) || (matchMotifs(t).length === 0 && findMoods(t).length === 0)))
+    // 「漫才コンビが、解散ライブで最後のネタをやる」。曲の作りを言う言葉が混じっていても、だれかが何かをする文なら、使えていないと伝える
+    .filter((t) => (/^[^、]{2,16}(が|は)、.*[をにで].*[うくすつぬむぶるぐただ]$/.test(t) && !new RegExp(SONG_WORDS).test(t.split('、')[0])) || t.length >= 4 && !known.test(t) && (/[をがにで].*[うくすつぬむぶるぐただ]$/.test(t) || (matchMotifs(t).length === 0 && findMoods(t).length === 0)))
 }
 
 /** 曲そのものを言う言葉と、文をつなぐ言葉。画面に出なくても、「使えていない」とは言わない */
@@ -735,7 +736,8 @@ function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
     e === s.core ? 'peak' : e === s.end ? 'end' : e.past ? 'past' : e.start < s.core.start ? 'before' : 'then'
   return {
     story: { gist: s.gist, steps: s.events.map((e) => ({ text: `${e.when ? `${e.when}、` : ''}${sentenceOf(e)}`, role: roleOf(e) })), sounds: s.sounds, assumed, from: s.fromLyrics ? 'lyrics' : 'description' },
-    unused: [...s.unused, ...leftoverWords(k, s.unused)],
+    // 「日曜日」と「でも今日は日曜日だった」のように、同じ所を2回言わない
+    unused: [...s.unused, ...leftoverWords(k, s.unused)].filter((u, i, all) => !all.some((x, j) => j !== i && (x.length > u.length || (x === u && j < i)) && x.includes(u.replace(/^「(.+)」という言葉$/, '$1')))),
   }
 }
 

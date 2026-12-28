@@ -687,7 +687,7 @@ export function keyBeats(k: SongKit, d: Device): KeyBeats {
   const stem = (last.split('、').pop() ?? '').slice(0, 2)
   let climax: Line = told
     ? toldLine(k, told)
-    : firstFit(from.filter((l) => !stem || !l.ja.includes(stem)), k.time.id, k, k.seed, k.mood.peaks[0])
+    : firstFit(from.filter((l) => !stem || !l.ja.includes(stem)), k.time.id, k, k.seed, k.mood.peaks[0], true)
   if (abstract) climax = mat(k).cuts[(turn + 1) % 3]
   // 歌詞動画の背景には人を入れないので、感情を物や光で見せるカットにする
   else if (nonHuman) climax = firstFit([...k.mood.cuts, ...cutsOf(k.p1.motifs).slice(1), ...cutsOf(k.prop.motifs)], k.time.id, k, k.seed)
@@ -697,7 +697,7 @@ export function keyBeats(k: SongKit, d: Device): KeyBeats {
     : ending && !nonHuman
       ? toldLine(k, ending)
       : d.endWithHero
-        ? firstFit(endActs(k, d), k.timeEnd.id, k, k.seed + (k.h % 5))
+        ? firstFit(endActs(k, d), k.timeEnd.id, k, k.seed + (k.h % 5), undefined, true)
         : firstFit(cutsOf(k.prop.motifs), k.timeEnd.id, k, k.seed + 1, open)
   const endHasHero = !abstract && !nonHuman && (d.endWithHero || Boolean(ending))
   return {

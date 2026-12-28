@@ -1,3 +1,4 @@
+import { heroActs, suitsHero } from './heroFit'
 import { newId } from './deps'
 import { MATERIALS, MEMORY_LIGHT, type Device, type KeyBeats } from './devices'
 import { TIMES, hashText, type CastMember, type Found } from './extract'
@@ -209,6 +210,8 @@ function optionsWithHero(k: SongKit, place: Found, chorus: boolean, d: Device): 
     if (!m) continue
     for (const line of chorus ? m.peaks : m.acts) out.push({ line, source: 'mood', weight: 2.2 })
   }
+  // 人魚や動物が主役なら、その体でできる動きを足す
+  for (const line of heroActs(k)) out.push({ line, source: 'who', weight: 2.3 })
   // 手元だけで見せる企画では、体を大きく使う動きは選ばない
   return d.id === 'hands' ? out.filter((o) => o.source !== 'other' && !o.motif?.big) : out
 }
@@ -510,7 +513,10 @@ export function buildShotList(plan: CutPlan): MvShot[] {
     const human = slot.human
     const peak = slot.role === 'peak'
     const takeFrom = (options: Option[], salt: string): Option => {
-      const open = options.filter((o) => fits(o.line, time, k))
+      // 「人魚が、スマホをポケットにもどす」のような、主役と世界に合わない動きも外す
+      const fit = options.filter((o) => fits(o.line, time, k))
+      const mine = fit.filter((o) => suitsHero(o.line.ja, k, human && (!o.cast || o.cast.includes(k.hero))))
+      const open = mine.length > 0 ? mine : fit
       // 場所に合わない小物（駅のホームの机など）は、点を下げるのではなく候補から外す
       const here = open.filter((o) => suits(o.line, place) || (tale !== null && o.source === 'place' && !crowded(o.line, place)))
       const pool = here.length > 0 ? here : open
@@ -690,7 +696,7 @@ export function rerollCut(k: SongKit, d: Device, shots: MvShot[], index: number,
     phase: chorus ? 'core' : /Cメロ|ブリッジ|落ち/.test(block) ? 'still' : index < shots.length * 0.35 ? 'before' : 'after',
   }) : null
   const options = (told ?? (human ? optionsWithHero(k, place, chorus, d) : optionsWithoutPeople(k, place, d, time)))
-    .filter((o) => fits(o.line, time, k) && suits(o.line, place) && o.line.ja !== shot.subjectMove)
+    .filter((o) => fits(o.line, time, k) && suitsHero(o.line.ja, k, human && (!o.cast || o.cast.includes(k.hero))) && suits(o.line, place) && o.line.ja !== shot.subjectMove)
     .sort((a, b) => Number(used.has(a.line.ja)) - Number(used.has(b.line.ja)) || b.weight - a.weight)
   const n = Math.max(0, turn - 1)
   const pick = options[n % Math.max(1, Math.min(options.length, 12))]

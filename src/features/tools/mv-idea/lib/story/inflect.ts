@@ -42,7 +42,7 @@ const ICHIDAN_KANJI = /[見着寝出得経似煮居診観]る$/
 
 export function classOf(plain: string): VerbClass {
   if (plain.endsWith('する')) return 'suru'
-  if (/(^|[^ぁ-ん])来る$/.test(plain) || plain === 'くる' || plain.endsWith('てくる')) return 'kuru'
+  if (/(^|[^出])来る$/.test(plain) || plain === 'くる' || plain.endsWith('てくる')) return 'kuru'
   if (!plain.endsWith('る')) return 'godan'
   if (GODAN_RU.test(plain)) return 'godan'
   if (ICHIDAN_KANJI.test(plain)) return 'ichidan'
@@ -202,8 +202,11 @@ export function guessVerb(text: string, at: number, startsNoun: (i: number) => b
   const kata = text.slice(at).match(/^[ァ-ヴー]{2,10}/)?.[0]
   const ok = (r: Reading | null): r is Reading => {
     if (!r) return false
+    // 「灯台にもう一度」。「灯台にむ」という動詞の「もう」ではなく、助詞と「もう」
+    if (/[にをがではへと]もう$/.test(text.slice(at, r.end))) return false
     const next = text[r.end] ?? ''
-    return next === '' || !/[ぁ-ん]/.test(next) || startsNoun(r.end)
+    // 「倒したはずの魔王」。「倒した」で切れる
+    return next === '' || !/[ぁ-ん]/.test(next) || startsNoun(r.end) || (r.form === 'past' && text.startsWith('はずの', r.end))
   }
   const tryPlain = (plain: string, cls?: VerbClass) => {
     const reading = readConjugation(text, at, plain, cls)
