@@ -41,10 +41,11 @@ function Chips({
               onClick={() => onToggle(o.id)}
               className={cn(
                 'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-left text-[12.5px] transition-colors',
-                on ? 'border-primary bg-primary/10 font-semibold text-primary' : 'border-border hover:border-primary/40',
+                // 選んだ印は枠とチェックで見せる。文字まで主役の色にすると、暗い配色で読みにくい
+                on ? 'border-primary bg-primary/10 font-semibold' : 'border-border hover:border-primary/40',
               )}
             >
-              {on && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+              {on && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />}
               {o.label}
             </button>
           )

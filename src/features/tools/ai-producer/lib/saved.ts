@@ -17,10 +17,28 @@ export interface Saved {
   /** 1つ前に見たときの指摘。「直った・残り」を出すために使う */
   before: SeenStep[] | null
   passed: Passed
+  /** 「入力欄にも入れて、見直す」で置き換える前の文。画面を離れても戻せるように残す */
+  undo: Undo[]
+}
+
+export interface Undo {
+  field: 'sunoPrompt' | 'lyrics'
+  /** 置き換える前の文 */
+  value: string
+  /** 置き換えたあとの文。そのあと本人が書き直していたら、戻すと書いたものが消えるので、戻すボタンを出さない */
+  applied: string
+}
+
+/** いま戻せるもの（いちばん新しく置き換えたもの）。無ければ null */
+export function lastUndo(list: unknown, form: ProducerInput): Undo | null {
+  if (!Array.isArray(list)) return null
+  const ok = (u: Partial<Undo> | null): u is Undo =>
+    Boolean(u) && (u!.field === 'sunoPrompt' || u!.field === 'lyrics') && typeof u!.value === 'string' && typeof u!.applied === 'string'
+  return [...list].reverse().find((u) => ok(u) && form[u.field] === u.applied && u.value !== u.applied) ?? null
 }
 
 export function createEmptySaved(): Saved {
-  return { form: createEmptyInput(), seen: null, before: null, passed: {} }
+  return { form: createEmptyInput(), seen: null, before: null, passed: {}, undo: [] }
 }
 
 const known = (id: string, list: readonly { id: string }[]) => list.some((x) => x.id === id)

@@ -1,11 +1,12 @@
 import { oldestCheckedAt, ownKind, rulesFor, SERVICE_LABEL, type ReleaseRule } from '@/core/facts/release'
 import { SUNO_CREDITS, SUNO_LIMITS } from '@/core/facts/suno'
+import { SUNO_FEATURES_CHECKED_AT } from '@/core/facts/sunoFeatures'
 import { allTroubles, buildBrief, closeMood, conflicts, describe, formatMinutes, openChoices, type Brief } from './brief'
-import { planNote, routeFor, TROUBLES, type Trouble } from './fixRoutes'
+import { planNote, routeFor, sourcesFor, TROUBLES, type Attempt, type Trouble } from './fixRoutes'
 import { chorusIdeas, titleIdeas } from './ideas'
 import { formatBpm, genreDefaults, uniqueBy } from './read'
-import { ARTIST, buildSheet, CORE_CHARS, genreIn } from './sheet'
-import type { Choice, ProducerInput, ProducerResult, Stage, Step } from './types'
+import { buildSheet, CORE_CHARS, editProse, findArtist, genreIn } from './sheet'
+import type { Choice, ProducerInput, ProducerResult, Sheet, Stage, Step } from './types'
 
 /**
  * 次にやることを、順番に並べる。
@@ -63,20 +64,28 @@ function choiceSteps(choices: Choice[], brief: Brief): Ranked[] {
 
 // ---------- スタイル欄 ----------
 
-function styleSteps(brief: Brief): Ranked[] {
+function styleSteps(brief: Brief, sheet: Sheet): Ranked[] {
   const { prompt, input } = brief
   const out: Ranked[] = []
   const push = (rank: number, step: Omit<Step, 'target' | 'detected'>) =>
     out.push({ rank, step: { target: 'style', detected: true, ...step } })
   if (prompt.form === 'empty') return out
 
-  const artist = ARTIST.exec(input.sunoPrompt)
+  const artist = findArtist(input.sunoPrompt)
   if (artist) {
     push(8, {
       id: 'suno-artist-name', short: '人の名前',
       title: '歌手やバンドの名前を、音の特徴に書き替える',
-      why: `「${artist[0]}」と書かれています。スタイル欄に実在のアーティスト名を入れると、作るのに失敗することがあります。`,
+      why: `「${artist}」と書かれています。スタイル欄に実在のアーティスト名を入れると、作るのに失敗することがあります。`,
       how: ['その人の曲の、声・楽器・年代・テンポを言葉にして置き替えます。', '例：breathy female vocals, 90s style, clean electric guitar'],
+    })
+  }
+  if (!artist && prompt.likes.length > 0) {
+    push(8, {
+      id: 'suno-artist-name', short: '人の名前',
+      title: `「${prompt.likes[0]}」を、音の特徴に書き替える`,
+      why: 'これが歌手・バンド・作品の名前なら、スタイル欄には使わないほうが安全です。実在のアーティスト名を入れると、作るのに失敗することがあります。',
+      how: ['その曲の、声・楽器・年代・テンポを言葉にして、書き足します。下の「スタイル欄」からは、名前を外してあります。', '例：breathy female vocals, 90s style, clean electric guitar'],
     })
   }
   if (prompt.japanese) {
@@ -86,23 +95,46 @@ function styleSteps(brief: Brief): Ranked[] {
       why: '指定はきちんと書かれています。ただ、スタイル欄の言葉は英語で書かれた例が多いので、英語にして試すのがおすすめです。',
       how: ['下の「スタイル欄」に、英語にしたものを用意しました。', '日本語のままと英語の両方で作って、比べてみるのも手です。'],
       ...(prompt.untranslated.length > 0
-        ? { notes: [`英語にできなかった言葉があります：${prompt.untranslated.map((u) => `「${u}」`).join('')}。必要なら、自分の言葉で足してください。`] }
+        ? { notes: [`英語にできなかった言葉があります：${prompt.untranslated.map((u) => `「${u}」`).join('')}。必要なら、英語にして足してください。サビやイントロのような場所の話は、歌詞の見出しに書くと伝わりやすくなります。`] }
         : {}),
     })
   }
 
   // 欄に書いたことと、プロンプトの食い違い
   const gaps: string[] = []
-  if (brief.bpm && prompt.bpm && brief.bpm.min !== prompt.bpm.min) {
+  const vibe = brief.troubles.some((t) => t.id === 'vibe') || brief.inferred.some((t) => t.id === 'vibe')
+  if (brief.otherGenre && brief.genre) {
+    gaps.push(`ジャンルが、欄では「${brief.genre.label}」、プロンプトでは「${brief.otherGenre.label}」です。`)
+  }
+  const moodGap = prompt.moods.find((p) => brief.moods.some((m) => brief.fieldMoods.includes(m.id) && conflicts(m.id, p.id)))
+  if (moodGap && !vibe) {
+    gaps.push(`雰囲気が、欄では「${brief.moods.find((m) => conflicts(m.id, moodGap.id))!.label}」、プロンプトでは「${moodGap.label}」です。`)
+  }
+  if (brief.bpm && prompt.bpm && (brief.bpm.min !== prompt.bpm.min || brief.bpm.max !== prompt.bpm.max)) {
     gaps.push(`テンポが、BPM の欄では ${formatBpm(brief.bpm)}、プロンプトでは ${formatBpm(prompt.bpm)} です。`)
   }
-  if (brief.voice && prompt.voice) gaps.push(`声が、選んだものは「${brief.singerLabel}」、プロンプトでは「${prompt.voice.label}」です。`)
+  if (brief.voice && prompt.voice?.singer && prompt.voice.singer !== brief.singer) {
+    gaps.push(`声が、選んだものは「${brief.singerLabel}」、プロンプトでは「${prompt.voice.label}」です。`)
+  }
   if (gaps.length > 0) {
+    // 文章の中は全部は直せないので、直していない所を「合わせてあります」と言わない
+    const edit = prompt.form === 'prose' ? editProse(brief, vibe) : null
+    const over = prompt.source.length > SUNO_LIMITS.style
     push(15, {
       id: 'style-mismatch', short: '食い違い',
       title: '食い違っている指定を、どちらかにそろえる',
       why: gaps.join(''),
-      how: ['下の「スタイル欄」は、選んだほうに合わせてあります。違うときは、元に戻してください。'],
+      how: over
+        ? ['プロンプトが長すぎるので、こちらでは直していません。縮めるときに、一緒にそろえてください。']
+        : [
+          ...(!edit || edit.changed.length > 0
+            ? [edit
+              ? `下の「スタイル欄」では、${edit.changed.map(([a, b]) => `「${a}」を「${b}」に`).join('、')}書き替えてあります。`
+              : '下の「スタイル欄」は、「くわしく伝える」で選んだほうに合わせてあります。']
+            : []),
+          ...(edit?.manual ?? []),
+          'プロンプトのほうが正しいときは、「くわしく伝える」のその欄を空にして、もう一度見てください。',
+        ],
     })
   }
 
@@ -111,8 +143,7 @@ function styleSteps(brief: Brief): Ranked[] {
   const pair = prompt.form === 'tags'
     ? prompt.moods.flatMap((a, i) => prompt.moods.slice(i + 1).filter((b) => conflicts(a.id, b.id)).map((b) => [a, b] as const))[0]
     : undefined
-  const swapped = brief.troubles.some((t) => t.id === 'vibe')
-  if (!pair && !swapped && prompt.moods.length > 0 && brief.moods.length > 0 && lost.length === brief.moods.length) {
+  if (!pair && !vibe && !moodGap && prompt.moods.length > 0 && brief.moods.length > 0 && lost.length === brief.moods.length) {
     const against = prompt.moods.find((p) => lost.some((l) => conflicts(l.id, p.id)))
     push(20, {
       id: 'aim-not-in-prompt', short: '狙いの雰囲気',
@@ -193,7 +224,9 @@ function styleSteps(brief: Brief): Ranked[] {
         id: 'suno-core-late', short: '大事な指定の位置',
         title: `${late.join('と')}を、前のほうに置く`,
         why: `長い指示でも使えますが、よく見られるのは前のほうです。${late.join('と')}が、最初の${CORE_CHARS}字の外にあります。`,
-        how: ['下の「スタイル欄」では、いちばん前に置き直しました。残りの文章は変えていません。'],
+        how: sheet.style !== prompt.source
+          ? ['下の「スタイル欄」では、いちばん前に置き直しました。']
+          : ['足すと上限を超えるので、こちらでは動かしていません。その部分を切り取って、いちばん前に貼ってください。'],
       })
     }
   }
@@ -319,6 +352,9 @@ function troubleSteps(brief: Brief, stage: Stage, troubles: Trouble[]): Ranked[]
     if (t.id === 'muffled' && brief.genre?.id === 'lofi') {
       extra.push('ローファイは、少しこもった音が持ち味のジャンルです。歌詞が聞き取れるなら、直さなくてもよいかもしれません。')
     }
+    const asked = brief.instrumental ? t.preventInst ?? '歌なしの曲では、この準備は要りません。' : t.prevent
+    const sourced = (list: { label: string; url: string }[]) =>
+      (list.length > 0 ? { sources: list, asOf: SUNO_FEATURES_CHECKED_AT } : {})
     if (stage === 'make') {
       return {
         rank: 34 + i / 100,
@@ -326,8 +362,9 @@ function troubleSteps(brief: Brief, stage: Stage, troubles: Trouble[]): Ranked[]
           id: `trouble-${t.id}`, target: t.prevent ? 'style' : 'song', short: t.label, detected: false,
           title: t.prevent ? `「${t.label}」を防ぐ準備をしておく` : `「${t.label}」は、曲ができてから直す`,
           why: t.prevent ? '前もって手を打っておくと、作り直す回数を減らせることがあります。' : 'これは、できた曲を聴かないと決められない所です。',
-          how: [t.prevent ?? '曲ができたら、上の段階で「曲はできたが、直したい」を選んでください。直す機能を出します。'],
-          check: t.prevent ? t.check : undefined, notes: extra,
+          how: [(t.prevent && asked) || '曲ができたら、上の段階で「曲はできたが、直したい」を選んでください。直す機能を出します。'],
+          check: t.prevent && !(brief.instrumental && /歌|声|サビ/.test(t.check)) ? t.check : undefined, notes: extra,
+          ...(t.prevent ? sourced(sourcesFor([], asked ?? '')) : {}),
         },
       }
     }
@@ -339,6 +376,11 @@ function troubleSteps(brief: Brief, stage: Stage, troubles: Trouble[]): Ranked[]
         ? `作り直すと、残したい「${cut(keep, 20)}」も変わることがあります。いまの曲は、消さずに残しておいてください。`
         : `残したい「${cut(keep, 20)}」が変わりにくい手から並べています。それでも少し変わることはあります。`)
     }
+    const howOf = (a: Attempt) => (brief.instrumental && a.inst) || a.how
+    if (brief.instrumental && howOf(route.first).some((h) => /歌詞|歌の/.test(h))) {
+      extra.push('歌なしの曲なので、手順の中の歌詞や歌の話は、とばしてください。')
+    }
+    if (t.id === 'vibe' && brief.prompt.form === 'prose') extra.push(...editProse(brief, true).manual.filter((m) => m.startsWith('雰囲気')))
     const nextNote = route.next ? planNote(brief.plan, route.next.feature) : ''
     return {
       rank: 20 + i,
@@ -348,9 +390,14 @@ function troubleSteps(brief: Brief, stage: Stage, troubles: Trouble[]): Ranked[]
         why: route.reordered
           ? `「${t.label}」を直す手のうち、${route.locked.length > 0 ? 'いまのプランで使える' : '曲を作り直さずに済む'}ものから選びました。`
           : t.why,
-        how: route.first.how, check: t.check,
+        how: howOf(route.first), check: t.check,
+        ...sourced(sourcesFor([route.first.feature], howOf(route.first).join(''))),
         fallback: route.next
-          ? { title: route.next.title, how: nextNote ? [...route.next.how, nextNote] : route.next.how }
+          ? {
+            title: route.next.title,
+            how: nextNote ? [...howOf(route.next), nextNote] : howOf(route.next),
+            sources: sourcesFor([route.next.feature], howOf(route.next).join('')),
+          }
           : undefined,
         notes: [
           ...extra,
@@ -367,7 +414,8 @@ function ruleStep(rule: ReleaseRule): Step {
   return {
     id: `release-${rule.id}`, target: 'release', short: rule.title, detected: false,
     title: rule.title, why: rule.text, how: [rule.action],
-    service: SERVICE_LABEL[rule.service], severity: rule.severity, asOf: rule.asOf, sourceUrl: rule.sourceUrl,
+    service: SERVICE_LABEL[rule.service], severity: rule.severity, asOf: rule.asOf,
+    sources: [{ label: '元の案内', url: rule.sourceUrl }, ...(rule.moreUrl ? [{ label: 'もう1つの説明', url: rule.moreUrl }] : [])],
   }
 }
 
@@ -454,11 +502,13 @@ function pickTroubleStep(brief: Brief): Step {
   }
 }
 
-function noteStep(note: string): Step {
+function noteStep(brief: Brief): Step {
+  const note = brief.unmatchedNote
   return {
     id: 'note-unmatched', target: 'song', short: '気になること', detected: true,
     title: `「${cut(note, 24)}」を、もう少し細かい言葉にする`,
-    why: 'この言葉だけでは、合う直し方を決められませんでした。当てずっぽうは出さないことにしています。',
+    why: `${brief.inferred.length > 0 ? '書いてもらった「気になること」のうち、ここは' : 'この言葉だけでは、'}合う直し方を決められませんでした。当てずっぽうは出さないことにしています。`,
+    ...(note.length > 24 ? { example: `「${note}」` } : {}),
     how: [
       '出だし・サビ・終わりのうち、どこでそう感じるかを1つ選びます。',
       '次に、声・楽器・言葉・長さのうち、どれが気になるかを1つ選びます。',
@@ -516,7 +566,7 @@ export function analyze(input: ProducerInput): ProducerResult {
   if (stage === 'release') {
     shownRules = input.destinations.length > 0 ? rules : rules.filter((r) => r.service === 'suno')
     ranked.push(...releaseSteps(brief, shownRules))
-    if (brief.unmatchedNote) ranked.push({ rank: 5, step: noteStep(brief.unmatchedNote) })
+    if (brief.unmatchedNote) ranked.push({ rank: 5, step: noteStep(brief) })
     // 公開の前に困りごとが残っているなら、出す前に直すほうが先
     ranked.push(...troubleSteps(brief, 'fix', troubles).map((r) => ({
       rank: 0.5 + r.rank / 1000,
@@ -527,7 +577,8 @@ export function analyze(input: ProducerInput): ProducerResult {
     // 直すときは、プロンプトを貼っていない人にまで「ジャンルが無い」とは言わない
     const askStyle = stage === 'make' || brief.prompt.form !== 'empty'
     choices = askStyle ? openChoices(brief) : []
-    const textSteps = [...choiceSteps(choices, brief), ...styleSteps(brief), ...lyricSteps(brief)]
+    const built = buildSheet(brief, troubles)
+    const textSteps = [...choiceSteps(choices, brief), ...styleSteps(brief, built), ...lyricSteps(brief)]
     if (stage === 'make') {
       ranked.push(...textSteps, ...troubleSteps(brief, 'make', troubles), { rank: 90, step: generateStep(brief) })
     } else {
@@ -539,17 +590,17 @@ export function analyze(input: ProducerInput): ProducerResult {
       })))
       ranked.push({ rank: 90, step: compareStep(brief) })
     }
-    if (brief.unmatchedNote) ranked.push({ rank: 33, step: noteStep(brief.unmatchedNote) })
+    if (brief.unmatchedNote) ranked.push({ rank: 33, step: noteStep(brief) })
     if (input.destinations.length > 0) {
       shownRules = rules
       // 作っても出せないおそれがあるものは、作る前に知らせる
       const stops = rules.filter((r) => r.severity === 'stop')
       ranked.push(...stops.map((r, i) => ({ rank: (stage === 'make' ? 9 : 95) + i / 100, step: ruleStep(r) })))
     }
-    if (askStyle || brief.genre || brief.moods.length > 0 || brief.lyrics.lines.length > 0) {
-      sheet = buildSheet(brief, troubles)
-      if (!sheet.style && !sheet.lyrics && sheet.cues.length === 0) sheet = null
-    }
+    const known = askStyle || brief.genre !== null || brief.moods.length > 0 || brief.lyrics.lines.length > 0
+    // 曲のことが何も分からないのに「スタイル欄」を出すと、いまのスタイルを消して貼ってしまう。歌詞に書く指示だけを出す
+    sheet = known ? built : { ...built, style: '', styleNotes: [], exclude: '', excludeNote: '' }
+    if (!sheet.style && !sheet.lyrics && sheet.cues.length === 0) sheet = null
   }
 
   const steps = uniqueBy(ranked.sort((a, b) => a.rank - b.rank).map((r) => r.step), (s) => s.id)

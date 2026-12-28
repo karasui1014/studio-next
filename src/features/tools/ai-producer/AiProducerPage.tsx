@@ -7,8 +7,8 @@ import { useDraft } from '@/core/storage/draft'
 import { ToolHeader, useReveal } from '../ui'
 import { InputForm } from './InputForm'
 import { analyze } from './lib/analyze'
-import { compareSteps, remember, type SeenStep } from './lib/compare'
-import { cleanInput, createEmptySaved, type Passed } from './lib/saved'
+import { compareSteps, remember } from './lib/compare'
+import { cleanInput, createEmptySaved, lastUndo, type Passed, type Undo } from './lib/saved'
 import { validateInput, type Choice, type ProducerInput, type Stage } from './lib/types'
 import { ResultView } from './ResultView'
 
@@ -23,7 +23,6 @@ export function AiProducerPage() {
   const { value: saved, setValue: setSaved, restored, clear } = useDraft('ai-producer', createEmptySaved)
   const [errors, setErrors] = useState<string[]>([])
   const [asking, setAsking] = useState(false)
-  const [undo, setUndo] = useState<{ field: 'sunoPrompt' | 'lyrics'; value: string; before: SeenStep[] | null } | null>(null)
   const { ref: headingRef, reveal } = useReveal<HTMLHeadingElement>()
   const formRef = useRef<HTMLDivElement>(null)
 
@@ -34,6 +33,7 @@ export function AiProducerPage() {
     () => (result && Array.isArray(saved.before) ? compareSteps(saved.before, remember(result.steps)) : null),
     [result, saved.before],
   )
+  const undo = useMemo(() => lastUndo(saved.undo, form), [saved.undo, form])
   const stale = seen !== null && JSON.stringify(form) !== JSON.stringify(seen)
 
   const change = (patch: Partial<ProducerInput>) => {
@@ -57,12 +57,14 @@ export function AiProducerPage() {
     }))
   }
 
-  const show = (next: ProducerInput) => {
+  const show = (next: ProducerInput, replaced?: Undo) => {
     const found = validateInput(next)
     setErrors(found)
     if (found.length > 0) return
     const sameWork = seen !== null && seen.stage === next.stage && seen.songId === next.songId
     setSaved((prev) => ({
+      // 残しすぎると端末の保存が重くなるので、新しいほうから5つまで
+      undo: replaced ? [...(Array.isArray(prev.undo) ? prev.undo : []), replaced].slice(-5) : prev.undo,
       form: next, seen: next,
       // 段階や曲が変わったときは、前の結果と比べても意味がない
       before: sameWork && result ? remember(result.steps) : null,
@@ -74,10 +76,7 @@ export function AiProducerPage() {
     reveal()
   }
 
-  const run = () => {
-    setUndo(null)
-    show(form)
-  }
+  const run = () => show(form)
 
   /** 候補から選んだものを、入力にも結果にもすぐ入れる */
   const patchBoth = (patch: Partial<ProducerInput>) => {
@@ -103,8 +102,7 @@ export function AiProducerPage() {
   const apply = (field: 'sunoPrompt' | 'lyrics', value: string) => {
     if (!result) return
     // 書いてもらったものを置き換えるので、いつでも戻せるようにしておく
-    setUndo({ field, value: form[field], before: saved.before })
-    show({ ...form, [field]: value })
+    show({ ...form, [field]: value }, form[field].trim() ? { field, value: form[field], applied: value } : undefined)
   }
 
   const pass = (id: string, mark: 'done' | 'later' | null) => {
@@ -149,8 +147,7 @@ export function AiProducerPage() {
             onChange={change}
             onLoadSong={(next) => {
               setErrors([])
-              setUndo(null)
-              setSaved({ form: next, seen: null, before: null, passed: {} })
+              setSaved({ form: next, seen: null, before: null, passed: {}, undo: [] })
             }}
             onRun={run}
             onClear={() => setAsking(true)}
@@ -162,7 +159,7 @@ export function AiProducerPage() {
                 <button
                   type="button"
                   className="min-h-[44px] rounded-lg border border-destructive/50 px-4 text-[12.5px] font-semibold text-destructive"
-                  onClick={() => { clear(); setErrors([]); setUndo(null); setAsking(false) }}
+                  onClick={() => { clear(); setErrors([]); setAsking(false) }}
                 >
                   消して、はじめから
                 </button>
@@ -184,11 +181,10 @@ export function AiProducerPage() {
               headingRef={headingRef}
               input={seen} result={result} progress={progress} passed={saved.passed} stale={stale}
               undo={undo && !stale ? {
-                label: undo.field === 'sunoPrompt' ? 'Sunoプロンプトを、直したものに入れ替えました。' : '歌詞を、見出しを足したものに入れ替えました。',
+                label: undo.field === 'sunoPrompt' ? 'Sunoプロンプトを、直したものに入れ替えました。元の文も残してあります。' : '歌詞を、見出しを足したものに入れ替えました。元の歌詞も残してあります。',
                 run: () => {
                   const back = { ...form, [undo.field]: undo.value }
-                  setSaved((prev) => ({ ...prev, form: back, seen: back, before: undo.before }))
-                  setUndo(null)
+                  setSaved((prev) => ({ ...prev, form: back, seen: back, before: null, undo: prev.undo.filter((u) => u !== undo) }))
                   reveal()
                 },
               } : null}

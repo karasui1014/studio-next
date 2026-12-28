@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, Check, ChevronDown, ExternalLink, RotateCcw, X } from 'lucide-react'
+import { AlertTriangle, ArrowDown, Check, ChevronDown, ExternalLink, RotateCcw, X } from 'lucide-react'
 
 import { SUNO_CHECKED_AT, SUNO_LIMITS } from '@/core/facts/suno'
 import { cn } from '@/core/ui/cn'
@@ -20,7 +20,7 @@ const smallButton =
 
 const SEVERITY_LABEL = { stop: '出せないことがあります', must: '出す前に必ず', care: '確かめる', know: '知っておく' } as const
 
-function Fold({ title, note, children, open }: { title: ReactNode; note?: string; children: ReactNode; open?: boolean }) {
+function Fold({ title, note, children, open }: { title: ReactNode; note?: ReactNode; children: ReactNode; open?: boolean }) {
   return (
     <details open={open} className="group rounded-xl border border-border bg-card">
       <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
@@ -39,15 +39,38 @@ function Tags({ step }: { step: Step }) {
   return (
     <span className="flex flex-wrap gap-1.5 text-[11px]">
       <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{step.service ?? TARGET_LABEL[step.target]}</span>
-      {step.severity && (
-        <span className={cn(
-          'rounded-full px-2 py-0.5',
-          step.severity === 'stop' ? 'bg-destructive/15 text-destructive' : 'bg-muted text-muted-foreground',
-        )}>
-          {SEVERITY_LABEL[step.severity]}
-        </span>
-      )}
+      {step.severity && <SeverityTag severity={step.severity} />}
     </span>
+  )
+}
+
+/**
+ * 急ぎ度の札。「出せないことがあります」は、いちばん見落としてほしくないもの。
+ * 赤い文字は暗い配色で読みにくいので、文字はふつうの色にして、枠と印で目立たせる。
+ */
+function SeverityTag({ severity }: { severity: NonNullable<Step['severity']> }) {
+  if (severity !== 'stop') {
+    return <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{SEVERITY_LABEL[severity]}</span>
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-destructive bg-destructive/15 px-2 py-0.5 text-[12px] font-bold text-foreground">
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden />
+      {SEVERITY_LABEL.stop}
+    </span>
+  )
+}
+
+/** 公式の説明へのリンクと、確認日 */
+function Sources({ items, asOf }: { items: NonNullable<Step['sources']>; asOf?: string }) {
+  return (
+    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      {items.map((s) => (
+        <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className={smallButton}>
+          {s.label}を開く<ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        </a>
+      ))}
+      {asOf && <CheckedAt date={asOf} />}
+    </div>
   )
 }
 
@@ -110,6 +133,9 @@ function StepBody({ step, hasSheet, onPick }: { step: Step; hasSheet: boolean; o
           <ol className="list-decimal space-y-1 border-t border-border py-2.5 pl-8 pr-3 text-[12.5px] marker:text-muted-foreground">
             {step.fallback.how.map((h) => <li key={h}>{h}</li>)}
           </ol>
+          {step.fallback.sources && step.fallback.sources.length > 0 && (
+            <div className="px-3 pb-3"><Sources items={step.fallback.sources} asOf={step.asOf} /></div>
+          )}
         </details>
       )}
       {step.notes && step.notes.length > 0 && (
@@ -117,16 +143,7 @@ function StepBody({ step, hasSheet, onPick }: { step: Step; hasSheet: boolean; o
           {step.notes.map((n) => <li key={n}>※ {n}</li>)}
         </ul>
       )}
-      {step.asOf && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {step.sourceUrl && (
-            <a href={step.sourceUrl} target="_blank" rel="noopener noreferrer" className={smallButton}>
-              元の案内を開く<ExternalLink className="h-3.5 w-3.5" aria-hidden />
-            </a>
-          )}
-          <CheckedAt date={step.asOf} />
-        </div>
-      )}
+      {step.sources && <Sources items={step.sources} asOf={step.asOf} />}
     </div>
   )
 }
@@ -381,7 +398,9 @@ export function ResultView({
               <li key={s.id}>
                 <Fold
                   title={`${result.steps.indexOf(s) + 1}. ${s.title}`}
-                  note={[s.service ?? TARGET_LABEL[s.target], s.severity ? SEVERITY_LABEL[s.severity] : ''].filter(Boolean).join('・')}
+                  note={s.severity === 'stop'
+                    ? <span className="mt-1 flex"><Tags step={s} /></span>
+                    : [s.service ?? TARGET_LABEL[s.target], s.severity ? SEVERITY_LABEL[s.severity] : ''].filter(Boolean).join('・')}
                 >
                   <StepBody step={s} hasSheet={result.sheet !== null} onPick={onPick} />
                   <div className="mt-3 flex flex-wrap gap-2">

@@ -223,7 +223,7 @@ describe('公開の前', () => {
     const r = release({ destinations: ['youtube', 'tidal'], ownParts: ['none'] })
     expect(r.steps[0].id).toBe('release-tidal-full')
     expect(r.rulesCheckedAt).toMatch(/^\d{4}-/)
-    for (const s of r.steps.filter((x) => x.severity)) expect(s.sourceUrl).toMatch(/^https:/)
+    for (const s of r.steps.filter((x) => x.severity)) expect(s.sources![0].url).toMatch(/^https:/)
   })
 
   it('配信サービスだけを選んだ人に、配信代行を決めるよう伝える', () => {

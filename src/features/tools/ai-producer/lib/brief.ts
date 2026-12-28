@@ -1,4 +1,4 @@
-import { detectTroubles, troubleById, type Trouble } from './fixRoutes'
+import { readNote, troubleById, type Trouble } from './fixRoutes'
 import { readLyrics, type LyricRead } from './lyrics'
 import {
   formatBpm, genreDefaults, readEra, JAPANESE, normalize, parseBpmField, readPrompt, readText, uniqueBy, voiceTag,
@@ -39,6 +39,14 @@ export interface Brief {
   /** 狙いや残したい所に書かれた楽器（英語） */
   instruments: string[]
   unwanted: string[]
+  /** 場所の決まった「入れたくない」。曲全体に効く Exclude には入れない */
+  unwantedInPlace: string[]
+  /** 使わないと書かれた声 */
+  notSingers: string[]
+  /** 「くわしく伝える」の欄に書いたジャンルが、プロンプトと食い違うとき、プロンプト側のジャンル */
+  otherGenre: GenreHit | null
+  /** 「くわしく伝える」の欄に書いた雰囲気。狙いの文から読み取ったものより、はっきりした指定 */
+  fieldMoods: string[]
   /** 「静かに始まってサビで爆発」のような、展開の希望 */
   dynamics: string
   /** 「80年代っぽく」のような、年代の希望 */
@@ -50,7 +58,7 @@ export interface Brief {
   troubles: Trouble[]
   /** 「ほかに気になること」から読み取った困りごと */
   inferred: Trouble[]
-  /** 決まった手順に当てはまらなかった「気になること」 */
+  /** 「気になること」のうち、決まった手順に当てはまらなかった所。一部だけ読めたときも、残りをここに残す */
   unmatchedNote: string
   minutes: number | null
   instrumental: boolean
@@ -84,6 +92,18 @@ export function formatMinutes(min: number): string {
 
 export function conflicts(a: string, b: string): boolean {
   return MOOD_CONFLICTS.some(([x, y]) => (x === a && y === b) || (x === b && y === a))
+}
+
+/**
+ * 欄に書いたジャンルと、プロンプトのジャンルが同じとみてよいか。
+ * 欄が「ポップ」「ロック」のような大きなくくりなら、city pop や punk rock は食い違いではない。
+ */
+export function sameGenre(field: GenreHit, inPrompt: GenreHit): boolean {
+  if (field.tag.toLowerCase() === inPrompt.tag.toLowerCase()) return true
+  if (field.like !== null && field.like === inPrompt.like) return true
+  const words = (s: string) => s.toLowerCase().split(/[^a-z&]+/)
+  const last = words(field.tag).pop() ?? ''
+  return (last === 'pop' || last === 'rock') && words(inPrompt.tag).includes(last)
 }
 
 /** 近い雰囲気の仲間。「切なさがほしい」に nostalgic と書いてあれば、狙いは入っているとみなす */
@@ -135,14 +155,16 @@ export function buildBrief(input: ProducerInput): Brief {
   const dynamics = quietToLoud ? 'quiet verses building to explosive chorus' : slowBuild ? 'gradual emotional build' : ''
 
   const customGenre = input.genre.trim()
-  let genre: GenreHit | null = field.genres[0] ?? null
+  let own: GenreHit | null = field.genres[0] ?? null
   let unknownGenre = ''
-  if (!genre && customGenre) {
+  if (!own && customGenre) {
     if (JAPANESE.test(customGenre)) unknownGenre = customGenre
-    else genre = { id: null, label: customGenre, tag: customGenre, like: null }
+    else own = { id: null, label: customGenre, tag: customGenre, like: null }
   }
-  // プロンプトに書いてあるなら、そちらが元の指定。欄と食い違うときは、手順の中で知らせる
-  genre = prompt.genres[0] ?? genre ?? aim.genres[0] ?? null
+  // 欄に書いたものを優先する。大きなくくりが同じなら、プロンプトのほうが細かいので、そちらを使う
+  const match = own ? prompt.genres.find((g) => sameGenre(own!, g)) : prompt.genres[0]
+  const otherGenre = own && !match ? prompt.genres[0] ?? null : null
+  const genre: GenreHit | null = match ?? own ?? prompt.genres[0] ?? aim.genres[0] ?? null
 
   const said = quietToLoud ? aim.moods.filter((m) => m.id !== 'peaceful') : aim.moods
   const { moods, dropped } = settleMoods(said)
@@ -152,10 +174,15 @@ export function buildBrief(input: ProducerInput): Brief {
   const voiceHit = chosen
     ? { singer: chosen.id, tag: voiceTag(chosen.id, quality), label: chosen.label }
     : prompt.voice ?? aim.voice
-  const promptSaysVoice = Boolean(prompt.voice) && !(chosen && prompt.voice?.singer !== chosen.id)
+  // 選んだ声の感じ（ハスキーなど）がプロンプトに無いときも、書いてあることにはしない
+  const qualityTag = VOICE_QUALITIES.find((q) => q.id === quality)?.tag ?? ''
+  const saysQuality = !qualityTag || prompt.voice?.quality === quality
+    || qualityTag.split(' ').some((w) => prompt.source.toLowerCase().includes(w))
+  const promptSaysVoice = Boolean(prompt.voice) && !(chosen && (prompt.voice?.singer !== chosen.id || !saysQuality))
 
   const picked = input.troubles.map(troubleById).filter((t): t is Trouble => Boolean(t))
-  const fromNote = detectTroubles(input.note)
+  const note = readNote(input.note)
+  const fromNote = note.ids
     .filter((id) => !input.troubles.includes(id))
     .map((id) => troubleById(id)!)
 
@@ -169,7 +196,12 @@ export function buildBrief(input: ProducerInput): Brief {
     voice: promptSaysVoice ? '' : voiceHit?.tag ?? '',
     bpm: parseBpmField(input.bpm) ?? prompt.bpm ?? aim.bpm,
     instruments: [...new Set([...aim.instruments, ...keep.instruments])],
-    unwanted: [...new Set([...prompt.unwanted, ...aim.unwanted, ...readText(input.note).unwanted])],
+    // 「ドラムがない所が寂しい」のような感想まで「入れない音」にしないよう、気になることの文は、外したいと書かれた所だけを使う
+    unwanted: [...new Set([...prompt.unwanted, ...aim.unwanted, ...readText(note.wishes.join('\n')).unwanted])],
+    unwantedInPlace: [...new Set([...prompt.unwantedInPlace, ...aim.unwantedInPlace])],
+    notSingers: aim.notSingers,
+    otherGenre,
+    fieldMoods: readText(input.mood).moods.map((m) => m.id),
     dynamics,
     era: readEra(`${wish}\n${input.genre}`),
     wantsKeyChange: /転調/.test(`${wish}${input.keep}`),
@@ -177,7 +209,7 @@ export function buildBrief(input: ProducerInput): Brief {
     lyricScenes: readText(lyrics.lines.join('\n')).scenes,
     troubles: picked,
     inferred: fromNote,
-    unmatchedNote: input.note.trim() && detectTroubles(input.note).length === 0 ? input.note.trim() : '',
+    unmatchedNote: note.unread.join('。'),
     minutes: parseMinutes(input.duration) ?? wishedMinutes(wish),
     instrumental: voiceHit?.singer === 'inst',
   }
@@ -257,13 +289,19 @@ function singerChoice(brief: Brief): Choice {
     { value: 'duet:', label: '男女デュエット' },
   ]
   const none = { value: 'inst:', label: '歌なし（インスト）' }
+  // 「男性ボーカルは使わない」と書いた人に、男性の声を勧めない
+  const allowed = sung.filter((o) => !brief.notSingers.some((id) =>
+    o.value.startsWith(`${id}:`) || (o.value === 'duet:' && (id === 'female' || id === 'male'))))
+  const avoided = brief.notSingers.map((id) => SINGERS.find((s) => s.id === id)?.label).filter(Boolean)
   const bgm = brief.scenes.some((s) => s.singer === 'inst') && brief.lyrics.lines.length === 0
   return {
     field: 'singer', label: '声',
     reason: bgm
       ? 'うしろで流す曲なら、歌なしのほうがじゃまになりにくいので、先に並べました。'
-      : '声は曲の印象をいちばん左右するので、こちらでは決めません。',
-    options: brief.lyrics.lines.length > 0 ? sung : bgm ? [none, ...sung] : [...sung, none],
+      : avoided.length > 0
+        ? `使わないと書かれていた「${avoided.join('・')}」は、外してあります。`
+        : '声は曲の印象をいちばん左右するので、こちらでは決めません。',
+    options: brief.lyrics.lines.length > 0 || brief.notSingers.includes('inst') ? allowed : bgm ? [none, ...allowed] : [...allowed, none],
   }
 }
 
@@ -297,7 +335,8 @@ export function openChoices(brief: Brief): Choice[] {
 /** 「こう読み取りました」。読み違いに気づけるようにする */
 export function describe(brief: Brief): { label: string; value: string }[] {
   const { prompt } = brief
-  const moodLabels = uniqueBy([...prompt.moods, ...brief.moods], (m) => m.id).map((m) => m.label)
+  // 狙いのほうを先に出す。入れ替えたのに、元の雰囲気だけが見えると、読み違えたように見えるため
+  const moodLabels = uniqueBy([...brief.moods, ...prompt.moods], (m) => m.id).map((m) => m.label)
   const rows = [
     { label: 'ジャンル', value: brief.genre?.label ?? '' },
     { label: '雰囲気', value: moodLabels.slice(0, 4).join('・') },

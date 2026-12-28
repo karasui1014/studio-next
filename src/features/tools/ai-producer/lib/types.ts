@@ -100,15 +100,17 @@ export interface Step {
   /** 直ったかどうかの確かめ方 */
   check?: string
   /** だめだったときの、次の手 */
-  fallback?: { title: string; how: string[] }
+  fallback?: { title: string; how: string[]; sources?: { label: string; url: string }[] }
   /** 但し書き（プランの条件・残したい所への注意など） */
   notes?: string[]
   choice?: Choice
   /** 公開のルールのときだけ */
   service?: string
   severity?: 'stop' | 'must' | 'care' | 'know'
+  /** 変わりやすいこと（公開のルール・Suno の機能）を書いた手順の、確認日 */
   asOf?: string
-  sourceUrl?: string
+  /** 公式の説明。公開のルールと、Suno の機能を使う手順に付ける */
+  sources?: { label: string; url: string }[]
   /**
    * 入力の中身から見つけたものか。
    * true のものは、入力を直して見直すと「直った」と分かる。false は本人が「できた」と押す。

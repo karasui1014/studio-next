@@ -74,6 +74,8 @@ export interface ReleaseRule {
   when?: { version?: (SongVersion | '')[]; own?: OwnKind[]; free?: boolean }
   asOf: string
   sourceUrl: string
+  /** 出どころが2つに分かれているときの、もう1つ */
+  moreUrl?: string
 }
 
 export const SERVICE_LABEL: Record<ReleaseRule['service'], string> = {
@@ -128,10 +130,11 @@ export const RELEASE_RULES: ReleaseRule[] = [
   },
   {
     id: 'youtube-revenue', service: 'youtube', severity: 'care', when: { own: ['none', 'lyrics', 'unknown'] },
-    title: '収益の入り方が変わったことを知っておく',
-    text: 'まるごとAIで作られた曲は、YouTube Premium と YouTube Music の会員からの分配に入らなくなりました（2026年12月4日発表）。広告つきの再生の収益は残ります。投稿が禁止されたわけではありません。',
+    title: '収益の入り方が変わりはじめたことを知っておく',
+    text: 'まるごとAIで作られた曲を、YouTube Premium と YouTube Music の会員からの分配から外す変更が、順番に始まっています（2026年12月4日発表）。広告つきの再生の収益は残る、と DistroKid が説明しています。投稿が禁止されたわけではありません。',
     action: '収益をあてにしているなら、広告の分だけで考えておくと安全です。',
     asOf: ASOF, sourceUrl: 'https://blog.youtube/news-and-events/youtube-ai-music-artist-protections/',
+    moreUrl: 'https://support.distrokid.com/hc/en-us/articles/58356210394643-Why-did-my-YouTube-royalties-change-for-AI-generated-music',
   },
   {
     id: 'youtube-class-none', service: 'youtube', severity: 'care', when: { own: ['none'] },
@@ -256,7 +259,7 @@ export const RELEASE_RULES: ReleaseRule[] = [
   {
     id: 'spotify-loudness', service: 'spotify', severity: 'know',
     title: '音の大きさの目安',
-    text: 'Spotify の目安は、全体の大きさが -14 LUFS、いちばん大きい瞬間が -1 dBTP 以下です（LUFS は、聴こえる大きさの単位）。',
+    text: 'Spotify の目安は、全体の大きさが -14 LUFS、いちばん大きい瞬間が -1 dBTP 以下です。-14 LUFS より大きいまま出すなら、-2 dBTP 以下が勧められています（LUFS は聴こえる大きさ、dBTP は音の山の高さの単位）。',
     action: 'Suno の音源は、これより大きいことがあります。出す前に、マスタリング（最後の音の仕上げ）で確かめてください。',
     asOf: ASOF, sourceUrl: 'https://support.spotify.com/us/artists/article/loudness-normalization/',
   },
