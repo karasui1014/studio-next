@@ -1,4 +1,5 @@
 import { ACTS } from './motifData/acts'
+import { MORE } from './motifData/more'
 import { NATURE } from './motifData/nature'
 import { PLACES } from './motifData/places'
 import { PROPS } from './motifData/props'
@@ -14,7 +15,7 @@ export type {
  * 曲の説明や歌詞に出てくる言葉から、場所・小道具・人物・天気・時間・動作を拾うために使う。
  * 中身は motifData/ に種類ごとに分けて置く。
  */
-export const MOTIFS: Motif[] = [...PLACES, ...PROPS, ...PEOPLE, ...NATURE, ...ACTS]
+export const MOTIFS: Motif[] = [...PLACES, ...PROPS, ...PEOPLE, ...NATURE, ...ACTS, ...MORE]
 
 const BY_ID = new Map(MOTIFS.map((m) => [m.id, m]))
 

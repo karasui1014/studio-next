@@ -129,6 +129,30 @@ describe('曲から拾う', () => {
   })
 })
 
+describe('どんな入力でも止まらない', () => {
+  it('辞書の言葉を機械的に組み合わせた240通りで、企画とショットが壊れない', () => {
+    const words = (kind: string) => MOTIFS.filter((m) => m.kind === kind).map((m) => m.keys[0])
+    const [places, props, people, acts, times] = ['place', 'prop', 'who', 'act', 'time'].map(words)
+    const genres = ['ロック', 'バラード', 'EDM', '童謡', '演歌', '謎のジャンル']
+    const moods = ['切ない', '楽しい', '怒り', '不思議', 'むずがゆい']
+    for (let i = 0; i < 240; i++) {
+      const at = (list: string[], n: number) => list[(i * n + n) % list.length]
+      const input = base({
+        title: at(props, 7),
+        description: i % 6 === 0 ? at(props, 3) : `${at(times, 5)}の${at(places, 11)}で、${at(people, 13)}が${at(props, 17)}と${at(acts, 19)}曲`,
+        genre: at(genres, 1), mood: at(moods, 3), mode: MODES[i % MODES.length], seed: i % 5,
+        durationText: ['0:20', '1:30', '3分半', '5:10', '9:59'][i % 5],
+        bpm: i % 3 === 0 ? String(60 + i) : '', avoid: i % 4 === 0 ? `${at(props, 2)}、${at(places, 3)}` : '',
+      })
+      const { concepts } = generateConcepts(input, CONTEXT)
+      expect(validateConcepts(concepts), input.description).toEqual([])
+      const d = expandConcept(input, CONTEXT, concepts[i % 3])
+      expect(validatePlanDetail(d), input.description).toEqual([])
+      expect(JSON.stringify([concepts, d])).not.toMatch(/undefined|NaN|\[object/)
+    }
+  })
+})
+
 describe('カットの組み立て', () => {
   it('どの作り方でも、人物のカットが2本続かず、同じ構図・同じカメラも続かない', () => {
     for (const song of SONGS) {

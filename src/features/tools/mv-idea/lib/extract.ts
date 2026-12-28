@@ -157,7 +157,7 @@ const USE_DICTIONARY_NAME = new Set((
   + '眠れない 動物 どうぶつ 旅 芸術 冒険 街中 都会 都市'
 ).split(' '))
 
-const GONE_BEFORE = /(亡くな|亡き|死ん|死別|他界|天国の|天国に|逝っ|逝き|いなくな|会えな|去っ|離れて|別れた|消えた)[^、。\n]{0,8}$/
+const GONE_BEFORE = /(飼っていた|亡くな|亡き|死ん|死別|他界|天国の|天国に|逝っ|逝き|いなくな|会えな|去っ|離れて|別れた|消えた)[^、。\n]{0,8}$/
 const GONE_AFTER = /^(たち)?(が|は|の|も)?(もう)?(いない|いなくな|いなかっ|亡くな|死ん|逝っ|他界|去っ|残し)/
 const COUNT = /^(たち|達|[0-9０-９一二三四五六七八九十]{1,2}人組?|ふたり)/
 
@@ -180,7 +180,8 @@ function modifierBefore(text: string, at: number, max = 14): string {
   }
   if (chunk.length <= max) return chunk
   const cut = chunk.split(/(?<=[てで])/).pop() ?? ''
-  return cut.length >= 2 && cut.length <= max ? cut : ''
+  // 「捨てられない」を「られない」に切らない
+  return cut.length >= 2 && cut.length <= max && !/^(ら|いる|いた|いな|しま|き|く|も|は|み|お)/.test(cut) ? cut : ''
 }
 
 /** 「3人」「たち」を英語の頭につける。英語は1つのまとまりとして単数で受ける */
@@ -331,6 +332,8 @@ export function extractSong(input: MvIdeaInput): Extraction {
       if (m.motif.kind === 'prop' && m.motif.material === 'sound' && source === 'description'
         && INSTRUMENT_AS_SOUND.test(after)) score *= 0.4
       if (m.motif.kind === 'place' && /^(で|に)/.test(after)) score += 0.4 * rate
+      // これから行く先より、いまいる場所を主にする（「海辺の町に引っ越す友達を駅で見送る」は駅の話）
+      if (m.motif.kind === 'place' && /^(に|へ)(引っ越|引越|嫁|転校|転勤|帰っていく|旅立)/.test(after)) score *= 0.4
       if (/^を?(逃し|逃す|乗り過ご|忘れ|なくし)/.test(after)) score *= 0.4
       if (told.stage && m.motif.kind === 'place' && told.stage.includes(m.word) && source === 'description') score += 6
       hits.push({ ...m, source, text, score })
@@ -385,6 +388,14 @@ export function extractSong(input: MvIdeaInput): Extraction {
   for (const p of places) {
     const host = places.find((q) => q.id !== p.id && q.ja.startsWith(`${p.ja}の`))
     if (host && host.score <= p.score) p.score = host.score - 0.1
+  }
+  // 「病室の窓」は病室の話。窓や階段は、その中の一部として後ろに回す
+  for (const p of places) {
+    const whole = PARTS.has(p.id) ? places.find((q) => q.id !== p.id && p.ja.startsWith(`${q.ja}の`)) : undefined
+    if (whole) {
+      whole.score = Math.max(whole.score, p.score)
+      places = places.filter((q) => q !== p)
+    }
   }
   places.sort((a, b) => b.score - a.score)
   const stageText = (input.stage.trim() || told.stage || '').normalize('NFKC').trim()
@@ -514,6 +525,9 @@ export function extractSong(input: MvIdeaInput): Extraction {
   }
 }
 
+/** 建物の一部。大きい場所といっしょに出たら、主役にしない */
+const PARTS = new Set(['window', 'stairs', 'elevator', 'veranda', 'engawa'])
+
 const DEFAULT_HERO: Motif = {
   id: 'hero', kind: 'who', ja: '主人公', en: 'the main character', keys: [], cuts: [], acts: [], near: [],
 }
@@ -549,6 +563,9 @@ function heroFromText(text: string, source: FoundSource): CastMember {
   }, { plural: both || suffix !== '' || (m.motif.plural ?? false) })
 }
 
+/** 曲の中で「思い出す相手」になりやすい人 */
+const FAMILY = new Set(['grandmother', 'grandfather', 'mother', 'father', 'family', 'lover', 'friend', 'you', 'wife', 'husband', 'sibling'])
+
 function pickCast(
   input: MvIdeaInput,
   toldHero: string | undefined,
@@ -569,7 +586,9 @@ function pickCast(
       || h.word.startsWith('会えない'))
     let lead = v.score
     if (/^(が|は|も)/.test(after) || /^の(お?話|物語|歌|曲|日常|一日|暮らし|人生)/.test(after)) lead += 4
-    else if (/^(へ|に|と|を|から|の)/.test(after)) lead -= 2
+    else if (/^(へ|に|と|を|から)/.test(after)) lead -= 2
+    // 「祖母の手紙」は思い出の相手、「男の冬」「少女の涙」は本人の話
+    else if (after.startsWith('の') && (best.motif.partner || FAMILY.has(best.motif.id))) lead -= 2
     if (best.motif.partner) lead -= 1.5
     if (best.source === 'lyrics' && best.motif.partner) lead -= 3
     const f = toFound(v)

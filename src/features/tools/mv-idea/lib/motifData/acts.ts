@@ -12,7 +12,7 @@ export const ACTS: Motif[] = [
   act('run', '走る', 'running', '走り抜け 走り出 走り続け 走る 走って 走れ 走った 駆け抜け 駆け出 駆ける 全力疾走 疾走する run running',
     ['前だけを見て、全力で走る|runs at full speed, eyes ahead',
       '走りだす一歩を、強くふみこむ|digs in hard for the first running step'], { big: true }),
-  act('walk', '歩く', 'walking', '歩き出 歩き続け 歩いて 歩いた 歩く 歩こう さまよ 彷徨 walk',
+  act('散歩 walk', '歩く', 'walking', '歩き出 歩き続け 歩いて 歩いた 歩く 歩こう さまよ 彷徨 walk',
     ['一定の歩幅で、前へ歩いていく|walks forward at a steady pace']),
   act('dance', '踊る', 'dancing', '踊り明か 踊る 踊って 踊れ 踊ろう 踊り ダンス ステップ 舞う 舞い dance',
     ['音の頭で、大きく一歩ふみこんで回る|steps in on the beat and turns wide',

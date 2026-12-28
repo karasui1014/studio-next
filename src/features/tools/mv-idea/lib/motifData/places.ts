@@ -267,7 +267,7 @@ export const PLACES: Motif[] = [
     ['改札の前で立ち止まり、ふり返る|stops at the ticket gate and turns around',
       '待合室のベンチに、浅く腰かける|sits on the edge of a waiting room bench'],
     { mat: 'metal', near: 'rails clock' }),
-  place('platform', '駅のホーム', 'the station platform', '駅のホーム プラットホーム ホームの端 終電 始発 platform',
+  place('platform', '駅のホーム', 'the station platform', '駅のホーム プラットホーム ホームの端 ホームで ホームに 終電 始発 platform',
     ['電車がすべりこみ、窓の光がホームを流れる|a train slides in and its window lights run along the platform',
       '電車が去ったあと、ホームに光だけが残る|the train is gone and only light remains on the platform'],
     ['白い線の内側に立って、線路の先を見る|stands behind the white line and looks down the tracks',

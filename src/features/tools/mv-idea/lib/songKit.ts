@@ -43,12 +43,27 @@ const INSIDE = ['room', 'window', 'stairs', 'road']
 const FANTASY = ['dreamland', 'ruins', 'stairs', 'deepforest']
 const SPACE = ['spaceship', 'moonland', 'tunnel']
 const KIDS = ['meadow', 'village', 'forest', 'park']
-const INDOOR_IDS = new Set(['bakery', 'trainride', 'spaceship', 'room', 'kitchen', 'window', 'attic', 'hotel', 'hospital', 'office', 'classroom', 'library', 'cafe', 'bar', 'karaoke', 'theater', 'livehouse', 'club', 'agency', 'laundromat', 'musicroom', 'museum', 'lab', 'elevator', 'restaurant', 'bakery'])
+const INDOOR_IDS = new Set(['bakery', 'trainride', 'spaceship', 'nightbus', 'bus', 'dorm', 'bath', 'market', 'basement', 'jail', 'schoolfest', 'schooltrip', 'room', 'kitchen', 'window', 'attic', 'hotel', 'hospital', 'office', 'classroom', 'library', 'cafe', 'bar', 'karaoke', 'theater', 'livehouse', 'club', 'agency', 'laundromat', 'musicroom', 'museum', 'lab', 'elevator', 'restaurant', 'bakery'])
+const OUTDOOR_PROPS = new Set(['umbrella', 'bicycle', 'car', 'motorcycle', 'leaf', 'streetlamp', 'rails', 'bubble', 'waves', 'airplane', 'smallboat'])
 const SPACE_IDS = new Set(['space', 'moonland', 'mars', 'spaceship', 'futurecity', 'sunkencity', 'virtual'])
 const FANTASY_IDS = new Set(['dreamland', 'castle', 'abovecloud', 'underwater', 'deepforest', 'maze', 'mansion', 'cave'])
 
 /** 屋根のある場所か。場面に合わない小物（屋上の机、部屋の波）を避けるために見る */
 export const isIndoor = (p: Found): boolean => p.motifs.some((m) => INDOOR_IDS.has(m.id))
+
+/** その言葉が出たら、まず思いつく場所。説明に場所が無いときだけ使う */
+const SCENE_OF: Record<string, string[]> = {
+  sakura: ['park', 'riverside', 'road'], schoolgirl: ['classroom', 'schoolyard'], student: ['classroom', 'schoolyard', 'riverside'],
+  graduation: ['classroom', 'schoolyard'], worker: ['office', 'station', 'footbridge'], scarf: ['station', 'park', 'bridge'],
+  depart: ['station', 'platform', 'busstop'], drive: ['highway', 'road'], car: ['highway', 'road', 'parking'], motorcycle: ['highway', 'tunnel', 'road'],
+  bicycle: ['riverside', 'road'], cook: ['kitchen', 'restaurant'], sleep: ['room', 'window'], dancer: ['club', 'rooftop'], idol: ['livehouse', 'rooftop'],
+  band: ['livehouse', 'rooftop'], stars: ['mountain', 'meadow', 'rooftop'], moon: ['rooftop', 'veranda', 'lake'], fireworks: ['riverside', 'rooftop', 'festival'],
+  bride: ['church', 'garden'], baby: ['room', 'park'], chef: ['kitchen', 'restaurant'], nurse: ['hospital'], detective: ['agency', 'alley'],
+  bury: ['garden', 'park'], confess: ['rooftop', 'riverside', 'schoolyard'], practice: ['musicroom', 'riverside', 'room'], fishing: ['breakwater', 'riverside', 'lake'],
+  clean: ['room', 'stairs'], florist: ['shotengai', 'garden'], bartender: ['bar'], farmer: ['ricefield', 'meadow'], carpenter: ['factory', 'village'],
+  police: ['city', 'crossing'], photographer: ['riverside', 'footbridge'], king: ['castle'], nightworker: ['downtown', 'bar'], loner: ['room', 'window'],
+  lipstick: ['room', 'hotel'], calendar: ['room', 'kitchen'], icecream: ['beach', 'park', 'konbini'], snow: ['park', 'station', 'snowfield'], rain: ['busstop', 'crossing', 'alley'],
+}
 
 /** 仮に置くもの。出どころを fallback にして、画面で「仮」と言えるようにする */
 export function fallbackFound(id: string): Found {
@@ -90,20 +105,26 @@ export function buildKit(input: MvIdeaInput): SongKit {
     return m !== undefined && !(input.motifOff ?? []).includes(id) && !ex.isAvoided(m.ja)
       && !m.keys.some((k) => k.length >= 2 && ex.isAvoided(k))
   }
-  const choose = (ids: string[], n: number): string => {
+  const choose = (ids: string[], n: number, kind: 'place' | 'prop' = 'place'): string => {
     const open = ids.filter(usable)
-    return at(open.length > 0 ? open : ids, n)
+    // 避けたい表現が多くて何も残らないときも止まらないように、どこにでもある物を最後の控えにする
+    const last = kind === 'prop' ? ['lamp', 'clock', 'letter', 'door'] : ['road', 'room', 'window']
+    return at(open.length > 0 ? open : last.filter(usable).length > 0 ? last.filter(usable) : last, n)
   }
 
-  const p1 = ex.places[0] ?? fallbackFound(choose(ex.genre.places, h + seed))
+  // 場所が書かれていないときは、拾ったものの近くから選ぶ（桜の曲なら桜の道や公園）。それも無ければジャンルから
+  const hinted = [...ex.nature, ...ex.acts, ...ex.props, ...ex.hero.motifs.map((m) => ({ motifs: [m] }))]
+    .flatMap((f) => f.motifs).flatMap((m) => [...m.near, ...(SCENE_OF[m.id] ?? [])]).filter((id) => motifById(id)?.kind === 'place')
+  const p1 = ex.places[0] ?? fallbackFound(choose(hinted.length > 0 ? hinted : ex.genre.places, h + seed))
   const p2 = ex.places.find((p) => p.id !== p1.id)
     ?? fallbackFound(choose(contrastPlaces(p1, ex).filter((id) => id !== p1.id), (h >>> 3) + seed))
   // 小道具が無いときは、まず場所のそばにありそうな物から選ぶ（駅なら時計、喫茶店ならコーヒー）
   const nearProps = p1.motifs.flatMap((m) => m.near).filter((id) => motifById(id)?.kind === 'prop')
-  const spare = [...nearProps, ...ex.genre.props]
-  const prop = ex.props[0] ?? fallbackFound(choose(spare, (h >>> 5) + seed))
+  // 部屋の中の曲に、仮の「傘」や「自転車」を持ちこまない
+  const spare = [...nearProps, ...ex.genre.props.filter((id) => !isIndoor(p1) || !OUTDOOR_PROPS.has(id))]
+  const prop = ex.props[0] ?? fallbackFound(choose(spare, (h >>> 5) + seed, 'prop'))
   const prop2 = ex.props.find((p) => p.id !== prop.id)
-    ?? fallbackFound(choose(spare.filter((id) => id !== prop.id), (h >>> 7) + seed))
+    ?? fallbackFound(choose([...spare, 'clock', 'lamp'].filter((id) => id !== prop.id), (h >>> 7) + seed, 'prop'))
 
   const other = ex.others[0] ?? null
   // 場所を仮に置いたときは、その場所に合う時間にする（ネオン街なら夜）
