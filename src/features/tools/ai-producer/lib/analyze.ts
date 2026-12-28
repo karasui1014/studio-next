@@ -1,646 +1,581 @@
-import type {
-  AiProducerInput,
-  AiProducerResult,
-  AiProducerSongContext,
-  Confidence,
-  Suggestion,
-} from './types'
+import { oldestCheckedAt, ownKind, rulesFor, SERVICE_LABEL, type ReleaseRule } from '@/core/facts/release'
+import { SUNO_CREDITS, SUNO_LIMITS } from '@/core/facts/suno'
+import { allTroubles, buildBrief, closeMood, conflicts, describe, formatMinutes, openChoices, type Brief } from './brief'
+import { planNote, routeFor, TROUBLES, type Trouble } from './fixRoutes'
+import { chorusIdeas, titleIdeas } from './ideas'
+import { formatBpm, genreDefaults, uniqueBy } from './read'
+import { ARTIST, buildSheet, CORE_CHARS, genreIn } from './sheet'
+import type { Choice, ProducerInput, ProducerResult, Stage, Step } from './types'
 
 /**
- * スタジオ内蔵のルールベース分析(モックプロバイダー)。
- * 端末内だけで完結し、外部へデータを送信しない。
- * 決定的(同じ入力なら同じ結果)で、seedを変えると案系の出力だけ変化する。
+ * 次にやることを、順番に並べる。
+ *
+ * ■ 約束
+ * - 端末の中だけで動く。AIは呼ばず、外へ何も送らない。同じ入力なら同じ答え。
+ * - 段階で順番を変える。作る前は「決めること」、直すときは「直す手」、公開前は「確かめること」が先。
+ * - そろっている人にも、必ず次の一歩を出す（「問題ありません」で終わらせない）。
+ * - 音は聴いていない。直るとは約束せず、試す候補として出す。
  */
 
-// ---------- 判定用キーワード ----------
+interface Ranked { rank: number; step: Step }
 
-const GENRE_WORDS = [
-  'lo-fi', 'lofi', 'jazz', 'rock', 'pop', 'hip hop', 'hiphop', 'trap', 'edm',
-  'house', 'techno', 'ambient', 'folk', 'r&b', 'rnb', 'city pop', 'citypop',
-  'bossa', 'metal', 'punk', 'orchestral', 'ballad', 'funk', 'soul', 'country',
-  'reggae', 'synthwave', 'chillhop', 'acoustic', 'enka', '演歌', 'アニソン',
-]
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s)
 
-const MOOD_WORDS = [
-  'emotional', 'melancholic', 'nostalgic', 'uplifting', 'dreamy', 'dark',
-  'chill', 'relaxing', 'energetic', 'sad', 'happy', 'hopeful', 'atmospheric',
-  'warm', 'bittersweet', 'epic', 'calm', 'moody', 'romantic', 'mysterious',
-  'mellow', 'groovy', 'haunting',
-]
+/** 歌詞が英語中心か（1行の長さの目安が違うため） */
+const mostlyEnglish = (s: string) => (s.match(/[a-z]/gi)?.length ?? 0) > s.length / 2
 
-const INSTRUMENT_WORDS = [
-  'piano', 'guitar', 'drums', 'bass', 'synth', 'strings', 'violin', 'cello',
-  'sax', 'saxophone', 'trumpet', 'flute', 'organ', '808', 'pad', 'rhodes',
-  'ukulele', 'harmonica', 'beat', 'vinyl',
-]
+// ---------- まだ決まっていないもの ----------
 
-const TEMPO_RE = /\d{2,3}\s*bpm|tempo|slow|fast|uptempo|midtempo|downtempo/i
-const VOCAL_RE = /female|male|vocal|instrumental|choir|duet|rap|whisper|falsetto|ボーカル|女性|男性|歌声|インスト|デュエット/i
-const SECTION_RE = /\[(verse|chorus|bridge|intro|outro|hook|pre-chorus|refrain)|【?(aメロ|bメロ|cメロ|サビ|イントロ|アウトロ|ブリッジ|ラスサビ|大サビ)/i
-const SHORTS_RE = /shorts|ショート|tiktok|ティックトック|リール|reel/i
-
-const AIM_MOOD_MAP: Array<[RegExp, string[]]> = [
-  [/切な|せつな|泣け|涙|別れ/, ['melancholic', 'emotional', 'bittersweet']],
-  [/元気|明る|前向き|応援|ポジティブ/, ['uplifting', 'bright', 'energetic']],
-  [/夜|ナイト|深夜|夜景/, ['nocturnal', 'mellow', 'atmospheric']],
-  [/落ち着|癒し|リラックス|作業用|勉強/, ['calm', 'relaxing', 'chill']],
-  [/懐かし|ノスタル|昭和|レトロ|思い出/, ['nostalgic', 'retro', 'warm']],
-  [/かっこ|クール|疾走|激し/, ['driving', 'edgy', 'powerful']],
-  [/怖|ホラー|ダーク|闇|ミステリ/, ['dark', 'mysterious', 'haunting']],
-  [/恋|ラブ|好き|愛/, ['romantic', 'heartfelt', 'sweet']],
-]
-
-const GENRE_INSTRUMENTS: Array<[RegExp, string[]]> = [
-  [/lo-?fi|chillhop/i, ['mellow piano', 'vinyl crackle', 'soft drums']],
-  [/rock|punk|metal/i, ['electric guitar', 'driving drums', 'bass']],
-  [/pop|citypop|city pop/i, ['bright synth', 'punchy drums', 'clean guitar']],
-  [/ballad|演歌/i, ['piano', 'strings']],
-  [/jazz|bossa/i, ['upright bass', 'brushed drums', 'saxophone']],
-  [/edm|house|techno|synthwave/i, ['analog synth', 'four-on-the-floor kick']],
-  [/folk|acoustic|country/i, ['acoustic guitar', 'light percussion']],
-]
-
-// ---------- 小さなユーティリティ ----------
-
-function includesAny(text: string, words: string[]): boolean {
-  const lower = text.toLowerCase()
-  return words.some((w) => lower.includes(w))
+const CHOICE_STEP: Record<Choice['field'], Pick<Step, 'id' | 'title' | 'short' | 'why'> & { rank: number }> = {
+  genre: {
+    id: 'suno-missing-genre', rank: 10, title: 'ジャンルを決める', short: 'ジャンル',
+    why: 'ジャンルは曲の土台です。書いていないと、作るたびに違う種類の曲になりやすくなります。',
+  },
+  singer: {
+    id: 'suno-missing-vocal', rank: 12, title: '歌う声を決める', short: '声',
+    why: '声の指定が見当たりません。書いていないと、作るたびに違う声になりやすい所です。',
+  },
+  mood: {
+    id: 'suno-missing-mood', rank: 16, title: '雰囲気を決める', short: '雰囲気',
+    why: '「切ない」「前向き」のような、気持ちを表す言葉が見当たりません。同じジャンルでも、これで別の曲になります。',
+  },
+  bpm: {
+    id: 'suno-missing-tempo', rank: 18, title: 'テンポを決める', short: 'テンポ',
+    why: '曲の速さの指定が見当たりません。数字で書くと、思った速さに近づきやすくなります。',
+  },
 }
 
-/** seedで開始位置を回転させてn件選ぶ(再生成でバリエーションを出す) */
-function pickRotated<T>(items: T[], seed: number, count: number): T[] {
-  if (items.length === 0) return []
-  const start = ((seed % items.length) + items.length) % items.length
-  const out: T[] = []
-  for (let i = 0; i < Math.min(count, items.length); i++) {
-    out.push(items[(start + i) % items.length])
+function choiceSteps(choices: Choice[], brief: Brief): Ranked[] {
+  return choices.map((choice) => {
+    const { rank, ...base } = CHOICE_STEP[choice.field]
+    if (choice.field === 'singer' && brief.voiceQuality) {
+      base.why = `声の感じ（${brief.singerLabel.replace('（声の感じ）', '')}）は読み取れました。だれの声かも決めておくと、作るたびに変わりにくくなります。`
+    }
+    return {
+      rank,
+      step: {
+        ...base, target: 'style', detected: true, choice,
+        how: ['下の候補から選ぶと、スタイル欄に入ります。ぴったりのものが無ければ、「くわしく伝える」に自分の言葉で書いてください。'],
+      },
+    }
+  })
+}
+
+// ---------- スタイル欄 ----------
+
+function styleSteps(brief: Brief): Ranked[] {
+  const { prompt, input } = brief
+  const out: Ranked[] = []
+  const push = (rank: number, step: Omit<Step, 'target' | 'detected'>) =>
+    out.push({ rank, step: { target: 'style', detected: true, ...step } })
+  if (prompt.form === 'empty') return out
+
+  const artist = ARTIST.exec(input.sunoPrompt)
+  if (artist) {
+    push(8, {
+      id: 'suno-artist-name', short: '人の名前',
+      title: '歌手やバンドの名前を、音の特徴に書き替える',
+      why: `「${artist[0]}」と書かれています。スタイル欄に実在のアーティスト名を入れると、作るのに失敗することがあります。`,
+      how: ['その人の曲の、声・楽器・年代・テンポを言葉にして置き替えます。', '例：breathy female vocals, 90s style, clean electric guitar'],
+    })
+  }
+  if (prompt.japanese) {
+    push(17, {
+      id: 'suno-japanese', short: '英語への置き替え',
+      title: 'プロンプトを、英語に置き替えたものと入れ替える',
+      why: '指定はきちんと書かれています。ただ、スタイル欄の言葉は英語で書かれた例が多いので、英語にして試すのがおすすめです。',
+      how: ['下の「スタイル欄」に、英語にしたものを用意しました。', '日本語のままと英語の両方で作って、比べてみるのも手です。'],
+      ...(prompt.untranslated.length > 0
+        ? { notes: [`英語にできなかった言葉があります：${prompt.untranslated.map((u) => `「${u}」`).join('')}。必要なら、自分の言葉で足してください。`] }
+        : {}),
+    })
+  }
+
+  // 欄に書いたことと、プロンプトの食い違い
+  const gaps: string[] = []
+  if (brief.bpm && prompt.bpm && brief.bpm.min !== prompt.bpm.min) {
+    gaps.push(`テンポが、BPM の欄では ${formatBpm(brief.bpm)}、プロンプトでは ${formatBpm(prompt.bpm)} です。`)
+  }
+  if (brief.voice && prompt.voice) gaps.push(`声が、選んだものは「${brief.singerLabel}」、プロンプトでは「${prompt.voice.label}」です。`)
+  if (gaps.length > 0) {
+    push(15, {
+      id: 'style-mismatch', short: '食い違い',
+      title: '食い違っている指定を、どちらかにそろえる',
+      why: gaps.join(''),
+      how: ['下の「スタイル欄」は、選んだほうに合わせてあります。違うときは、元に戻してください。'],
+    })
+  }
+
+  // 狙いが、プロンプトに入っているか
+  const lost = brief.moods.filter((m) => !prompt.moods.some((p) => closeMood(p.id, m.id)))
+  const pair = prompt.form === 'tags'
+    ? prompt.moods.flatMap((a, i) => prompt.moods.slice(i + 1).filter((b) => conflicts(a.id, b.id)).map((b) => [a, b] as const))[0]
+    : undefined
+  const swapped = brief.troubles.some((t) => t.id === 'vibe')
+  if (!pair && !swapped && prompt.moods.length > 0 && brief.moods.length > 0 && lost.length === brief.moods.length) {
+    const against = prompt.moods.find((p) => lost.some((l) => conflicts(l.id, p.id)))
+    push(20, {
+      id: 'aim-not-in-prompt', short: '狙いの雰囲気',
+      title: against ? '狙いとプロンプトの、どちらの雰囲気にするかを決める' : '狙いの雰囲気を、プロンプトにも書く',
+      why: against
+        ? `狙いからは「${lost[0].label}」、プロンプトからは「${against.label}」と読み取れます。この2つは打ち消し合いやすい組です。`
+        : `狙いから読み取れる「${lost[0].label}」が、プロンプトに見当たりません。`,
+      how: against
+        ? ['狙いに合わせるなら、プロンプトの雰囲気の言葉を消して、書き替えます。', 'プロンプトのほうが合っているなら、このままで大丈夫です。']
+        : prompt.moods.length < 3
+          ? [`下の「スタイル欄」には ${lost[0].tag} を足してあります。`]
+          : [`雰囲気の言葉がすでに${prompt.moods.length}つあるので、合わないものを1つ消して、${lost[0].tag} に入れ替えます。`],
+    })
+  }
+
+  if (prompt.form === 'tags') {
+    if (pair) {
+      push(19, {
+        id: 'suno-mood-conflict', short: '打ち消し合う雰囲気',
+        title: '打ち消し合う雰囲気を、片方にする',
+        why: `「${pair[0].label}」と「${pair[1].label}」が両方書かれています。逆向きの言葉なので、どちらも中途半端になりやすい組です。`,
+        how: [
+          brief.moods.length > 0
+            ? `狙いから読み取れるのは「${brief.moods[0].label}」です。それに近いほうだけを残します。${lost.length > 0 && !prompt.moods.some((p) => closeMood(p.id, brief.moods[0].id)) ? `近いものが無ければ、${brief.moods[0].tag} に書き替えます。` : ''}`
+            : '曲でいちばん感じてほしいほうを1つ残します。',
+          '「Aメロは静かに、サビは激しく」のように場所で分けたいときは、スタイル欄ではなく、歌詞の見出しに書きます。',
+        ],
+      })
+    }
+    const kept = prompt.tokens.filter((t) => t.kind !== 'unwanted')
+    if (kept.length > 15) {
+      const moods = kept.filter((t) => t.kind === 'mood')
+      const insts = kept.filter((t) => t.kind === 'instrument')
+      push(40, {
+        id: 'suno-many-tags', short: '言葉の数',
+        title: `言葉を、${kept.length}個から12個くらいまで減らす`,
+        why: '言葉が多いと、1つずつの効きが薄まりやすく、後ろのほうは読まれにくくなります。',
+        how: [
+          ...(moods.length > 2 ? [`雰囲気の言葉が${moods.length}つあります（${moods.map((t) => t.text).join('、')}）。いちばん近い2つだけを残します。`] : []),
+          ...(insts.length > 3 ? [`楽器が${insts.length}つあります。主役の2つを残し、あとは Suno に任せます。`] : []),
+          'ジャンル・声・テンポは、そのまま残します。',
+        ],
+      })
+    }
+  }
+
+  const like = genreDefaults(brief.genre ?? undefined)
+  if (brief.bpm && like) {
+    const [min, max] = like.bpm
+    // 140 と 70 のように、倍・半分で数えることがあるので、それも範囲に入れる
+    const inside = [1, 2, 0.5].some((k) => brief.bpm!.max * k >= min * 0.88 && brief.bpm!.min * k <= max * 1.12)
+    if (!inside) {
+      push(30, {
+        id: 'suno-bpm-range', short: 'テンポとジャンル',
+        title: 'テンポが、狙いどおりかを確かめる',
+        why: `「${brief.genre!.label}」でよく使われるのは ${min}〜${max} BPM で、${formatBpm(brief.bpm)} は離れています。`,
+        how: ['わざとなら、このままで大丈夫です。意外な組み合わせは、個性にもなります。', `迷っているなら、${like.bpm[2]} BPM でも1回作って、比べてください。`],
+      })
+    }
+  }
+
+  const length = input.sunoPrompt.trim().length
+  if (length > SUNO_LIMITS.style) {
+    push(14, {
+      id: 'suno-too-long', short: '長さ',
+      title: `スタイル欄を、${SUNO_LIMITS.style.toLocaleString()}字以内に縮める`,
+      why: `いま ${length.toLocaleString()}字です。目安の上限（${SUNO_LIMITS.style.toLocaleString()}字）を超えた分は、使われないおそれがあります。`,
+      how: ['「2番のあとでピアノだけにする」のような場所の話は、歌詞欄の見出しに移します。', 'ジャンル・雰囲気・声・テンポは、前の200字に残します。'],
+    })
+  } else if (length >= 600 || prompt.form === 'prose') {
+    const head = input.sunoPrompt.slice(0, CORE_CHARS)
+    const late: string[] = []
+    if (prompt.genres.length > 0 && !genreIn(brief, head)) late.push('ジャンル')
+    if (prompt.voice && !/vocal|voice|singer|instrumental|choir|duet|rap/i.test(head)) late.push('声')
+    if (prompt.bpm && !new RegExp(String(prompt.bpm.min)).test(head)) late.push('テンポ')
+    if (length > CORE_CHARS && late.length > 0) {
+      push(25, {
+        id: 'suno-core-late', short: '大事な指定の位置',
+        title: `${late.join('と')}を、前のほうに置く`,
+        why: `長い指示でも使えますが、よく見られるのは前のほうです。${late.join('と')}が、最初の${CORE_CHARS}字の外にあります。`,
+        how: ['下の「スタイル欄」では、いちばん前に置き直しました。残りの文章は変えていません。'],
+      })
+    }
+  }
+
+  if (!prompt.hasInstrument && brief.instruments.length === 0) {
+    push(38, {
+      id: 'suno-missing-instruments', short: '主役の楽器',
+      title: '主役にしたい楽器を、2つまで書く',
+      why: '楽器の指定が見当たりません。主役が決まっていると、伴奏がまとまりやすくなります。',
+      how: like
+        ? [`「${brief.genre!.label}」でよく使うのは ${like.inst.slice(0, 2).join('、')} です。下の「スタイル欄」に足してあります。`]
+        : ['好きな曲を思い出して、いちばん耳に残る楽器を1つ書いてください。'],
+    })
   }
   return out
 }
 
-function lyricLines(lyrics: string): string[] {
-  return lyrics
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !SECTION_RE.test(l))
-}
+// ---------- 歌詞 ----------
 
-/** 2回以上登場する行(=フック候補)を返す */
-function repeatedLine(lyrics: string): string | undefined {
-  const counts = new Map<string, number>()
-  for (const line of lyricLines(lyrics)) {
-    if (line.length < 4) continue
-    counts.set(line, (counts.get(line) ?? 0) + 1)
-  }
-  let best: string | undefined
-  let bestCount = 1
-  for (const [line, count] of counts) {
-    if (count > bestCount) {
-      best = line
-      bestCount = count
-    }
-  }
-  return best
-}
+function lyricSteps(brief: Brief): Ranked[] {
+  const { lyrics, input } = brief
+  const out: Ranked[] = []
+  const push = (rank: number, step: Omit<Step, 'detected'>) => out.push({ rank, step: { detected: true, ...step } })
+  if (lyrics.lines.length === 0 || brief.instrumental) return out
 
-function moodsFromAim(aim: string): string[] {
-  for (const [re, moods] of AIM_MOOD_MAP) {
-    if (re.test(aim)) return moods
-  }
-  return ['emotional', 'atmospheric']
-}
-
-// ---------- 改善提案ルール ----------
-
-interface RuleHit {
-  rank: number
-  suggestion: Suggestion
-}
-
-function collectSuggestions(
-  input: AiProducerInput,
-  context: AiProducerSongContext,
-): Suggestion[] {
-  const hits: RuleHit[] = []
-  const lyrics = input.lyrics.trim()
-  const prompt = input.sunoPrompt.trim()
-  const lines = lyricLines(lyrics)
-  const hook = repeatedLine(lyrics)
-  const moods = moodsFromAim(input.aim)
-  const wantsShorts = SHORTS_RE.test(input.media)
-
-  if (!lyrics && !prompt) {
-    hits.push({
-      rank: 5,
-      suggestion: {
-        ruleId: 'input-missing-text',
-        target: 'input',
-        problem: '歌詞・Sunoプロンプトが未入力で、説明文だけの分析になっている',
-        reason: '行単位・単語単位の具体的な指摘は、実物のテキストがないとできないため',
-        fix: '曲詳細画面で歌詞かSunoプロンプトを保存してから、曲を選択して再分析する',
-        example: '歌詞タブに1番だけでも貼り付けて再分析すると、フックや構成の指摘が出ます',
-        priority: 'now',
-        expected: '提案が「一般論」から「この曲専用」に変わる',
-      },
+  if (!lyrics.hasHeadings) {
+    push(13, {
+      id: 'lyrics-no-sections', target: 'lyrics', short: '歌詞の見出し',
+      title: '歌詞に、[Verse] や [Chorus] の見出しを付ける',
+      why: 'どこがサビか分からないまま作ると、曲の山が思わぬ所に来ることがあります。',
+      how: lyrics.source.trim().split(/\n\s*\n/).length >= 2
+        ? ['下に、見出しを付けた歌詞を用意しました（推定です）。サビの場所が合っているかだけ、確かめてください。']
+        : ['Aメロ・Bメロ・サビの切れ目に、空行を入れます。', 'それぞれの上に、[Verse 1]・[Pre-Chorus]・[Chorus] と書きます。'],
     })
   }
 
-  if (lyrics && !SECTION_RE.test(input.lyrics)) {
-    hits.push({
-      rank: 10,
-      suggestion: {
-        ruleId: 'lyrics-no-sections',
-        target: 'lyrics',
-        problem: '歌詞に構成タグ([Verse]/[Chorus]など)がない',
-        reason: 'Sunoは構成タグを手がかりに展開を作るため、タグがないと構成が運任せになる',
-        fix: 'AメロやサビのまとまりごとにSuno形式のタグを行頭に入れる',
-        example: '[Verse]\n(Aメロの歌詞)\n\n[Chorus]\n(サビの歌詞)',
-        priority: 'now',
-        expected: '生成のたびに構成が崩れるガチャが減り、意図した展開になりやすい',
-      },
+  const wantsShort = input.destinations.some((d) => d === 'shorts' || d === 'tiktok-instagram')
+  if (wantsShort && lyrics.startsWithChorus !== true) {
+    push(22, {
+      id: 'structure-hook-first', target: 'lyrics', short: 'ショート用の出だし',
+      title: 'ショート用に、サビから始まる版を考える',
+      why: 'ショート動画は、最初の1〜2秒で続きを見るかどうかが決まりやすいためです。いまの歌詞は、サビ始まりではないようです。',
+      how: ['いちばん手軽なのは、できた曲のサビだけを切り出すことです。', '曲ごと作るなら、歌詞の先頭にサビを置いた短い版を、別に作ります。'],
     })
   }
 
-  if (prompt) {
-    const hasGenre = includesAny(prompt, GENRE_WORDS) || (input.genre.trim() !== '' && prompt.toLowerCase().includes(input.genre.trim().toLowerCase()))
-    if (!hasGenre) {
-      hits.push({
-        rank: 12,
-        suggestion: {
-          ruleId: 'suno-missing-genre',
-          target: 'suno',
-          problem: 'Sunoプロンプトにジャンル指定が見当たらない',
-          reason: 'ジャンルは生成の土台。指定がないとSunoが毎回別ジャンルに解釈しうる',
-          fix: input.genre.trim()
-            ? `プロンプト先頭に「${input.genre.trim()}」を英語表記で追加する`
-            : 'プロンプト先頭にジャンル(例: lo-fi hip hop, city pop)を追加する',
-          example: input.genre.trim()
-            ? `${input.genre.trim()}, ${prompt.slice(0, 40)}...`
-            : `lo-fi hip hop, ${prompt.slice(0, 40)}...`,
-          priority: 'now',
-          expected: '生成結果のジャンルブレが減り、リテイク回数が下がる',
-        },
-      })
-    }
-
-    if (!VOCAL_RE.test(prompt)) {
-      hits.push({
-        rank: 14,
-        suggestion: {
-          ruleId: 'suno-missing-vocal',
-          target: 'suno',
-          problem: 'ボーカル指定(female/male/instrumentalなど)がない',
-          reason: '声質は曲の印象を最も左右する要素の一つで、未指定だと毎回変わる',
-          fix: '想定する聴き手に合わせて「female vocal」「male vocal」「instrumental」などを追加する',
-          example: 'soft female vocal / deep male vocal / instrumental, no vocals',
-          priority: 'now',
-          expected: '声のイメージが安定し、聴き手の想定とズレにくくなる',
-        },
-      })
-    }
-
-    if (!includesAny(prompt, MOOD_WORDS)) {
-      hits.push({
-        rank: 16,
-        suggestion: {
-          ruleId: 'suno-missing-mood',
-          target: 'suno',
-          problem: '雰囲気・感情を表す単語(mood)がプロンプトにない',
-          reason: `「${input.aim.slice(0, 20)}」という狙いは、mood語で伝えるのが最も効く`,
-          fix: `狙いに合うmood語を2〜3個追加する(例: ${moods.join(', ')})`,
-          example: `${moods.slice(0, 2).join(', ')} を既存プロンプトへ追記`,
-          priority: 'now',
-          expected: '曲の感情の方向が狙いに寄り、「良いけど違う」生成が減る',
-        },
-      })
-    }
-
-    if (!TEMPO_RE.test(prompt)) {
-      hits.push({
-        rank: 18,
-        suggestion: {
-          ruleId: 'suno-missing-tempo',
-          target: 'suno',
-          problem: 'テンポ(BPM)の指定がない',
-          reason: 'テンポは「聴くシーン」を決める。作業用・ドライブ用などの用途と直結する',
-          fix: input.bpm.trim()
-            ? `「${input.bpm.trim()} BPM」をプロンプトに追加する`
-            : 'まず想定BPMを決めて(バラード60-75/ミッド85-105/アップ120以上)、数字で入れる',
-          example: input.bpm.trim() ? `${input.bpm.trim()} BPM, ...` : '90 BPM, ...',
-          priority: 'now',
-          expected: 'テンポの当たり外れがなくなり、用途に合った曲になる',
-        },
-      })
-    }
-
-    if (!includesAny(prompt, INSTRUMENT_WORDS)) {
-      const genreForInst = `${input.genre} ${prompt}`
-      const instMatch = GENRE_INSTRUMENTS.find(([re]) => re.test(genreForInst))
-      const inst = instMatch ? instMatch[1] : ['piano', 'warm pads']
-      hits.push({
-        rank: 40,
-        suggestion: {
-          ruleId: 'suno-missing-instruments',
-          target: 'suno',
-          problem: '主役になる楽器の指定がない',
-          reason: '楽器を2〜3個指定すると、アレンジの軸が定まりミックスもまとまりやすい',
-          fix: `ジャンルに合う楽器を指定する(例: ${inst.join(', ')})`,
-          example: `${inst.slice(0, 2).join(', ')} を追記`,
-          priority: 'later',
-          expected: 'アレンジの方向が安定し、「音がゴチャつく」生成が減る',
-        },
-      })
-    }
-
-    if (prompt.length > 600) {
-      hits.push({
-        rank: 46,
-        suggestion: {
-          ruleId: 'suno-too-long',
-          target: 'suno',
-          problem: `Sunoプロンプトが長すぎる(${prompt.length}文字)`,
-          reason: '要素が多いほど1つ1つの効きが薄まり、矛盾した指定も起きやすい',
-          fix: '「ジャンル・mood・テンポ・ボーカル・主役楽器」の5要素に絞って書き直す',
-          example: 'lo-fi hip hop, nostalgic, 85 BPM, soft female vocal, mellow piano',
-          priority: 'later',
-          expected: '重要な指定が確実に反映されるようになる',
-        },
-      })
-    }
-  }
-
-  if (lyrics && lines.length >= 4 && !hook) {
-    hits.push({
-      rank: 20,
-      suggestion: {
-        ruleId: 'lyrics-no-hook-repeat',
-        target: 'lyrics',
-        problem: '2回以上繰り返される行(フック)が歌詞にない',
-        reason: '繰り返しは「覚えてもらう」ための最重要装置。1回しか出ない言葉は残らない',
-        fix: 'サビの中で一番伝えたい1行を決め、サビ内またはサビごとに繰り返す',
-        example: `サビ末尾で「${(lines[0] ?? 'キーフレーズ').slice(0, 12)}」をもう一度歌う`,
-        priority: 'now',
-        expected: '1回聴いただけで口ずさめる率が上がり、リピート再生されやすくなる',
-      },
+  if (lyrics.lines.length >= 4 && !lyrics.hook) {
+    const chorus = lyrics.sections.find((s) => s.kind === 'chorus' && s.lines.length > 0)
+    const line = chorus?.lines[0] ?? ''
+    push(24, {
+      id: 'lyrics-no-hook-repeat', target: 'lyrics', short: 'くり返す一行',
+      title: 'くり返す一行（フック）を、1つ決める',
+      why: '2回以上出てくる言葉が見当たりません。くり返す一行があると、1回聴いただけでも残りやすくなります。',
+      how: [
+        line ? `サビの最後に、1行目の「${cut(line, 20)}」をもう一度置くのが、いちばん簡単です。` : 'サビで一番伝えたい1行を選び、サビの最後にもう一度置きます。',
+        'わざとくり返さない歌詞なら、このままで大丈夫です。',
+      ],
     })
   }
 
-  if (wantsShorts && lyrics && lines.length > 0) {
-    hits.push({
-      rank: 22,
-      suggestion: {
-        ruleId: 'structure-hook-first',
-        target: 'structure',
-        problem: 'Shorts向けなのに、サビ(フック)が曲の頭に来る設計になっていない可能性',
-        reason: 'Shortsは最初の1〜2秒で離脱が決まる。イントロやAメロから始めると聴かれない',
-        fix: 'Shorts用にはサビ始まりの構成を検討する(歌詞の先頭に[Chorus]を置く)',
-        example: '[Chorus]から始めた別バージョンをSunoで生成し、Shorts専用に使う',
-        priority: 'now',
-        expected: '冒頭離脱が減り、最後まで見られる確率が上がる',
-      },
+  // 長さに対して歌詞が足りているか。1分あたりの文字数は、曲の速さで大きく変わるので、幅をもって見る
+  const minutes = brief.minutes
+  const need = minutes !== null ? Math.round(minutes * 60) : 100
+  if (lyrics.length < need && !(minutes !== null && minutes < 1)) {
+    push(26, {
+      id: 'lyrics-short', target: 'lyrics', short: '歌詞の量',
+      title: minutes !== null ? `${formatMinutes(minutes)}の曲にするには、歌詞を足す` : '曲の長さに、歌詞の量を合わせる',
+      why: minutes !== null
+        ? `歌う部分は ${lyrics.length}字です。大まかな目安（1分に60〜120字）だと、${formatMinutes(minutes)}には少なめです。足りないと、同じ所のくり返しや、長い間奏で埋まることがあります。`
+        : `歌う部分は ${lyrics.length}字で、${lyrics.length < 60 ? '1分に満たない' : '1分前後の'}分量です（1分に60〜120字が大まかな目安）。1回で最長${SUNO_LIMITS.songMinutes}分まで作れるので、長い曲にしたいなら足りません。`,
+      how: ['1番と同じ形で、2番を書き足します。1番から時間が進んだ場面にすると、書きやすくなります。', 'もともと短い曲や、間奏を長く聴かせる曲なら、このままで大丈夫です。'],
+    })
+  }
+  if (input.lyrics.length > SUNO_LIMITS.lyrics) {
+    push(14, {
+      id: 'lyrics-too-long', target: 'lyrics', short: '歌詞の長さ',
+      title: `歌詞欄を、${SUNO_LIMITS.lyrics.toLocaleString()}字以内に縮める`,
+      why: `いま ${input.lyrics.length.toLocaleString()}字で、目安の上限を超えています。`,
+      how: ['前半と後半に分け、後半は Extend（続きを足す機能）で作ります。'],
     })
   }
 
-  if (lyrics && input.lyrics.length < 120 && lines.length > 0) {
-    hits.push({
-      rank: 24,
-      suggestion: {
-        ruleId: 'lyrics-short',
-        target: 'lyrics',
-        problem: `歌詞が短い(${input.lyrics.length}文字)`,
-        reason: 'フル尺(2〜3分)に対して歌詞が少ないと、Sunoが埋め合わせで意図しない繰り返しを作る',
-        fix: '1番と同じ構成で2番を書くか、ブリッジ(Cメロ)を1ブロック足す',
-        example: '[Verse 2]を追加して、1番の情景を「その後の時間」に進める',
-        priority: 'now',
-        expected: '展開に意図が通り、中だるみや不自然なループが減る',
-      },
+  const long = lyrics.lines.filter((l) => l.replace(/\s/g, '').length > (mostlyEnglish(l) ? 60 : 28))
+  // ラップは言葉を詰めて歌うものなので、長い行を直させない
+  const rap = /rap/.test(brief.voice) || /rap/i.test(input.sunoPrompt) || brief.genre?.like === 'hiphop' || brief.genre?.like === 'trap'
+  if (long.length > 0 && !rap) {
+    push(42, {
+      id: 'lyrics-long-lines', target: 'lyrics', short: '長い行',
+      title: '長い行を、2行に分ける',
+      why: `1行に言葉を詰めすぎると、早口になって聞き取りにくくなります。長い行が${long.length}行あります。`,
+      how: ['意味の切れ目で改行します。切れない行は、言葉を2〜3割減らします。'],
+      example: `「${cut(long[0], 34)}」`,
     })
   }
 
-  if (lyrics) {
-    const longLines = lines.filter((l) => l.length > 28)
-    if (longLines.length >= 2) {
-      hits.push({
-        rank: 42,
-        suggestion: {
-          ruleId: 'lyrics-long-lines',
-          target: 'lyrics',
-          problem: `1行が長い歌詞が${longLines.length}行ある(28文字超)`,
-          reason: '長い行はメロディに乗せると早口になり、聴き取りづらく歌詞が届かない',
-          fix: '長い行を2行に割るか、意味を保ったまま文字数を2〜3割削る',
-          example: `「${longLines[0].slice(0, 16)}...」を2行に分割する`,
-          priority: 'later',
-          expected: '歌詞の聴き取りやすさが上がり、感情が伝わりやすくなる',
-        },
-      })
+  const title = input.title.trim()
+  if (title && title.length <= 12 && !lyrics.lines.join('\n').toLowerCase().includes(title.toLowerCase())) {
+    push(44, {
+      id: 'lyrics-title-disconnect', target: 'title', short: '曲名と歌詞',
+      title: `曲名「${title}」を、歌詞のどこかに入れるかを決める`,
+      why: '曲名が歌詞に出てこないようです。歌の中で曲名を聞くと、あとから曲を探してもらいやすくなります。',
+      how: [
+        'サビの最初か最後の行に入れるのが、いちばん残りやすい場所です。',
+        lyrics.hook ? `逆に、くり返している「${cut(lyrics.hook, 14)}」を曲名にする手もあります。` : '雰囲気で付けた曲名なら、このままで大丈夫です。',
+      ],
+    })
+  }
+  return out
+}
+
+// ---------- 困りごと ----------
+
+function troubleSteps(brief: Brief, stage: Stage, troubles: Trouble[]): Ranked[] {
+  const keep = brief.input.keep.trim()
+  return troubles.map((t, i): Ranked => {
+    const extra: string[] = []
+    if (brief.inferred.includes(t) && !brief.input.note.includes(t.label)) {
+      extra.push(`書いてもらった「気になること」から、「${t.label}」と読み取りました。`)
     }
-
-    const title = context.songTitle.trim()
-    if (title && title !== '無題の曲' && !input.lyrics.includes(title) && title.length <= 12) {
-      hits.push({
-        rank: 44,
-        suggestion: {
-          ruleId: 'lyrics-title-disconnect',
-          target: 'title',
-          problem: `曲名「${title}」が歌詞の中に一度も出てこない`,
-          reason: 'タイトルが歌詞に出ると「あの曲だ」と検索・記憶されやすくなる',
-          fix: 'サビか最後の行にタイトルの言葉を入れる。合わなければタイトル側を歌詞のフックに寄せる',
-          example: hook ? `フック「${hook.slice(0, 14)}」をタイトル候補にする` : 'サビ末尾にタイトルを歌い込む',
-          priority: 'later',
-          expected: '曲名と曲が結びつき、指名検索・再訪問につながる',
-        },
-      })
+    if (stage === 'fix' && t.id === 'vibe' && brief.moods.length === 0) {
+      extra.push('「狙い」に、どんな雰囲気にしたいかを書くと、スタイル欄をそれに合わせて直します。')
     }
-  }
-
-  hits.sort((a, b) => a.rank - b.rank)
-  return hits.map((h) => h.suggestion)
-}
-
-// ---------- 修正版プロンプト・各種案の生成 ----------
-
-function buildRevisedPrompt(
-  input: AiProducerInput,
-): { prompt: string; notes: string[] } {
-  const base = input.sunoPrompt.trim()
-  const moods = moodsFromAim(input.aim)
-  const additions: string[] = []
-  const notes: string[] = []
-
-  const hasGenre = base !== '' && (includesAny(base, GENRE_WORDS) || (input.genre.trim() !== '' && base.toLowerCase().includes(input.genre.trim().toLowerCase())))
-  if (!hasGenre && input.genre.trim()) {
-    additions.push(input.genre.trim())
-    notes.push(`ジャンル「${input.genre.trim()}」を追加`)
-  }
-  if (base === '' || !includesAny(base, MOOD_WORDS)) {
-    const picked = moods.slice(0, 2)
-    additions.push(...picked)
-    notes.push(`狙いから雰囲気語(${picked.join(', ')})を追加`)
-  }
-  if ((base === '' || !TEMPO_RE.test(base)) && input.bpm.trim()) {
-    additions.push(`${input.bpm.trim()} BPM`)
-    notes.push(`テンポ ${input.bpm.trim()} BPM を追加`)
-  }
-  if (base === '' || !includesAny(base, INSTRUMENT_WORDS)) {
-    const genreForInst = `${input.genre} ${base}`
-    const instMatch = GENRE_INSTRUMENTS.find(([re]) => re.test(genreForInst))
-    const inst = (instMatch ? instMatch[1] : ['warm piano', 'soft pads']).slice(0, 2)
-    additions.push(...inst)
-    notes.push(`主役楽器(${inst.join(', ')})を追加`)
-  }
-
-  let prompt: string
-  if (base && additions.length > 0) {
-    prompt = `${base.replace(/[,、]\s*$/, '')}, ${additions.join(', ')}`
-  } else if (base) {
-    prompt = base
-    notes.push('既存プロンプトに大きな不足はないため、構成は変えていません')
-  } else {
-    prompt = additions.join(', ')
-    notes.push('プロンプトが未入力だったため、入力内容から新規に組み立てました')
-  }
-
-  if (input.doNotChange.trim()) {
-    notes.push(`「${input.doNotChange.trim()}」は変更していません`)
-  }
-  return { prompt, notes }
-}
-
-const CHORUS_IDEA_POOL = (title: string, hook: string | undefined): string[] => [
-  `サビの頭でタイトル「${title}」をそのまま歌い、曲の看板にする`,
-  'サビ直前に1拍の無音(ブレイク)を入れて、サビの入りを際立たせる',
-  hook
-    ? `フック「${hook.slice(0, 14)}」をサビの最後にもう一度置き、余韻で終える`
-    : 'サビの最後の行を2回繰り返して、終わりの余韻を強くする',
-  '1回目のサビは薄いアレンジ、2回目でコーラスを重ねて曲を成長させる',
-  'サビの言葉数を減らし、伸ばせる母音(あ段・お段)で気持ちよく歌わせる',
-  'ラスサビで半音上の転調を指定し([Key Change]メモ)、感情のピークを作る',
-]
-
-const TITLE_SUFFIXES = ['それから', 'もう一度', '今夜だけ', 'その先へ', 'まだ途中']
-
-function moodPrefix(aim: string): string {
-  if (/切な|泣け|涙|別れ/.test(aim)) return 'ひとりきりの'
-  if (/懐かし|ノスタル|思い出|レトロ/.test(aim)) return 'あの日の'
-  if (/夜|深夜/.test(aim)) return '真夜中の'
-  if (/元気|前向き|応援/.test(aim)) return 'はじまりの'
-  if (/恋|好き|愛/.test(aim)) return 'ふたりの'
-  if (/癒し|リラックス|落ち着/.test(aim)) return 'やわらかな'
-  return 'きみと'
-}
-
-function buildTitleIdeas(
-  input: AiProducerInput,
-  context: AiProducerSongContext,
-): string[] {
-  const title = context.songTitle.trim() && context.songTitle !== '無題の曲' ? context.songTitle.trim() : ''
-  const hook = repeatedLine(input.lyrics)
-  const hookShort = hook?.replace(/[、。!?!?\s]+$/g, '').slice(0, 12)
-  const firstLine = lyricLines(input.lyrics)[0]?.slice(0, 12)
-  const core = title || hookShort || firstLine || '無題'
-  const suffix = pickRotated(TITLE_SUFFIXES, input.seed, 2)
-
-  const ideas = [
-    hookShort,
-    `${moodPrefix(input.aim)}${core}`,
-    `${core}、${suffix[0]}`,
-    firstLine && firstLine !== hookShort ? firstLine : undefined,
-    `${core}(${suffix[1]})`,
-  ]
-  return [...new Set(ideas.filter((t): t is string => !!t && t.length >= 2))].slice(0, 5)
-}
-
-function buildYoutubeTips(context: AiProducerSongContext): string[] {
-  const tips: string[] = []
-  if (!context.youtubeUrl && !context.youtubeTitle) {
-    tips.push('YouTubeタブに投稿タイトル・概要欄・タグを記録しておくと、次回分析で公開情報も診断できます')
-  }
-  tips.push('動画タイトルは「曲名+聴くシチュエーション(作業用/夜ドライブなど)」で検索意図を拾う')
-  tips.push('サムネイルの文字は7文字以内に絞り、曲の感情を1語で載せる')
-  tips.push('概要欄の1行目に「誰のための、どんな曲か」を書く(検索結果とAIレコメンドに効く)')
-  if (context.completed || context.status === 'published') {
-    tips.push('公開済みの曲は、コメント欄固定で次の曲やプレイリストへの導線を作る')
-  }
-  return tips
-}
-
-function buildShortsTips(input: AiProducerInput): string[] {
-  const tips = [
-    '最初の1〜2秒にサビの一番強いフレーズを置く(イントロは使わない)',
-    '縦型(9:16)で歌詞テロップを大きく出し、無音でも内容が伝わるようにする',
-    '15〜30秒で「サビ→もう一度サビ」のループ構成にすると周回再生されやすい',
-    '固定コメントにフル版への導線を書く',
-  ]
-  if (!SHORTS_RE.test(input.media)) {
-    tips.unshift('公開媒体にShortsが含まれていない場合も、サビ切り出しの縦動画は低コストで試せます')
-  }
-  return tips
-}
-
-function buildChecklist(
-  input: AiProducerInput,
-  suggestions: Suggestion[],
-): string[] {
-  const list: string[] = []
-  for (const s of suggestions.filter((s) => s.priority === 'now').slice(0, 3)) {
-    list.push(`「${s.problem}」を直してから生成する`)
-  }
-  if (!input.bpm.trim()) list.push('BPMを決めて、プロンプトに数字で入れる')
-  list.push('修正版プロンプトで2〜3回生成し、一番良いテイクだけ残す')
-  list.push('生成後は最初の10秒とサビだけ先に確認する(全部聴くのは候補を絞ってから)')
-  list.push('聴いた印象と分析結果の差をメモして、再分析で前回と比較する')
-  return list
-}
-
-function buildUnknowns(
-  input: AiProducerInput,
-  context: AiProducerSongContext,
-): string[] {
-  const unknowns = ['実際の音源(ミックス・歌唱・音質)は、このツールからは確認できません']
-  if (!input.lyrics.trim()) unknowns.push('歌詞が未入力のため、行単位の提案はできませんでした')
-  if (!input.sunoPrompt.trim()) unknowns.push('Sunoプロンプトが未入力のため、プロンプト診断は一般的な内容です')
-  if (!input.bpm.trim()) unknowns.push('BPMが不明です')
-  if (!input.genre.trim() && !includesAny(input.sunoPrompt, GENRE_WORDS)) unknowns.push('ジャンルが不明です')
-  if (!context.mvPrompt) unknowns.push('MVプロンプトが未登録のため、映像との整合は見ていません')
-  if (!context.youtubeUrl && !context.youtubeTitle) unknowns.push('YouTube投稿情報が未登録です')
-  return unknowns
-}
-
-function judgeConfidence(input: AiProducerInput): { confidence: Confidence; note: string } {
-  const filled = [
-    input.aim,
-    input.audience,
-    input.media,
-    input.lyrics,
-    input.sunoPrompt,
-    input.genre,
-    input.bpm,
-    input.concern || input.goal,
-  ].filter((v) => v.trim() !== '').length
-
-  if (filled >= 7) {
+    if (t.id === 'muffled' && brief.genre?.id === 'lofi') {
+      extra.push('ローファイは、少しこもった音が持ち味のジャンルです。歌詞が聞き取れるなら、直さなくてもよいかもしれません。')
+    }
+    if (stage === 'make') {
+      return {
+        rank: 34 + i / 100,
+        step: {
+          id: `trouble-${t.id}`, target: t.prevent ? 'style' : 'song', short: t.label, detected: false,
+          title: t.prevent ? `「${t.label}」を防ぐ準備をしておく` : `「${t.label}」は、曲ができてから直す`,
+          why: t.prevent ? '前もって手を打っておくと、作り直す回数を減らせることがあります。' : 'これは、できた曲を聴かないと決められない所です。',
+          how: [t.prevent ?? '曲ができたら、上の段階で「曲はできたが、直したい」を選んでください。直す機能を出します。'],
+          check: t.prevent ? t.check : undefined, notes: extra,
+        },
+      }
+    }
+    const route = routeFor(t, brief.plan, Boolean(keep))
+    const note = planNote(brief.plan, route.first.feature)
+    if (note) extra.push(note)
+    if (keep) {
+      extra.push(route.first.remake
+        ? `作り直すと、残したい「${cut(keep, 20)}」も変わることがあります。いまの曲は、消さずに残しておいてください。`
+        : `残したい「${cut(keep, 20)}」が変わりにくい手から並べています。それでも少し変わることはあります。`)
+    }
+    const nextNote = route.next ? planNote(brief.plan, route.next.feature) : ''
     return {
-      confidence: 'high',
-      note: '入力情報が十分に揃っているため、提案の的中度は高めです。ただし内蔵ルール分析(モック)のため、最終判断は必ず耳で行ってください。',
+      rank: 20 + i,
+      step: {
+        id: `trouble-${t.id}`, target: 'song', short: t.label, detected: false,
+        title: route.reordered ? route.first.title : t.title,
+        why: route.reordered
+          ? `「${t.label}」を直す手のうち、${route.locked.length > 0 ? 'いまのプランで使える' : '曲を作り直さずに済む'}ものから選びました。`
+          : t.why,
+        how: route.first.how, check: t.check,
+        fallback: route.next
+          ? { title: route.next.title, how: nextNote ? [...route.next.how, nextNote] : route.next.how }
+          : undefined,
+        notes: [
+          ...extra,
+          ...(route.locked.length > 0 ? [`いまのプランでは使えないので、外した手があります：${route.locked.join('、')}`] : []),
+        ],
+      },
     }
-  }
-  if (filled >= 5) {
-    return {
-      confidence: 'medium',
-      note: '主要な情報は揃っていますが、不足項目があるため一部は一般的な提案です。「AIが確認できなかった情報」を埋めると精度が上がります。',
-    }
-  }
+  })
+}
+
+// ---------- 公開のルール ----------
+
+function ruleStep(rule: ReleaseRule): Step {
   return {
-    confidence: 'low',
-    note: '入力情報が少ないため、提案は一般論寄りです。歌詞・プロンプト・BPMなどを追加して再分析してください。',
+    id: `release-${rule.id}`, target: 'release', short: rule.title, detected: false,
+    title: rule.title, why: rule.text, how: [rule.action],
+    service: SERVICE_LABEL[rule.service], severity: rule.severity, asOf: rule.asOf, sourceUrl: rule.sourceUrl,
   }
 }
 
-function buildGoodPoints(
-  input: AiProducerInput,
-  context: AiProducerSongContext,
-): string[] {
-  const points: string[] = []
-  if (input.aim.trim() && input.audience.trim() && input.media.trim()) {
-    points.push('狙い・聴き手・媒体が言語化されている(制作判断の軸がブレにくい)')
+const STREAMING = ['spotify', 'apple-music', 'tidal']
+
+function releaseSteps(brief: Brief, rules: ReleaseRule[]): Ranked[] {
+  const { input } = brief
+  const out: Ranked[] = []
+  if (input.destinations.length === 0) {
+    out.push({
+      rank: 0,
+      step: {
+        id: 'release-pick', target: 'release', short: '公開先', detected: true,
+        title: '公開先を選ぶ', why: '確かめることは、出す場所によってまったく違います。',
+        how: ['上の「公開先」の札から選んで、もう一度見てください。まだ迷っているなら、候補を全部選んで比べられます。'],
+      },
+    })
   }
-  if (input.lyrics && SECTION_RE.test(input.lyrics)) {
-    points.push('歌詞に構成タグがあり、Sunoが展開を理解しやすい状態')
+  const stream = input.destinations.filter((d) => STREAMING.includes(d))
+  if (stream.length > 0 && !input.destinations.some((d) => d === 'tunecore-jp' || d === 'distrokid')) {
+    out.push({
+      rank: 1.5,
+      step: {
+        id: 'release-distributor', target: 'release', short: '配信代行', detected: true,
+        title: '配信代行を決める',
+        why: 'Spotify などの配信サービスには、ふつう、TuneCore Japan や DistroKid のような配信代行を通して出します。AIの曲の条件は、代行ごとに違います。',
+        how: ['使う代行を決めて、「公開先」にも足してください。その代行のルールも出します。'],
+      },
+    })
   }
-  if (repeatedLine(input.lyrics)) {
-    points.push('繰り返しのフックがあり、耳に残る構造ができている')
+  const base = { stop: 1, must: 2, care: 3, know: 4 }
+  rules.filter((r) => r.severity !== 'know').forEach((r, i) => {
+    out.push({ rank: base[r.severity] + i / 100, step: ruleStep(r) })
+  })
+  if (input.destinations.some((d) => d === 'shorts' || d === 'tiktok-instagram')) {
+    out.push({
+      rank: 3.9,
+      step: {
+        id: 'release-shorts-cut', target: 'release', short: 'ショートの切り出し', detected: false,
+        title: 'サビから始まる短い動画を、1本切り出す',
+        why: 'ショート動画は、最初の1〜2秒で続きを見るかどうかが決まりやすいためです。',
+        how: ['サビの頭の、歌い出しちょうどから始めます。', '歌詞を画面に大きく出すと、音を出せない人にも伝わります。', '全部を聴ける動画への行き方（関連動画など）を付けておきます。'],
+      },
+    })
   }
-  if (input.sunoPrompt && includesAny(input.sunoPrompt, GENRE_WORDS) && includesAny(input.sunoPrompt, MOOD_WORDS)) {
-    points.push('プロンプトにジャンルと雰囲気の両方があり、方向性が明確')
-  }
-  if (input.lyrics.trim().length >= 300) {
-    points.push('歌詞のボリュームが十分で、フル尺の展開を支えられる')
-  }
-  if (input.keep.trim() || input.doNotChange.trim()) {
-    points.push('「残したいもの」が自分で決まっている(改善で曲の芯を失いにくい)')
-  }
-  if (context.historyCount >= 5) {
-    points.push('制作履歴が積み上がっており、試行錯誤のログが資産になっている')
-  }
-  if (points.length === 0) {
-    points.push('改善の土台になる情報が整理できています。ここから一つずつ磨きましょう')
-  }
-  return points.slice(0, 4)
+  return out
 }
 
-function buildKeepAsIs(
-  input: AiProducerInput,
-  suggestions: Suggestion[],
-): string[] {
-  const keep: string[] = []
-  if (input.keep.trim()) keep.push(`残したい要素「${input.keep.trim()}」は提案の対象外にしています`)
-  if (input.doNotChange.trim()) keep.push(`「${input.doNotChange.trim()}」は変更しない前提で提案しています`)
-  if (repeatedLine(input.lyrics)) keep.push('サビのフック(繰り返し)は機能しているのでそのままで良いです')
-  const hasSunoIssues = suggestions.some((s) => s.target === 'suno')
-  if (input.sunoPrompt.trim() && !hasSunoIssues) {
-    keep.push('Sunoプロンプトは要素が揃っており、大きく変える必要はありません')
+// ---------- 最後の一歩 ----------
+
+function generateStep(brief: Brief): Step {
+  const { input, scenes } = brief
+  const peak = brief.instrumental ? '真ん中あたり' : 'サビ'
+  const who = input.audience.trim()
+  const keep = input.keep.trim()
+  return {
+    id: 'next-generate', target: 'next', short: '聴き比べ', detected: false,
+    title: `2曲作って、最初の10秒と${peak}だけを聴き比べる`,
+    why: `全部を聴く前に、出だしと${peak}の2か所で選ぶと、早く決められます。`,
+    how: [
+      '下の「Suno に入れるもの」を、欄ごとにコピーして貼ります。',
+      `1回作ると2曲できます（${SUNO_CREDITS.song}クレジット）。`,
+      `聴くときの見方：${scenes[0]?.tip ?? (brief.instrumental ? '主役のメロディを、1回聴いただけで思い出せるか' : '歌い出しの前に、どんな曲か想像できるか')}。`,
+      ...(who ? [`「${cut(who, 24)}」に聴かせる場面を思い浮かべて、途中で止めたくなる所がないかを見ます。`] : []),
+      ...(keep ? [`残したい「${cut(keep, 20)}」が、ちゃんと入っているかを確かめます。`] : []),
+      ...(brief.minutes !== null && brief.minutes > SUNO_LIMITS.songMinutes ? [`1回で作れるのは最長${SUNO_LIMITS.songMinutes}分です。まず短く作り、気に入ったら Extend（続きを足す機能）で伸ばします。`] : []),
+      '違うと思ったら、変えるのは1回に1つだけにします。何が効いたかが分かります。',
+    ],
+    notes: ['曲ができたら、上の段階で「曲はできたが、直したい」を選ぶと、直し方を出します。'],
   }
-  if (keep.length === 0) {
-    keep.push('曲の狙いと聴き手の設定は現状のままで大丈夫です')
-  }
-  return keep
 }
 
-// ---------- 公開API ----------
+function pickTroubleStep(brief: Brief): Step {
+  return {
+    id: 'fix-pick', target: 'song', short: '気になる所', detected: true,
+    title: '気になる所を、1つに決める',
+    why: '一度にいくつも直すと、何が効いたのか分からなくなるためです。',
+    how: [
+      '最初の10秒・1番のサビ・最後の20秒、の3か所だけを聴きます。',
+      '「地味」「こもる」「長い」のように、ひとことで書き出します。',
+      '上の「困りごと」から近いものを選んで、もう一度見てください。',
+      ...(brief.input.audience.trim() ? [`「${cut(brief.input.audience.trim(), 24)}」が聴いたら、どこで止めるかを考えると見つけやすくなります。`] : []),
+    ],
+  }
+}
 
-export function analyzeWithMock(
-  input: AiProducerInput,
-  context: AiProducerSongContext,
-): AiProducerResult {
-  const suggestions = collectSuggestions(input, context)
-  const revised = buildRevisedPrompt(input)
-  const hook = repeatedLine(input.lyrics)
-  const { confidence, note } = judgeConfidence(input)
+function noteStep(note: string): Step {
+  return {
+    id: 'note-unmatched', target: 'song', short: '気になること', detected: true,
+    title: `「${cut(note, 24)}」を、もう少し細かい言葉にする`,
+    why: 'この言葉だけでは、合う直し方を決められませんでした。当てずっぽうは出さないことにしています。',
+    how: [
+      '出だし・サビ・終わりのうち、どこでそう感じるかを1つ選びます。',
+      '次に、声・楽器・言葉・長さのうち、どれが気になるかを1つ選びます。',
+      '近いものが「困りごと」の札にあれば、選ぶと直し方が出ます。',
+      '無ければ、いちばん下の「AIに相談する文」をコピーして、ふだん使っているAIに聞いてみてください。この内容も入れてあります。',
+    ],
+  }
+}
+
+function compareStep(brief: Brief): Step {
+  const keep = brief.input.keep.trim()
+  return {
+    id: 'next-compare', target: 'next', short: '聴き比べ', detected: false,
+    title: '直した曲と元の曲を続けて聴き、よいほうを残す',
+    why: '直した直後は、新しいほうがよく聞こえがちです。元の曲と比べると、落ち着いて選べます。',
+    how: [
+      '音の大きさをそろえて、同じ所を続けて聴きます。',
+      ...(keep ? [`残したい「${cut(keep, 20)}」が、消えていないかを確かめます。`] : []),
+      '迷ったら、次の日にもう一度だけ聴いて決めます。',
+    ],
+  }
+}
+
+// ---------- 良いところ ----------
+
+function goodPoints(brief: Brief): string[] {
+  const { prompt, lyrics, input } = brief
+  const out: string[] = []
+  if (prompt.genres.length > 0 && prompt.hasMood && prompt.voice && (prompt.bpm || prompt.tempoWord)) {
+    out.push('プロンプトに、ジャンル・雰囲気・声・テンポの4つがそろっています。')
+  }
+  if (lyrics.hasHeadings && lyrics.sections.some((s) => s.kind === 'chorus')) out.push('歌詞に見出しがあり、サビの場所がはっきりしています。')
+  if (lyrics.hook) out.push(`「${cut(lyrics.hook, 18)}」がくり返されていて、耳に残る形になっています。`)
+  if (lyrics.startsWithChorus && input.destinations.includes('shorts')) out.push('サビから始まっているので、ショートに向いた形です。')
+  if (input.title.trim() && lyrics.lines.join('\n').toLowerCase().includes(input.title.trim().toLowerCase())) out.push(`曲名「${input.title.trim()}」が、歌詞の中に出てきます。`)
+  if (input.keep.trim()) out.push(`残したい所（${cut(input.keep.trim(), 24)}）が決まっています。迷ったときの物差しになります。`)
+  return out.slice(0, 4)
+}
+
+// ---------- まとめ ----------
+
+export function analyze(input: ProducerInput): ProducerResult {
+  const stage: Stage = input.stage || 'make'
+  const brief = buildBrief(input)
+  const troubles = allTroubles(brief, TROUBLES)
+  const rules = rulesFor({
+    destinations: input.destinations, version: input.version, ownParts: input.ownParts,
+    free: input.plan === '' ? null : input.plan === 'free',
+  })
+  const ranked: Ranked[] = []
+  let choices: Choice[] = []
+  let sheet: ProducerResult['sheet'] = null
+  let shownRules: ReleaseRule[] = []
+
+  if (stage === 'release') {
+    shownRules = input.destinations.length > 0 ? rules : rules.filter((r) => r.service === 'suno')
+    ranked.push(...releaseSteps(brief, shownRules))
+    if (brief.unmatchedNote) ranked.push({ rank: 5, step: noteStep(brief.unmatchedNote) })
+    // 公開の前に困りごとが残っているなら、出す前に直すほうが先
+    ranked.push(...troubleSteps(brief, 'fix', troubles).map((r) => ({
+      rank: 0.5 + r.rank / 1000,
+      step: { ...r.step, notes: ['困りごとが選ばれたままなので、公開の前に直すものとして先に出しています。直し終わっていたら、「できた」を押してください。', ...(r.step.notes ?? [])] },
+    })))
+    ranked.push(...lyricSteps(brief).filter((r) => r.step.id === 'lyrics-title-disconnect').map((r) => ({ ...r, rank: 6 })))
+  } else {
+    // 直すときは、プロンプトを貼っていない人にまで「ジャンルが無い」とは言わない
+    const askStyle = stage === 'make' || brief.prompt.form !== 'empty'
+    choices = askStyle ? openChoices(brief) : []
+    const textSteps = [...choiceSteps(choices, brief), ...styleSteps(brief), ...lyricSteps(brief)]
+    if (stage === 'make') {
+      ranked.push(...textSteps, ...troubleSteps(brief, 'make', troubles), { rank: 90, step: generateStep(brief) })
+    } else {
+      if (troubles.length === 0 && !brief.unmatchedNote) ranked.push({ rank: 5, step: pickTroubleStep(brief) })
+      ranked.push(...troubleSteps(brief, 'fix', troubles))
+      ranked.push(...textSteps.map((r) => ({
+        rank: 100 + r.rank,
+        step: { ...r.step, notes: [...(r.step.notes ?? []), 'これは、作り直すときに効く直しです。いまの曲が気に入っているなら、後回しで大丈夫です。'] },
+      })))
+      ranked.push({ rank: 90, step: compareStep(brief) })
+    }
+    if (brief.unmatchedNote) ranked.push({ rank: 33, step: noteStep(brief.unmatchedNote) })
+    if (input.destinations.length > 0) {
+      shownRules = rules
+      // 作っても出せないおそれがあるものは、作る前に知らせる
+      const stops = rules.filter((r) => r.severity === 'stop')
+      ranked.push(...stops.map((r, i) => ({ rank: (stage === 'make' ? 9 : 95) + i / 100, step: ruleStep(r) })))
+    }
+    if (askStyle || brief.genre || brief.moods.length > 0 || brief.lyrics.lines.length > 0) {
+      sheet = buildSheet(brief, troubles)
+      if (!sheet.style && !sheet.lyrics && sheet.cues.length === 0) sheet = null
+    }
+  }
+
+  const steps = uniqueBy(ranked.sort((a, b) => a.rank - b.rank).map((r) => r.step), (s) => s.id)
+  const know = shownRules
+    .filter((r) => (stage === 'release' ? r.severity === 'know' : r.severity !== 'stop'))
+    .map(ruleStep)
 
   return {
-    goodPoints: buildGoodPoints(input, context),
-    biggestProblem:
-      suggestions.length > 0
-        ? suggestions[0].problem
-        : '大きな問題は見つかりませんでした。ここからは生成と微調整の繰り返しで磨く段階です',
-    suggestions,
-    keepAsIs: buildKeepAsIs(input, suggestions),
-    revisedSunoPrompt: revised.prompt,
-    revisedPromptNotes: revised.notes,
-    chorusIdeas: pickRotated(CHORUS_IDEA_POOL(context.songTitle, hook), input.seed, 3),
-    titleIdeas: buildTitleIdeas(input, context),
-    youtubeTips: buildYoutubeTips(context),
-    shortsTips: buildShortsTips(input),
-    nextChecklist: buildChecklist(input, suggestions),
-    unknowns: buildUnknowns(input, context),
-    confidence,
-    confidenceNote: note,
+    stage,
+    reading: describe(brief),
+    steps, know,
+    rulesCheckedAt: oldestCheckedAt(shownRules),
+    sheet, choices,
+    good: goodPoints(brief),
+    chorusIdeas: stage === 'release' ? [] : chorusIdeas(brief),
+    titleIdeas: titleIdeas(brief),
   }
 }
 
-export type RegenerableSection = 'revisedSunoPrompt' | 'chorusIdeas' | 'titleIdeas'
-
-/** 「一部だけ再生成」— seedを進めて対象セクションだけ作り直す */
-export function regenerateSection(
-  result: AiProducerResult,
-  section: RegenerableSection,
-  input: AiProducerInput,
-  context: AiProducerSongContext,
-): { result: AiProducerResult; input: AiProducerInput } {
-  const nextInput = { ...input, seed: input.seed + 1 }
-  const next = { ...result }
-  if (section === 'revisedSunoPrompt') {
-    const revised = buildRevisedPrompt(nextInput)
-    next.revisedSunoPrompt = revised.prompt
-    next.revisedPromptNotes = revised.notes
-  } else if (section === 'chorusIdeas') {
-    next.chorusIdeas = pickRotated(
-      CHORUS_IDEA_POOL(context.songTitle, repeatedLine(nextInput.lyrics)),
-      nextInput.seed,
-      3,
-    )
-  } else {
-    next.titleIdeas = buildTitleIdeas(nextInput, context)
-  }
-  return { result: next, input: nextInput }
+/** 公開前の答えを、もっと絞れるときの案内。無ければ空 */
+export function narrowingHint(input: ProducerInput): string {
+  if (input.stage !== 'release' || input.destinations.length === 0) return ''
+  const missing = [
+    ownKind(input.ownParts) === 'unknown' ? '「自分で作った部分」' : '',
+    !input.version && input.destinations.includes('tunecore-jp') ? '「作った Suno の版」' : '',
+    input.plan === '' ? '「ダウンロードしたときのプラン」' : '',
+  ].filter(Boolean)
+  return missing.length > 0 ? `${missing.join('と')}を選ぶと、当てはまるものだけに絞れます。` : ''
 }
