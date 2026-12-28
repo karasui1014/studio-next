@@ -97,6 +97,7 @@ describe('声と人の読み分け', () => {
       expect(find(w).length, w).toBeGreaterThan(0)
       expect(said(w), w).toContain('声の指定ではなく人の話として読みました')
     }
+    expect(used('裏声が綺麗な男性の歌')).toEqual(['男性'])
     expect(find('彼女に贈る歌を、男の声で').every((e) => e.vocal !== 'female')).toBe(true)
   })
 
@@ -126,6 +127,7 @@ describe('要らないと書いた音・曲の途中の話', () => {
     expect(used('切ないけど、最後は温かくなる')).toEqual(['切ない'])
     expect(used('途中でラップが入るJ-POP')).toEqual(['J-POP'])
     expect(used('イントロが印象的な夏の歌')).toEqual(['夏'])
+    expect(used('イントロからサビまで全部激しいメタル')).toEqual(['激しい', 'メタル'])
     expect(used('Aメロは静か、サビで爆発するアニソン')).toEqual(['アニソン'])
     expect(said('最後に転調する切ないバラード')).toContain('「最後に転調する」は、曲の途中で変わる話')
   })
@@ -143,6 +145,11 @@ describe('文で頼んでも、使わなかったことを隠さない', () => {
     expect(find('雨の日のカフェで流れるボサノバ')[0].title).toContain('ボサノヴァ')
     expect(said('雨の日のカフェで流れるボサノバ')).toContain('「雨」は条件から外しました')
     expect(said('男性ボーカルのアニソン')).toContain('「BPM・声・楽器を変える」')
+  })
+
+  it('「BGM」よりも、どんな曲かが分かる言葉を残す', () => {
+    expect(used('ラスボス戦のBGM')).toEqual(['ラスボス'])
+    expect(find('ラスボス戦のBGM')[0].genre).toBe('ゲーム音楽')
   })
 
   it('作品や歌手の名前は使わず、その理由を伝える', () => {
@@ -193,5 +200,13 @@ describe('画面に英語の内部値を出さない', () => {
     const entry = normalizeEntry({ id: 'x', title: 'a', prompt: 'b', vocal: 'Female', tags: ['female'] }, 'imported')!
     expect(entry.vocal).toBe('Female')
     expect(entry.tags).toEqual(['female'])
+  })
+})
+
+describe('英文の折り返し', () => {
+  it('単語の途中で折る指定（break-all）を、この工房の画面で使わない', () => {
+    const sources = import.meta.glob<string>('../../*.tsx', { query: '?raw', import: 'default', eager: true })
+    expect(Object.keys(sources).length).toBeGreaterThan(5)
+    for (const [file, text] of Object.entries(sources)) expect(text, file).not.toMatch(/break-all|wrap-anywhere|break-anywhere/)
   })
 })

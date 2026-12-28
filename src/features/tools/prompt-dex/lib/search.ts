@@ -136,6 +136,8 @@ function toTerm(token: string): SearchTerm {
   return bpm !== undefined && bpm >= 40 && bpm <= 240 ? { label: token, alts, bpm, bpmGap: /前後|クライ/.test(key) ? 12 : 5 } : { label: token, alts }
 }
 
+const hitsAny = (entries: PromptEntry[], term: SearchTerm) => entries.some((e) => termScore(e, term) > 0)
+
 const vocabularies = new WeakMap<PromptEntry[], Vocabulary[]>()
 
 /** 見本の札・分野・言い換えに使っている言葉のうち、1件でも見つかるもの。文から言葉を拾うときの辞書 */
@@ -145,10 +147,11 @@ function vocabularyOf(entries: PromptEntry[]): Vocabulary[] {
   const words = entries.flatMap((e) => [
     vocalLabel(e.vocal), bpmBandLabel(e.bpm), e.genre, e.subgenre, e.era, ...e.emotions, ...e.uses, ...e.instruments, ...e.tags, ...(e.keywords ?? []),
   ])
-  const list = withForms([...new Set([...words.map(squash), ...SYNONYM_WORDS])]
+  const own = new Set(words.map(squash))
+  const list = withForms([...new Set([...own, ...SYNONYM_WORDS])]
     .filter((w) => w && !FILLER.has(w) && (w.length > 1 || /[一-龠]/.test(w)))
     // 見つからない長い言葉が、中の見つかる言葉を隠さないように
-    .filter((w) => entries.some((e) => termScore(e, toTerm(w)) > 0)))
+    .filter((w) => own.has(w) || hitsAny(entries, toTerm(w))))
   vocabularies.set(entries, list)
   return list
 }
@@ -204,7 +207,7 @@ function parse(keyword: string, entries: PromptEntry[]): ParsedKeyword {
   const withPlace = talksOfPlace(rest)
   const tokens = tokenize(rest)
   const meaningful = tokens.filter((t) => !FILLER.has(squash(t)))
-  const hits = (term: SearchTerm) => entries.some((e) => termScore(e, term) > 0)
+  const hits = (term: SearchTerm) => hitsAny(entries, term)
   const groups: WordGroup[] = []
   const excluded: SearchTerm[] = []
   /** 読めなかった言葉。ほかに文として読めた所があれば、条件にはしないで「使わなかった」と伝える */
@@ -284,7 +287,8 @@ function loosen(groups: WordGroup[], excluded: SearchTerm[], entries: PromptEntr
   if (pool.some((e) => keywordScore(e, { groups, excluded: [] }) > 0)) return []
   const words = groups.flatMap((g) => g.words).slice(0, MAX_WORDS)
   const table = words.map((term) => pool.map((e) => termScore(e, term)))
-  const worth = table.map((row) => Math.max(0, ...row))
+  // 「ラスボス戦のBGM」の「BGM」は、どんな曲かの手がかりが少ないので、残す順番を後にする
+  const worth = table.map((row, i) => (squash(words[i].label) === 'bgm' ? 0 : Math.max(0, ...row)))
   let best = { count: 0, score: -1, keep: 0 }
   for (let at = 0; at < pool.length; at++) {
     let [keep, count, score] = [0, 0, 0]
