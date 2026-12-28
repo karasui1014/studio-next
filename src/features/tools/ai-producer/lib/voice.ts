@@ -164,7 +164,7 @@ export function sharedVoices(text: string): SharedVoices | null {
     const singer = singerOf(who)
     said.push({ who: singer === 'girl' ? 'female' : singer === 'boy' ? 'male' : singer === 'female' ? 'female' : 'male', from, to, part })
   }
-  for (const m of text.matchAll(new RegExp(`(${PART_WORD})の?(?:ボーカル|声|歌)?(?:だけ)?(?:は|が|を|:)\\s*(?:[^、,。\\n]{0,6}?[なのい])?(${WHO})(?=$|[\\s、。,.!?)]|(?:の声|の人の声|ボーカル|の歌声)?(?:で|が(?:歌|担当|いい)|に(?:歌|し)|の声|ボーカル|の(?:ラップ|歌)|ラップ))`, 'g'))) {
+  for (const m of text.matchAll(new RegExp(`(${PART_WORD})の?(?:ボーカル|声|歌)?(?:だけ)?(?:は|が|を|:)\\s*(?:[^、,。\\n]{0,6}?[なのい])?(${WHO})(?:[2-9二三四五]人)?(?=$|[\\s、。,.!?)]|(?:の声|の人の声|ボーカル|の歌声)?(?:で|が(?:歌|担当|いい)|に(?:歌|し)|の声|ボーカル|の(?:ラップ|歌)|ラップ))`, 'g'))) {
     add(m[2], m.index, m.index + m[0].length, m[1])
   }
   for (const m of text.matchAll(new RegExp(`(${WHO})(?:の[^、,。\\n]{0,8}?)?(?:ボーカル|ヴォーカル|歌声|声(?!援)|シンガー|ラップ|ラッパー|が歌[うっい]|が担当)`, 'g'))) {

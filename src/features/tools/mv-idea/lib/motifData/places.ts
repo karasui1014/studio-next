@@ -54,7 +54,7 @@ export const PLACES: Motif[] = [
     ['髪だけをゆっくり広げて、水の中に浮かぶ|floats still while only the hair spreads slowly in the water',
       '水面の光へ向かって、片手をのばす|reaches one hand up toward the light at the surface'],
     { mat: 'water', near: 'fishes jellyfish' }),
-  place('riverside', '川の土手', 'the riverbank', '川沿い 河川敷 河原 土手 川辺 川べり 川 小川 river',
+  place('riverside', '川の土手', 'the riverbank', '川沿い 河川敷 河原 川原 土手 川辺 川べり 川 小川 river',
     ['川の水が、夕方の色をのせて流れる|the river carries the colors of the sky downstream',
       '土手の草が、風で一方向になびく|the grass on the bank bends one way in the wind'],
     ['土手の道を、川の流れと同じ向きに歩く|walks along the bank in the same direction as the current',

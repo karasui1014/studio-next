@@ -35,6 +35,7 @@ const SCENES: Scene[] = [
   { re: /^(告白する)$/, after: '目を見開く', felt: 'hears the words “I love you”', by: 'hears {W} say “I love you”', next: 'stares in surprise' },
   { re: /^(目隠しする|目隠しをする|目をふさぐ|目をおおう)$/, after: '立ち止まる', felt: 'has both eyes covered by someone’s hands{F}', by: 'has both eyes covered by the hands of {W}{F}', next: 'stops still' },
   { re: /^(怒る|叱る|しかる|怒鳴る|怒鳴りつける|どなる)$/, after: 'うつむく', felt: 'is scolded{F}', by: 'is scolded by {W}{F}', next: 'looks down' },
+  { re: /^(笑う|からかう|ばかにする|馬鹿にする|バカにする)$/, after: 'うつむく', felt: 'is laughed at{F}', by: 'is laughed at by {W}{F}', next: 'looks down' },
   { re: /^(誘う)$/, after: '顔を上げる', felt: 'is invited along', by: 'is invited along by {W}', next: 'looks up' },
 ]
 

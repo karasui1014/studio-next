@@ -113,7 +113,7 @@ describe('人の服と、英語の人物', () => {
 
 describe('英語が、書いた意味と合っている', () => {
   it.each([
-    ['女の子が、自分の写真を撮る', 'takes a photo of themselves'],
+    ['女の子が、自分の写真を撮る', 'takes a photo of herself'],
     ['男の子が、父の写真を撮る', 'takes a photo of the father'],
     ['男の人が、海で写真を撮る', 'takes a photo.'],
     ['男の子が、ポストに手紙を入れる', 'puts the letter into the mailbox'],
