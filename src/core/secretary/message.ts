@@ -113,11 +113,30 @@ function greeting(hour: number, style: SpeakingStyle): string {
   return 'こんにちは' + (style === 'friendly' ? '！' : '。')
 }
 
-/** 応援のひとこと。提案の最後に付ける */
-const CHEER_TAIL: Record<CheerStyle, ByStyle> = {
-  gentle: ['少しだけでも大丈夫です。', '少しだけでも大丈夫だよ。', '少しだけでいい。'],
-  energetic: ['今日、一歩進めましょう！', '今日、一歩進めちゃおう！', '今日、一歩進めよう！'],
-  stoic: ['ひとつずつ、確実に進めましょう。', 'ひとつずつ、確実にいこう。', 'ひとつずつ、確実に。'],
+/** 応援のひとこと。提案の最後に付ける。毎日同じ締めにならないよう、日替わりで選ぶ */
+const CHEER_TAIL: Record<CheerStyle, ByStyle[]> = {
+  gentle: [
+    ['今日は10分だけでも十分です。', '今日は10分だけでも十分だよ。', '今日は10分だけでいい。'],
+    ['思いついた所からで大丈夫です。', '思いついた所からで大丈夫だよ。', '思いついた所からでいい。'],
+    ['疲れている日は、曲を開くだけでもいいですよ。', '疲れてる日は、曲を開くだけでもいいからね。', '疲れている日は、曲を開くだけでもいい。'],
+  ],
+  energetic: [
+    ['今日のうちに、ひとつ決めてしまいましょう！', '今日のうちに、ひとつ決めちゃおう！', '今日のうちに、ひとつ決めよう！'],
+    ['この曲、早く聴いてみたいです！', 'この曲、早く聴いてみたいな！', 'この曲、早く聴いてみたい！'],
+    ['気分が乗っているうちに、いきましょう！', '気分が乗ってるうちに、いっちゃおう！', '気分が乗っているうちに、いこう！'],
+  ],
+  stoic: [
+    ['まず1つだけ決めましょう。', 'まず1つだけ決めよう。', 'まず1つだけ決める。'],
+    ['手を付ければ、続きは見えてきます。', '手を付ければ、続きは見えてくるよ。', '手を付ければ、続きは見えてくる。'],
+    ['1日1つで、曲は進みます。', '1日1つで、曲は進むよ。', '1日1つで、曲は進む。'],
+  ],
+}
+
+/** 公開まぎわの曲に付けるひとこと。「10分だけ」のような始めるための声かけは合わないので分ける */
+const PUBLISH_TAIL: Record<CheerStyle, ByStyle> = {
+  gentle: ['急がなくて大丈夫です。', '急がなくて大丈夫だよ。', '急がなくていい。'],
+  energetic: ['公開の日が楽しみです！', '公開の日が楽しみだね！', '公開の日が楽しみだ！'],
+  stoic: ['あと一歩です。', 'あと一歩だよ。', 'あと一歩。'],
 }
 
 const FACT: Record<TodoStep, (t: string) => ByStyle> = {
@@ -174,9 +193,9 @@ const TIPS: Record<TodoStep, ByStyle[]> = {
       'ジャンル・テンポ・声・主役の楽器。この4つで最初の1本が作れる。',
     ],
     [
-      '1か所だけ変えて聴き比べると、どの言葉が効いたのか分かりやすくなります。',
-      '1か所だけ変えて聴き比べると、どの言葉が効いたのか分かりやすいよ。',
-      '変えるのは1か所だけ。そうすれば、どの言葉が効いたのか分かる。',
+      '1本作ったら、1か所だけ変えて聴き比べると、どの言葉が効いたのか分かりやすくなります。',
+      '1本作ったら、1か所だけ変えて聴き比べると、どの言葉が効いたのか分かりやすいよ。',
+      '1本作ったら、1か所だけ変えて聴き比べる。どの言葉が効いたのか分かる。',
     ],
     [
       '工房から近い雰囲気のものを1つ選んで、そこから直すのが早道です。',
@@ -288,7 +307,7 @@ export function buildSecretaryMessage(ctx: SecretaryContext): SecretaryMessage {
   const seed = dayNumber(now)
   const catchphrase = settings.catchphrase.trim()
   const finish = (text: string) => (catchphrase ? `${text} ${catchphrase}` : text)
-  const tail = say(style, CHEER_TAIL[cheer] ?? CHEER_TAIL.gentle)
+  const tail = say(style, pick(CHEER_TAIL[cheer] ?? CHEER_TAIL.gentle, seed))
 
   // ① 曲数の節目。大きい方から見て、まだ祝っていないものを1つだけ
   const total = songs.length
@@ -358,9 +377,9 @@ export function buildSecretaryMessage(ctx: SecretaryContext): SecretaryMessage {
     const hello = greeting(now.getHours(), style)
     return {
       text: finish(hello + say(style, [
-        `まずは1曲、曲名だけでも登録してみませんか？${tail}`,
-        `まずは1曲、曲名だけでも登録してみよう。${tail}`,
-        `まずは1曲。曲名だけで登録できる。${tail}`,
+        'まずは1曲、曲名だけでも登録してみませんか？あとからいつでも変えられます。',
+        'まずは1曲、曲名だけでも登録してみよう。あとからいつでも変えられるよ。',
+        'まずは1曲。曲名だけで登録できる。あとから変えていい。',
       ])),
       action: { label: '曲を作る', to: '/songs' },
     }
@@ -372,7 +391,8 @@ export function buildSecretaryMessage(ctx: SecretaryContext): SecretaryMessage {
     // 話題の順番と同じ数え方をすると、曲ごとにいつも同じ助言になる。一巡したら次の助言へ
     const tip = pick(tips, Math.floor(seed / count))
     // 「このままで大丈夫」と言ったあとに「進めよう」とは言わない
-    const end = todo.step === 'lyrics-check' ? '' : tail
+    const end = todo.step === 'lyrics-check' ? ''
+      : todo.step === 'publish' ? say(style, PUBLISH_TAIL[cheer] ?? PUBLISH_TAIL.gentle) : tail
     return {
       text: finish(say(style, FACT[todo.step](todo.title)) + say(style, tip) + end),
       songId: todo.songId,

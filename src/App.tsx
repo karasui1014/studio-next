@@ -3,6 +3,7 @@ import { HashRouter, Route, Routes } from 'react-router-dom'
 
 import { AppShell } from '@/app/AppShell'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
+import { NotFoundPage } from '@/app/NotFoundPage'
 import { PremiumGate } from '@/core/entitlement/PremiumGate'
 import { HomePage } from '@/features/home/HomePage'
 import { NewsPage } from '@/features/news/NewsPage'
@@ -18,7 +19,6 @@ const ToolsGuidePage = lazy(() => import('@/features/tools-guide/ToolsGuidePage'
 const PlansPage = lazy(() => import('@/features/plans/PlansPage').then((m) => ({ default: m.PlansPage })))
 const PromptDexPage = lazy(() => import('@/features/tools/prompt-dex/PromptDexPage').then((m) => ({ default: m.PromptDexPage })))
 const SecretaryPage = lazy(() => import('@/features/secretary/SecretaryPage').then((m) => ({ default: m.SecretaryPage })))
-import { PlaceholderPage } from '@/features/stub/PlaceholderPage'
 
 /**
  * ルーティング。
@@ -91,7 +91,7 @@ export default function App() {
           />
           <Route path="data" element={<DataPage />} />
           <Route path="plans" element={<PlansPage />} />
-          <Route path="*" element={<PlaceholderPage title="ページが見つかりません" phase="—" />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </HashRouter>

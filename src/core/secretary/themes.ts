@@ -73,10 +73,15 @@ export function suggestTheme(
   const genre = topGenre(songs)
   let combo = ''
   let attempts = 0
+  let doubled = false
   do {
-    combo = `${pickRandom(MOODS)}${pickRandom(SCENES)}`
+    const mood = pickRandom(MOODS)
+    const scene = pickRandom(SCENES)
+    combo = `${mood}${scene}`
+    // 「静かで穏やかな静かな図書館」のように、同じ言葉が重なる組み合わせは出さない
+    doubled = ['静か', '雨', '夢'].some((w) => mood.includes(w) && scene.includes(w))
     attempts++
-  } while (exclude.includes(combo) && attempts < 12)
+  } while ((doubled || exclude.includes(combo)) && attempts < 12)
 
   const ending = style === 'friendly' ? '曲はどうかな？' : style === 'cool' ? '曲はどうだろう。' : '曲はいかがでしょうか？'
   return { key: combo, text: `${genre ? `${genre}で、` : ''}${combo}をテーマにした${ending}` }

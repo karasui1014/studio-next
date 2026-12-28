@@ -15,7 +15,8 @@ export function SectionHead({
       <h2 className="text-[15px] font-bold">{title}</h2>
       {note && <span className="text-[11.5px] text-muted-foreground">{note}</span>}
       {moreTo && (
-        <Link to={moreTo} className="ml-auto shrink-0 text-xs font-semibold text-primary">
+        // 見た目の高さは変えずに、指で押せる範囲だけ上下左右に広げる
+        <Link to={moreTo} className="-my-3.5 -mr-2 ml-auto shrink-0 px-2 py-3.5 text-xs font-semibold text-primary">
           {moreLabel ?? 'すべて見る'} →
         </Link>
       )}
