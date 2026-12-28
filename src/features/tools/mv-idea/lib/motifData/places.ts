@@ -450,7 +450,7 @@ export const PLACES: Motif[] = [
     ['花を置いて、しばらくその場に立つ|lays down flowers and stands there for a while',
       '石にそっと片手を置く|gently rests one hand on the stone'],
     { mat: 'smoke', near: 'flower wind' }),
-  place('mansion', '古い洋館', 'the old mansion', '洋館 屋敷 お化け屋敷 館 mansion',
+  place('mansion', '古い洋館', 'the old mansion', '洋館 屋敷 お化け屋敷 おばけ屋敷 館 mansion',
     ['長い廊下の奥で、ドアがひとりでに少し開く|a door opens slightly by itself at the end of the hall',
       'ほこりをかぶったシャンデリアが、かすかにゆれる|a dusty chandelier sways faintly'],
     ['ろうそくを片手に、階段を下りてくる|comes down the stairs with a candle in one hand',

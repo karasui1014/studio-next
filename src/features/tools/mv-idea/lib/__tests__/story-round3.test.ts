@@ -208,7 +208,7 @@ describe('仕上げの最後に初めて読ませた文', () => {
     ['彼女が海に向かって叫ぶ', /海に向かって叫ぶ$/, /shouts .*toward the sea/],
     ['会えない夜、彼女が受話器を持ったまま眠る', /受話器を持つ$/, /the phone receiver/],
     ['人間に化けたタヌキが、縁日で恋をする', /^タヌキが、胸に手を当てて、そっと笑う$/, /newly in love/],
-    ['ベーシストが、弦の切れたベースで弾き続ける', /弦の切れたベースで弾く$/, /the bass that snapped/],
+    ['ベーシストが、弦の切れたベースで弾き続ける', /弦の切れたベースで弾き続ける$/, /the bass that snapped/],
     ['シンガーが、書きかけの歌詞を海に投げ捨てる', /書きかけの歌詞を海に投げ捨てる$/, /the half-written lyrics/],
     ['町の鼓笛隊が、雨の中を行進する', /行進する$/, /marching band from the town marches/],
     ['盗賊の娘が、王子の命を助ける', /王子の命を助ける$/, /the life of the prince/],
@@ -220,8 +220,12 @@ describe('仕上げの最後に初めて読ませた文', () => {
     expect(english(d)).not.toMatch(JA)
   })
   it('読めなかった部分は、使えていない所に出る', () => {
-    expect(unused('余命を告げられた彼女が、最後の旅行で海に向かって笑う')).toMatch(/余命/)
-    expect(unused('友達の少ない少年が、ギターと出会う')).toMatch(/友達の少ない/)
+    expect(unused('火星に取り残された宇宙飛行士が、地球に手紙を書く')).toMatch(/火星に取り残された/)
+    expect(unused('泣き虫の勇者が、だれも倒せなかった魔王に立ち向かう')).toMatch(/だれも倒せなかった/)
+  })
+  it('前は使えなかった説明も、読めるようになったものは話に入る', () => {
+    expect(steps('余命を告げられた彼女が、最後の旅行で海に向かって笑う')).toContain('彼女が、余命を告げられる')
+    expect(english('友達の少ない少年が、ギターと出会う')).toContain('the friendless boy')
   })
 })
 

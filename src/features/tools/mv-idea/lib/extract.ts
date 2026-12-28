@@ -53,6 +53,8 @@ export interface CastMember extends Found {
   plural: boolean
   creature: boolean
   look?: Line
+  /** 「もう一人の自分」。主人公と同じ顔の二人目。参照画像は主人公の1枚をそのまま使う */
+  double?: boolean
 }
 
 export interface TimeSetting extends Line {
