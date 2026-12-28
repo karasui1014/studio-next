@@ -1,10 +1,13 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp, Star } from 'lucide-react'
 
+import { SUNO_LIMITS } from '@/core/facts/suno'
 import { recordActivity } from '@/core/storage/activity'
 import { cn } from '@/core/ui/cn'
+import { AiHandoff } from '../AiHandoff'
 import { SaveToSong } from '../songLink'
-import { CopyButton } from '../ui'
+import { CopyButton, inputClass } from '../ui'
+import { consultText, readStyleReply, type StyleReply } from './lib/consult'
 import { markChanges } from './lib/marks'
 import { relatedEntries } from './lib/search'
 import { settingsLines } from './lib/settings'
@@ -25,6 +28,8 @@ export interface CardActions {
   onDelete: (entry: PromptEntry) => void
   onSaveSwap: (entry: PromptEntry, swapped: Swapped) => void
   onCompare: (style: string) => void
+  /** ほかのAIが直した文を、自分用の入力欄に入れる */
+  onAdopt: (entry: PromptEntry, swap: Swap, reply: StyleReply) => void
 }
 
 /** 「続きから」には、コピーした見本そのものへ戻れる行き先を残す */
@@ -152,6 +157,7 @@ function Detail({ entry, entries, songId, actions }: {
   const [swapOpen] = useState(() => Object.keys(swap).length > 0)
   const [wanted, setWanted] = useState<'tags' | 'text'>('tags')
   const [deleting, setDeleting] = useState(false)
+  const [wish, setWish] = useState('')
 
   const changeSwap = (next: Swap) => {
     setSwap(next)
@@ -268,6 +274,34 @@ function Detail({ entry, entries, songId, actions }: {
           </div>
         </div>
       )}
+
+      <Fold title="ほかのAIと、自分の曲に合わせて直す">
+        <AiHandoff
+          plain
+          title="この見本を元に、ほかのAIと作る"
+          about="見本と、作りたい曲のことをまとめて渡します。見本の言葉の意味を聞いたり、自分の曲に合う言い方を相談したりできます。"
+          text={consultText(now, wish)}
+          caution="貼る前に、中身を確かめてください。"
+          reply={{
+            about: '直したスタイルを「自分用」の入力欄に入れます。見本は、そのまま残ります。',
+            read: (text) => {
+              const reply = readStyleReply(text)
+              return reply ? [{
+                label: '直したスタイル', preview: [reply.prompt, reply.exclude ? `入れたくない音：${reply.exclude}` : ''].filter(Boolean).join('\n\n'),
+                note: reply.prompt.length > SUNO_LIMITS.style
+                  ? `${reply.prompt.length.toLocaleString()}字あります。Suno の欄の目安は${SUNO_LIMITS.style.toLocaleString()}字なので、後ろが入りきらないかもしれません。` : undefined,
+                button: '自分用の入力欄に入れる',
+                apply: () => { actions.onAdopt(entry, swap, reply); return '上の入力欄に入れました。確かめてから「保存」を押してください。' },
+              }] : []
+            },
+          }}
+        >
+          <label className="block">
+            <span className="text-[12.5px] font-semibold">作りたい曲（空でもかまいません）</span>
+            <textarea rows={2} className={`${inputClass} mt-1`} value={wish} onChange={(e) => setWish(e.target.value)} placeholder="例：夏の終わりの夜、バス停で別れる2人の歌。女性の声で、サビは力強く" />
+          </label>
+        </AiHandoff>
+      </Fold>
 
       {related.length > 0 && (
         <div>

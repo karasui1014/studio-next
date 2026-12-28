@@ -4,11 +4,12 @@ import { AlertTriangle, ArrowDown, Check, ChevronDown, ExternalLink, RotateCcw, 
 
 import { SUNO_CHECKED_AT, SUNO_LIMITS } from '@/core/facts/suno'
 import { cn } from '@/core/ui/cn'
+import { AiHandoff } from '../AiHandoff'
 import { SaveToSong } from '../songLink'
 import { CheckedAt, CopyButton } from '../ui'
 import { narrowingHint } from './lib/analyze'
 import type { Progress } from './lib/compare'
-import { buildConsult } from './lib/consult'
+import { buildConsult, readProducerReply } from './lib/consult'
 import { cueGuide } from './lib/lyrics'
 import type { Unused } from './lib/unused'
 import type { Passed } from './lib/saved'
@@ -584,22 +585,30 @@ export function ResultView({
         </Fold>
       )}
 
-      <section aria-labelledby="producer-consult" className={cardClass}>
-        <h3 id="producer-consult" className="text-[14px] font-bold">AIに相談する文</h3>
-        <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
-          入力した内容と、上の結果をまとめました。コピーして、ふだん使っている ChatGPT や Claude に貼ってください。
-          {/* 歌詞を入れていないのに「入っている」と言うと、どこかで漏れたのかと心配になる */}
-          {consult.includes('\n■ 歌詞\n') ? '歌詞も入っているので、貼る前に中身を確かめてください。' : '貼る前に、中身を確かめてください。'}
-        </p>
-        <details className="group mt-2 rounded-lg border border-border">
-          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 text-[12.5px] font-semibold [&::-webkit-details-marker]:hidden">
-            中身を見る
-            <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <p className="max-h-80 select-text overflow-y-auto whitespace-pre-wrap break-words border-t border-border p-3 text-[12px] leading-relaxed">{consult}</p>
-        </details>
-        <div className="mt-2.5"><CopyButton text={consult} label="相談する文をコピー" /></div>
-      </section>
+      <AiHandoff
+        about="入力した内容と、上の結果をまとめて渡します。理由を聞いたり、別の案を出してもらったりするのは、会話のできるAIが得意です。"
+        text={consult}
+        // 歌詞を入れていないのに「入っている」と言うと、どこかで漏れたのかと心配になる
+        caution={consult.includes('\n■ 歌詞\n') ? 'この文には、歌詞の全文が入っています。' : '貼る前に、中身を確かめてください。'}
+        reply={result.stage === 'release' ? undefined : {
+          about: 'AIが直したスタイル欄（頼んだときは歌詞も）を取り込んで、次にやることを出し直します。',
+          read: (reply) => {
+            const { style, lyrics } = readProducerReply(reply)
+            return [
+              ...(style === null ? [] : [{
+                label: '直したスタイル欄', preview: style, button: 'このスタイルを取り込む',
+                note: style.length > SUNO_LIMITS.style
+                  ? `${style.length.toLocaleString()}字あります。Suno の欄の目安は${SUNO_LIMITS.style.toLocaleString()}字なので、後ろが入りきらないかもしれません。` : undefined,
+                apply: () => { onApply('sunoPrompt', style); return 'スタイル欄を入れ替えて、次にやることを出し直しました。' },
+              }]),
+              ...(lyrics === null ? [] : [{
+                label: '直した歌詞', preview: lyrics, button: 'この歌詞を取り込む',
+                apply: () => { onApply('lyrics', lyrics); return '歌詞を入れ替えて、次にやることを出し直しました。' },
+              }]),
+            ]
+          },
+        }}
+      />
 
       <section aria-labelledby="producer-links" className={cardClass}>
         <h3 id="producer-links" className="text-[14px] font-bold">ここから続ける</h3>

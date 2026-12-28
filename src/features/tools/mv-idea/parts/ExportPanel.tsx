@@ -5,7 +5,7 @@ import { SUNO_CHECKED_AT, SUNO_SEQUENCE, SUNO_SOURCES } from '@/core/facts/suno'
 import { SaveToSong } from '../../songLink'
 import { CheckedAt, CopyButton } from '../../ui'
 import { downloadTextFile, formatJst, makeGenerationsText, resultToJson, resultToMarkdown, sanitizeFilename, shotsToCsv } from '../lib/export'
-import { makeChatBrief, makeImagePromptsText, makeSongNote, makeSunoSequenceBrief } from '../lib/handoff'
+import { makeImagePromptsText, makeSongNote, makeSunoSequenceBrief } from '../lib/handoff'
 import type { MvRun } from '../lib/runs'
 import type { MvPlanDetail } from '../lib/types'
 import { buttonClass } from './common'
@@ -39,9 +39,6 @@ export function ExportPanel({ run, detail, lang }: { run: MvRun; detail: MvPlanD
       <Item title={generations.length > 0 ? '動画AIに渡す' : '画像AIに渡す'}
         note={generations.length > 0 ? `${generations.length}回ぶんのプロンプトを、渡す画像の番号つきで並べます。1回ぶんずつ貼ってください。` : `${detail.shots.length}枚ぶんの絵のプロンプトを並べます。`}>
         <CopyButton label="全部のプロンプトをコピー" text={generations.length > 0 ? makeGenerationsText(detail, lang) : makeImagePromptsText(detail.shots, lang)} />
-      </Item>
-      <Item title="このショット表を、AIチャットで直す" note="ChatGPT・Claude・Gemini などに貼ると、曲に合わないカットを一緒に直せます。入力した曲の説明と歌詞も入ります。">
-        <CopyButton label="AIチャットに渡す文をコピー" text={makeChatBrief(input, detail)} />
       </Item>
       <Item title="Suno の Visuals で組む"
         note={<>

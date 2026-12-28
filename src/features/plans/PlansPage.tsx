@@ -105,7 +105,7 @@ const CARDS: RoleCard[] = [
     },
     externalFeatures: ['Seedance Batch Studio', 'シーダンス2.5 プロンプト工房'],
     externalFeatureNotes: {
-      'Seedance Batch Studio': '複数の動画生成をまとめて進められる制作ツール',
+      'Seedance Batch Studio': 'Seedance に渡す画像素材をまとめて作り、順番に並べる',
       'シーダンス2.5 プロンプト工房': 'イメージから映像生成用プロンプトを作成',
     },
   },
@@ -281,6 +281,17 @@ function MembershipBox() {
             （継続してご利用の場合は、同じキーを入れ直すと延長されます）
           </span>
         )}
+        {/* この画面には解約のボタンが無い。探し回らずに済むよう、手続きする場所を書いておく */}
+        <span className="mt-0.5 block">
+          加入中のメンバーシップの解約や変更は、
+          <a
+            href="https://www.youtube.com/paid_memberships" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+            className="underline underline-offset-2"
+          >
+            YouTube のメンバーシップの管理画面
+          </a>
+          から手続きしてください。
+        </span>
       </p>
       {/* 小さな文字を押しまちがえただけで権限が外れると、キーを探すところからやり直しになる。
           「戻しました」だけでは、YouTube の支払いも止まったと思いこむので、止まらないことも先に伝える */}

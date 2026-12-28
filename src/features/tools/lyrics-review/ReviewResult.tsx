@@ -3,12 +3,13 @@ import { ArrowRight } from 'lucide-react'
 
 import { SUNO_CHECKED_AT, SUNO_EDIT_LYRICS, SUNO_SOURCES } from '@/core/facts/suno'
 import { cn } from '@/core/ui/cn'
+import { AiHandoff } from '../AiHandoff'
 import { SaveToSong } from '../songLink'
 import { CheckedAt, CopyButton, inputClass } from '../ui'
 import { LineList, smallButton } from './LineList'
 import { diffText } from './lib/compare'
-import { CONSULT_GOALS, consultText, type ConsultGoal } from './lib/consult'
-import { changesOf, pendingCount, pendingKey, replaceLines, revertLine, startWork, workText, type WorkLine } from './lib/document'
+import { CONSULT_GOALS, consultText, readLyricsReply, type ConsultGoal } from './lib/consult'
+import { adoptText, changesOf, pendingCount, pendingKey, replaceLines, revertLine, startWork, workText, type WorkLine } from './lib/document'
 import { openTokens, type MisreadGroup } from './lib/misreadGroups'
 import { checkWritten, type ReadingOverrides, type ReadToken } from './lib/reading'
 import {
@@ -759,28 +760,42 @@ export function ReviewResult({
         </div>
       </Card>
 
-      {/* ---------- AIに相談 ---------- */}
-      <Card
-        id="consult" title="AIに相談する文をコピー"
-        note="言い換えや書き直しは、会話のできるAIのほうが得意です。歌詞と、ここで数えたことをまとめた相談文を作ります。"
-      >
-        <div className={panel}>
+      {/* ---------- ほかのAIと一緒に ---------- */}
+      <div id={areaId('consult')} className="scroll-mt-20">
+        <AiHandoff
+          about="言い換えや書き直しは、会話のできるAIのほうが得意です。歌詞と、ここで数えた拍数や読みをまとめて渡すと、長さの合った案が返ってきやすくなります。"
+          text={consult}
+          caution="この文には、歌詞の全文が入っています。"
+          reply={{
+            about: '直した歌詞を取り込んで、拍数・韻・読みをもう一度数えます。変えた行は「直した歌詞」に並び、1つずつ元に戻せます。',
+            read: (reply) => {
+              const text = readLyricsReply(reply)
+              if (text === null) return []
+              const next = adoptText(lines, text)
+              const lost = changesOf(adoptText(startWork(edited), text), edited).filter((c) => c.before.trim() && !c.after.trim()).length
+              return [{
+                label: '直した歌詞', preview: text, button: 'この歌詞を取り込む',
+                note: workText(next) === edited ? 'いまの歌詞と同じです。'
+                  : lost > 0 ? 'いまの歌詞にあって、この返事に無い行があります。取り込むと、そこは空の行になります。' : undefined,
+                apply: () => {
+                  setNotice({ area: 'changes', text: 'AIの返事の歌詞を取り込んで、数え直しました。', before: lines })
+                  setWork(next)
+                  setOpenLine(null)
+                  go('changes')
+                  return '取り込みました。変えた行は、上の「直した歌詞」で見られます。'
+                },
+              }]
+            },
+          }}
+        >
           <label className="block">
-            <span className="text-[12.5px] font-semibold">相談したいこと</span>
+            <span className="text-[12.5px] font-semibold">頼みたいこと</span>
             <select className={cn(inputClass, 'mt-1 min-h-[44px]')} value={goal} onChange={(e) => setGoal(e.target.value as ConsultGoal)}>
               {CONSULT_GOALS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
             </select>
           </label>
-          <details className="mt-2 rounded-lg border border-border px-3">
-            <summary className="flex min-h-[44px] cursor-pointer items-center text-[12.5px] font-semibold">相談文の中身を見る</summary>
-            <pre className="mb-3 max-h-[320px] overflow-auto whitespace-pre-wrap break-words font-sans text-[12.5px] leading-relaxed">{consult}</pre>
-          </details>
-          <div className="mt-2.5"><CopyButton text={consult} label="相談文をコピー" /></div>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-muted-foreground">
-            この文には歌詞の全文が入っています。外へ出るのは、あなたがほかのAIに貼ったときだけです。
-          </p>
-        </div>
-      </Card>
+        </AiHandoff>
+      </div>
     </div>
   )
 }

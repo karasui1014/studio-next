@@ -114,7 +114,7 @@ export function AiProducerPage() {
   const apply = (field: 'sunoPrompt' | 'lyrics', value: string) => {
     if (!result) return
     // 書いてもらったものを置き換えるので、いつでも戻せるようにしておく
-    show({ ...form, [field]: value }, { replaced: form[field].trim() ? { field, value: form[field], applied: value } : undefined })
+    show({ ...form, [field]: value }, { replaced: { field, value: form[field], applied: value } })
   }
 
   const pass = (id: string, mark: 'done' | 'later' | null) => {
@@ -196,7 +196,7 @@ export function AiProducerPage() {
               headingRef={headingRef}
               input={seen} result={result} progress={progress} passed={saved.passed} stale={stale}
               undo={undo && !stale ? {
-                label: undo.field === 'sunoPrompt' ? 'Sunoプロンプトを、直したものに入れ替えました。元の文に戻せます。' : '歌詞を、見出しを足したものに入れ替えました。元の歌詞に戻せます。',
+                label: `${undo.field === 'sunoPrompt' ? 'Sunoプロンプト' : '歌詞'}を入れ替えました。${undo.value.trim() ? '元の文' : '入れる前（空の欄）'}に戻せます。`,
                 run: () => {
                   const back = { ...form, [undo.field]: undo.value }
                   setSaved((prev) => ({ ...prev, form: back, seen: back, before: null, undo: prev.undo.filter((u) => u !== undo) }))

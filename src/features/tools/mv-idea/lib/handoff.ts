@@ -1,3 +1,4 @@
+import { replyFormat } from '@/core/handoff/reply'
 import { SUNO_CHECKED_AT, SUNO_SEQUENCE } from '@/core/facts/suno'
 import { formatChecked } from '@/core/facts/freshness'
 import { videoModel } from '@/core/facts/video'
@@ -5,6 +6,7 @@ import { makeGenerationsText, makePlanMemoText } from './export'
 import { shotsBySection } from './edit'
 import { sceneEn } from './prompts'
 import { applyWords } from './ownWords'
+import { REPLY_CAMERAS, REPLY_COMPOSITIONS, REPLY_NAME } from './reply'
 import { toEnglish } from './words'
 import { formatSec, shotSeconds, type MvIdeaInput, type MvPlanDetail, type MvShot, type MvTimelineBlock } from './types'
 
@@ -61,7 +63,14 @@ export function makeChatBrief(input: MvIdeaInput, detail: MvPlanDetail): string 
     '■ お願いしたいこと（1つずつ、私の返事を待ちながら進めてください）',
     '1. 曲の説明や歌詞と合っていないカット、ほかの曲でも使えそうなありふれたカットを、理由つきで5つまで挙げる',
     '2. 挙げたカットの代わりを、同じ秒数で2案ずつ出す（だれが・どこで・何をするかまで具体的に）',
-    '3. 私が選んだら、カット表の形（S番号・秒数・場面・構図・カメラ）で直した行だけを書く',
+    '3. 私が選んだら、直したカットだけを、下の「返事の書き方」の形で書く。秒数は変えない',
+    '',
+    '■ 返事の書き方（手元のツールに、そのまま戻せます）',
+    '- 1行に1カット。「番号｜だれが・どこで・何をするか（日本語）｜同じ内容の英語｜構図｜カメラ」',
+    '- 英語は、画に映るものだけを短い1文で書く。画風・カメラ・文字のことは入れない',
+    `- 構図は、次から選ぶ：${REPLY_COMPOSITIONS.join('、')}`,
+    `- カメラは、次から選ぶ：${REPLY_CAMERAS.join('、')}`,
+    replyFormat(REPLY_NAME, '「S02｜祖父が踏切の前で手を振る｜the grandfather waves in front of the railway crossing｜全身｜固定」のように書く'),
   ].filter((line, i, all) => line !== '' || all[i - 1] !== '').join('\n')
 }
 

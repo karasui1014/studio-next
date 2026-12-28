@@ -7,6 +7,7 @@ import {
   ROLE_LABEL, satisfiesRole, useRole, youtubeTierFor, type Role,
 } from '@/core/entitlement/role'
 import { cn } from '@/core/ui/cn'
+import { AI_GUIDE_ID, AiHandoffGuide } from './AiHandoffGuide'
 import { EXTERNAL_TOOLS, TOOLS, type ExternalTool } from './catalog'
 
 /** ロック表示に現れるのは有料プランだけ（free のツールは誰にもロックされない） */
@@ -173,7 +174,7 @@ export function ToolsPage() {
   useEffect(() => {
     if (!wanted) return
     const t = setTimeout(() => {
-      document.getElementById(`tool-${wanted}`)?.scrollIntoView({ block: 'center' })
+      document.getElementById(`tool-${wanted}`)?.scrollIntoView({ block: wanted === AI_GUIDE_ID ? 'start' : 'center' })
     }, 80)
     return () => clearTimeout(t)
   }, [wanted])
@@ -247,6 +248,8 @@ export function ToolsPage() {
           )
         })}
       </div>
+
+      <AiHandoffGuide wanted={wanted === AI_GUIDE_ID} />
 
       <p className="mt-8 flex items-center gap-2 text-[10.5px] font-bold tracking-wide text-muted-foreground">
         外部ツール（別サイトが開きます）

@@ -2,10 +2,13 @@ import { useMemo, useState, type RefObject } from 'react'
 
 import { VIDEO_CHECKED_AT, VIDEO_MODELS } from '@/core/facts/video'
 import { cn } from '@/core/ui/cn'
+import { AiHandoff } from '../../AiHandoff'
 import { CheckedAt, CopyButton, Field } from '../../ui'
 import { lengthGap, sectionDrift } from '../lib/edit'
 import { untranslatedIn } from '../lib/english'
+import { makeChatBrief } from '../lib/handoff'
 import type { OwnWords } from '../lib/ownWords'
+import { readShotsReply } from '../lib/reply'
 import type { MvRun } from '../lib/runs'
 import { withShotTyping, type Typing } from '../lib/typing'
 import { formatSec, type MvConsistency, type MvPlanDetail } from '../lib/types'
@@ -145,6 +148,28 @@ export function PlanView({
         <ShotTable detail={detail} lang={lang} actions={actions} openShots={openShots} openSections={openSections} onToggleShot={onToggleShot} onToggleSection={onToggleSection}
           typing={typing.shots} onTyped={(id, t) => onTyping({ shots: withShotTyping(typing, id, t) })} />
       </div>
+
+      <AiHandoff
+        title="ほかのAIと、このショット表を直す"
+        about="曲に合わないカットや、ありふれたカットを、AIと話しながら直せます。曲の説明と、いまのショット表をまとめて渡します。"
+        text={makeChatBrief(run.input, detail)}
+        caution={run.input.lyrics.trim() || run.input.timedLyrics?.trim() ? 'この文には、曲の説明と歌詞の全文が入っています。' : 'この文には、曲の説明が入っています。'}
+        reply={{
+          about: '直したカットだけが入れ替わり、動画AIに渡す英語の文も、その内容で作り直します。',
+          read: (reply) => {
+            const rows = readShotsReply(reply, detail.shots)
+            if (rows.length === 0) return []
+            const noEnglish = rows.filter((r) => !r.en).length
+            return [{
+              label: `直した${rows.length}カット`,
+              preview: rows.map((r) => [`S${String(r.no).padStart(2, '0')}　${r.scene}`, r.en, [r.composition, r.cameraMove].filter(Boolean).join('・')].filter(Boolean).join('\n')).join('\n\n'),
+              note: noEnglish > 0 ? `${noEnglish}カットに英語が付いていません。英語にできない言葉が残ったら、取り込んだあと、ショット表の近くの「英語を入れる」から足せます。` : undefined,
+              button: 'このカットを取り込む',
+              apply: () => { actions.adopt(rows); return `${rows.length}カットを入れ替えました。画面の下の「元に戻す」で戻せます。` },
+            }]
+          },
+        }}
+      />
 
       <div>
         <h3 className="mb-2 text-[14px] font-bold">渡す・残す</h3>

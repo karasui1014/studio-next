@@ -1,3 +1,4 @@
+import { readReply, replyFormat } from '@/core/handoff/reply'
 import { DESTINATIONS, OWN_PARTS, SONG_VERSIONS } from '@/core/facts/release'
 import { SUNO_LIMITS, SUNO_MODELS } from '@/core/facts/suno'
 import { troubleById } from './fixRoutes'
@@ -54,5 +55,19 @@ export function buildConsult(input: ProducerInput, result: ProducerResult): stri
       '確かでないことは「分からない」と書いてください。',
     ]
   parts.push(`■ お願い\n${asks.map((a, i) => `${i + 1}. ${a}`).join('\n')}`)
+  if (result.stage !== 'release') {
+    parts.push([
+      '■ 返事の書き方\n理由や案は、ふつうに書いてください。最後に、おすすめのスタイル欄の全文を次の形で書いてください。手元のツールに、そのまま戻せます。',
+      replyFormat(REPLY.style, 'スタイル欄に貼る英語の全文だけを書く'),
+      ...(input.lyrics.trim() ? ['私が「歌詞も直して」と頼んだときだけ、歌詞の全文も次の形で書いてください。', replyFormat(REPLY.lyrics, '歌詞の全文。[ ] の見出しも残す')] : []),
+    ].join('\n'))
+  }
   return parts.join('\n\n')
+}
+
+const REPLY = { style: 'スタイル', lyrics: '歌詞' } as const
+
+/** AIの返事から、スタイル欄と歌詞を取り出す。無かったものは null */
+export function readProducerReply(reply: string): { style: string | null; lyrics: string | null } {
+  return { style: readReply(reply, REPLY.style)?.replace(/\s*\n\s*/g, ' ') ?? null, lyrics: readReply(reply, REPLY.lyrics) }
 }

@@ -1,3 +1,4 @@
+import { readReply, replyFormat } from '@/core/handoff/reply'
 import { diffText } from './compare'
 import { longReason, openMisreads, placesOf, type LyricsReview } from './review'
 import { parseBpm } from './tempo'
@@ -85,6 +86,24 @@ export function consultText(review: LyricsReview, input: ReviewInput, goal: Cons
     ...(unread.length > 0 ? [`- 読みが分からず、1字2拍の仮の数で数えた語：${unread.slice(0, 15).join('')}`] : []),
     '', '# 歌詞（行の頭の数字は拍数）',
     ...review.lines.map((l) => (l.number > 0 ? `${l.mora}　${l.text.trim()}` : l.text.trim())),
+    '', '# 返事の書き方',
+    '- 案と理由は、ふつうに書いてください',
+    '- 最後に、いちばんおすすめの案を入れた歌詞の全文を、次の形で書いてください。手元のツールに、そのまま戻せます',
+    '- 私が別の案を選んだら、同じ形でもう一度書いてください',
+    replyFormat(REPLY_NAME, '歌詞の全文。[ ] の見出しと空の行も、元のまま残す。拍数・読み・番号は書かない'),
   ].join('\n').trimEnd()
+}
+
+const REPLY_NAME = '歌詞'
+
+/** AIの返事から、直した歌詞の全文を取り出す。渡した文と同じ「17　」のような拍数が付いていたら外す */
+export function readLyricsReply(reply: string): string | null {
+  const text = readReply(reply, REPLY_NAME)
+  if (text === null) return null
+  const lines = text.split('\n')
+  const sung = lines.filter((l) => l.trim() && !/^\s*[[［]/.test(l))
+  const counted = /^\s*\d{1,2}[　\t]\s*/
+  const numbered = sung.length > 0 && sung.filter((l) => counted.test(l)).length > sung.length / 2
+  return numbered ? lines.map((l) => l.replace(counted, '')).join('\n') : text
 }
 

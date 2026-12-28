@@ -12,6 +12,7 @@ import { CheckedAt, CopyButton, ToolHeader, useReveal } from '../ui'
 import { CompareView } from './CompareView'
 import { EntryEditor } from './EntryEditor'
 import { FilterPanel } from './FilterPanel'
+import { formFromReply } from './lib/consult'
 import { LEGACY_ID_MAP } from './lib/data'
 import { STORAGE_KEYS } from './lib/deps'
 import { promptDexRepository as repository } from './lib/repository'
@@ -228,6 +229,7 @@ export function PromptDexPage() {
     },
     onEdit: (entry, swap) => startEditor({ form: formFromEntry(applySwap(entry, swap).entry), editingId: entry.id, baseId: null, swap }),
     onCopyToEdit: (entry, swap) => startEditor({ form: formFromSample(entry, swap), editingId: null, baseId: entry.id, swap }),
+    onAdopt: (entry, swap, reply) => startEditor({ form: formFromReply(entry, swap, reply), editingId: null, baseId: entry.id, swap: {} }),
     onDelete: (entry) => {
       if (!repository.removeUserEntry(entry.id)) {
         setNotice({ text: '削除できませんでした。もう一度お試しください。', failed: true })

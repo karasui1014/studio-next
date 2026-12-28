@@ -5,6 +5,7 @@ import { cn } from '@/core/ui/cn'
 import { CopyButton, Field } from '../../ui'
 import { castOfShot, MAX_CUT_SEC, MIN_CUT_SEC, readCast, type Cast, type CastPerson, type ShotText } from '../lib/edit'
 import { CAMERA_MOVES, COMPOSITIONS } from '../lib/phrases'
+import type { ShotReply } from '../lib/reply'
 import { differ, hasTyping, restore, type Typed } from '../lib/typing'
 import { formatSec, shotSeconds, type MvShot } from '../lib/types'
 import { accentText, buttonClass, fieldClass, primaryClass, PromptText } from './common'
@@ -20,6 +21,8 @@ export interface ShotActions {
   text: (id: string, text: Partial<ShotText>, cast?: Cast) => void
   /** 動画AIが1回で作れる長さに収まるよう分ける */
   split: (ids: string[], maxSec: number) => void
+  /** AIチャットで直してもらったカットを入れる */
+  adopt: (rows: ShotReply[]) => void
 }
 
 const COMPOSITION_LIST: string[] = Object.values(COMPOSITIONS).map((c) => c.ja)

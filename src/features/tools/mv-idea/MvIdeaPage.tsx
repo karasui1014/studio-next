@@ -15,6 +15,7 @@ import { removeNames } from './lib/names'
 import { motifLabel } from './lib/motifPick'
 import { createRun, discardRun, listOpenable, openLatestOf, openRun as openSaved, RUNS_KEY, saveRun, unsavedRunKey, type MvRun, type MvRunSummary } from './lib/runs'
 import { changeWords, readWords, type OwnWords } from './lib/ownWords'
+import { adoptShots } from './lib/reply'
 import type { StoryFix } from './lib/story/fix'
 import { typingOf, withTyping, type Typing } from './lib/typing'
 import { validateInput, type MvConcept, type MvEvidence, type MvIdeaInput, type MvPlanDetail, type MvShot } from './lib/types'
@@ -325,6 +326,11 @@ export function MvIdeaPage() {
       if (!detail) return
       const names = detail.shots.filter((s) => ids.includes(s.id)).map(label)
       edit({ shots: ids.reduce((shots, id) => splitShot(shots, id, maxSec), detail.shots) }, `${names.join('・')}を、${maxSec}秒までのカットに分けました`)
+    },
+    adopt: (rows) => {
+      if (!detail) return
+      const { shots, names } = adoptShots(detail.shots, rows, castOf(detail))
+      edit({ shots }, `AIの返事で、${rows.length}カットを直しました${names.length > 0 ? `（「${names.join('」「')}」は、人や作品の名前なので外しました）` : ''}`)
     },
     text: (id, text, cast) => {
       const s = detail?.shots.find((x) => x.id === id)

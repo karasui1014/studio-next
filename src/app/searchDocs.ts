@@ -74,6 +74,14 @@ export function buildSearchDocs({
     to: n.to,
   }))
 
+  // 制作ツールの画面の中にある案内。画面の名前ではないので、別に足す
+  const aiGuide: SearchDoc = {
+    id: 'guide:ai-handoff', group: 'screen', title: 'ほかのAIと一緒に使う', fields: [],
+    sub: '歌詞やカットを、ChatGPT などに渡して、直したものを戻す',
+    keywords: 'ChatGPT チャットGPT チャッピー GPT Claude クロード Gemini ジェミニ 生成AI 連携 相談',
+    to: '/tools?tool=ai-handoff',
+  }
+
   const tools: SearchDoc[] = TOOLS.filter((t) => t.to && !screens.some((s) => s.to === t.to)).map((t) => ({
     id: `tool:${t.id}`,
     group: 'screen',
@@ -136,5 +144,5 @@ export function buildSearchDocs({
     sub: 'スマホは2本の指で画面を広げます。パソコンは、⌘（Windowsは Ctrl）を押しながら「＋」を押します。もとに戻すのは「0」です',
   }]
 
-  return [...songDocs, ...screens, ...tips, ...tools, ...external, ...prompts, ...guide, ...newsDocs]
+  return [...songDocs, ...screens, ...tips, aiGuide, ...tools, ...external, ...prompts, ...guide, ...newsDocs]
 }
