@@ -204,8 +204,8 @@ describe('よくある見せ場が読める（V09）', () => {
     for (const s of lastShots('雪山の小屋で、二人の登山者が暖炉を囲む。夜が明けると、足跡だけが残っている')) expect(s.background).toContain('夜明け')
   })
   it('もう動きで書いてある文には、「動きで書いて」と返さない', () => {
-    expect(tellsMotion('犬が、公園で少年を待つ')).toBe(true)
-    for (const u of ['「首飾り」という言葉', '優しくて', 'さびしい気持ち']) expect(tellsMotion(u), u).toBe(false)
+    for (const u of ['犬が、公園で少年を待つ', '猫が、箱をもてあそぶ']) expect(tellsMotion(u), u).toBe(true)
+    for (const u of ['「首飾り」という言葉', '優しくて', 'さびしい気持ち', '光る夜']) expect(tellsMotion(u), u).toBe(false)
   })
 })
 

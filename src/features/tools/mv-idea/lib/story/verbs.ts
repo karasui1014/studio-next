@@ -351,6 +351,7 @@ export const VERBS: VerbDef[] = [
   verb('funnyface', '変な顔をする へんな顔をする 変顔をする おかしな顔をする', 'makes a funny face{t: at }', { alts: ['A:ほっぺたを、両手でつぶす|squishes both cheeks with the hands'], after: ['A:手をはなして、相手の顔をうかがう|lets go and waits for a reaction'] }),
   verb('cover', '毛布をかける 毛布を掛ける 布団をかける 上着をかける', 'lays a cover gently over {t|someone}', { rel: true, before: ['A:足音をしのばせて、近づく|comes closer on quiet feet'], alts: ['A:肩まで、そっと引きあげる|pulls it gently up to the shoulders'], after: ['A:しばらく、寝顔を見ている|watches the sleeping face for a while'] }),
   verb('loseeachother', 'はぐれる 見失う', 'loses sight of {o|the other}{w|} in the crowd', { rel: true, alts: ['A:人ごみの中で、ふり返る|turns around in the crowd', 'A:背のびをして、まわりをさがす|stands on tiptoe, searching around'], after: ['A:足を止めて、名前を呼ぶ|stops and calls out the name'] }),
+  verb('roll', '転がす ころがす', 'rolls {o|it}{t: toward }', { alts: ['-:転がった先で、ゆっくり止まる|it rolls and slowly comes to a stop'], after: ['A:止まった先を、じっと見る|stares at where it stopped'] }),
   verb('mimic', 'まねをする 真似をする まねする 真似する', 'does an imitation', { alts: ['A:おおげさに、体を動かす|moves with big, playful gestures'], after: ['A:手をとめて、反応をうかがう|stops and waits for a reaction'] }),
   verb('bow', '礼をする お辞儀をする おじぎをする 頭を下げる', 'bows deeply{t: to }', { before: ['A:背すじをのばして、前を見る|straightens up and looks ahead'], alts: ['A:頭を下げたまま、しばらく動かない|stays bowed for a while'], after: ['A:ゆっくり、顔を上げる|slowly lifts the face'] }),
   verb('drunk', '酔う 酔っぱらう 酔っ払う', 'gets tipsy', { show: '{p}{v}|is a little tipsy', alts: ['A:壁に手をついて、足をとめる|puts a hand on the wall and stops'] }),

@@ -49,7 +49,7 @@ export function StoryNote({ story, unused, onWriteMore }: { story?: MvStory; unu
           {left.some(tellsMotion) && (
             <p className="mt-1.5">
               もう動きで書いてある文は、短く1文に分けると読めることがあります。
-              たとえば「だれが、何をする。」で、いったん区切ってください。
+              それでも出るときは、「走る」「見る」「渡す」のような、よく使う動きの言葉に変えてみてください。
             </p>
           )}
           {left.some((u) => !tellsMotion(u)) && <p className="mt-1.5">
