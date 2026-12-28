@@ -53,8 +53,19 @@ export interface MvIdeaInput {
   availableAssets: string // 使用できる素材
   avoid: string // 避けたい表現
   referenceNote: string // 参考画像の説明
-  /** 「一部再生成」でバリエーションを変えるシード */
+  /** 「別の3案」の番号。同じ入力と同じ番号なら、いつも同じ答えになる */
   seed: number
+  // ここから下は 3版で足した項目。古い保存データには無いので任意
+  /** 使う動画AI（src/core/facts/video.ts の id）。空＝まだ決めていない */
+  videoModelId?: string
+  /** 「この曲から拾ったもの」から外したものの id */
+  motifOff?: string[]
+  /** 自分で足したものの id（motifs.ts） */
+  motifOn?: string[]
+  /** 別に貼り付けた、時刻つきの歌詞（LRC・SRT） */
+  timedLyrics?: string
+  /** ショート動画の長さ（秒）。空なら60秒まで */
+  shortsSec?: number
 }
 
 /** 選択した既存曲から自動収集する読み取り専用コンテキスト */
