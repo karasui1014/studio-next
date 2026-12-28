@@ -9,8 +9,8 @@ export const AI_GUIDE_ID = 'ai-handoff'
 /** どの道具から、何を頼めて、何が戻るか。道具の中の見出しと同じ順にしておく */
 const USES: { to: string; name: string; ask: string; back: string }[] = [
   { to: '/tools/lyrics-review', name: '歌詞レビュー', ask: '長い行の言い換え、サビの書き直し', back: '直した歌詞が入り、拍数と読みを数え直します' },
-  { to: '/tools/ai-producer', name: 'AIプロデューサー', ask: 'イメージと違う理由、スタイルの別の案', back: 'スタイル欄と歌詞が入れ替わり、次にやることが出直します' },
-  { to: '/tools/mv-idea', name: 'MVアイデアジェネレーター', ask: '曲に合わないカットの直し', back: '直したカットが入り、動画AI用の英語も作り直します' },
+  { to: '/tools/ai-producer', name: 'AIプロデューサー', ask: 'イメージと違う理由、スタイルの別の案', back: 'スタイル欄や歌詞が入れ替わり、次にやることを出し直します' },
+  { to: '/tools/mv-idea', name: 'MVアイデア', ask: '曲に合わないカットの直し', back: '直したカットが入り、動画AI用の英語も作り直します' },
   { to: '/prompts', name: 'プロンプト工房', ask: '見本を、自分の曲に合わせて直す', back: '「自分用」の入力欄に入ります。見本は残ります' },
 ]
 
@@ -55,7 +55,7 @@ export function AiHandoffGuide({ wanted }: { wanted: boolean }) {
         ))}
       </ul>
       <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-        外部ツールの「シーダンス2.5 プロンプト工房」と「絵コンテツール」にも、AIに渡すボタンがあります。
+        外部ツールの「スタイルプロンプト工房」「楽曲批評ツール」「シーダンス2.5 プロンプト工房」「絵コンテツール」にも、AIに渡すボタンがあります。
       </p>
 
       <div className="mt-3 flex flex-wrap gap-2">
