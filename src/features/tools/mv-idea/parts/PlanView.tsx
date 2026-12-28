@@ -5,10 +5,12 @@ import { cn } from '@/core/ui/cn'
 import { CheckedAt, CopyButton, Field } from '../../ui'
 import { lengthGap, sectionDrift } from '../lib/edit'
 import { untranslatedIn } from '../lib/english'
+import type { OwnWords } from '../lib/ownWords'
 import type { MvRun } from '../lib/runs'
 import { formatSec, type MvConsistency, type MvPlanDetail } from '../lib/types'
 import { Bullets, buttonClass, fieldClass, Fold, Notice, PromptText } from './common'
 import { ConsistencyPanel } from './ConsistencyPanel'
+import { EnglishWords } from './EnglishWords'
 import { ExportPanel } from './ExportPanel'
 import { ModelTable } from './ModelTable'
 import type { Lang, ShotActions } from './ShotRow'
@@ -18,7 +20,7 @@ const ROLE: Record<string, string> = { character: '人物', place: '場所', pro
 
 /** 選んだ案の、ショット表とその先 */
 export function PlanView({
-  run, detail, headingRef, modelId, actions, openShots, openSections, onToggleShot, onToggleSection, onOpenAll, onModel, onConsistency, onFit,
+  run, detail, headingRef, modelId, actions, openShots, openSections, onToggleShot, onToggleSection, onOpenAll, onModel, onConsistency, onFit, words, onWords,
 }: {
   run: MvRun
   detail: MvPlanDetail
@@ -33,6 +35,9 @@ export function PlanView({
   onModel: (id: string) => void
   onConsistency: (c: MvConsistency) => void
   onFit: () => void
+  /** この端末に残してある、自分で入れた英語 */
+  words: OwnWords
+  onWords: (add: OwnWords, remove: string[]) => string
 }) {
   const [lang, setLang] = useState<Lang>('en')
   const generations = detail.generations ?? []
@@ -107,19 +112,7 @@ export function PlanView({
       {!still && <ModelTable selectedId={modelId} onPick={onModel} />}
 
       {/* 日本語版をコピーする人には、関係のない知らせ */}
-      {lang === 'en' && leftover.length > 0 && (
-        <Notice tone="warn">
-          <p className="font-bold">ここは英語にできていません</p>
-          <ul className="mt-1 space-y-0.5">
-            {leftover.map(({ word, shots }) => (
-              <li key={word} className="break-words">
-                「{word}」{shots.length > 0 && <span className="text-muted-foreground">（{shots.slice(0, 4).map((n) => `S${String(n).padStart(2, '0')}`).join('・')}{shots.length > 4 ? ' ほか' : ''}）</span>}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1.5">まちがった訳にならないよう、英語のプロンプトの中に、引用符で囲んで日本語のまま残してあります。動画AIに伝わらないことがあるので、貼る前に、その部分を英語に書きかえてください。</p>
-        </Notice>
-      )}
+      {lang === 'en' && <EnglishWords left={leftover} used={detail.words ?? {}} all={words} onSave={onWords} />}
 
       {references.length > 0 && (
         <Fold title={`先に作る参照画像（${references.length}枚）`} note={references.map((r) => r.name).join('・')}>

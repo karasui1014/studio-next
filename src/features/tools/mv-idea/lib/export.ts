@@ -1,3 +1,4 @@
+import { fixLines } from './story/fix'
 import type { MvConcept, MvIdeaInput, MvIdeaResult, MvPlanDetail, MvShot } from './types'
 import { BUDGET_META, DIFFICULTY_META, MV_PLAN_MODES, formatSec, shotSeconds } from './types'
 
@@ -99,6 +100,9 @@ export function resultToMarkdown(
       `生成エンジン: ${meta.providerName}`,
     ]),
   )
+
+  const fix = fixLines(input.storyFix)
+  if (fix.length > 0) parts.push('', '## 自分で直した話', '', bulletList(fix))
 
   parts.push('', '## 1. 企画案(3案)', '')
   result.concepts.forEach((c, i) => {
@@ -216,6 +220,8 @@ export function resultToMarkdown(
   parts.push('', '## 10. サムネイル案', '', bulletList(detail.thumbnailIdeas))
   parts.push('', '## 11. Shorts転用案', '', bulletList(detail.shortsIdeas))
   parts.push('', '## 12. 人物・色・画風の設定', '', consistencyBlock(detail))
+  const words = Object.entries(detail.words ?? {})
+  if (words.length > 0) parts.push('', '### 自分で入れた英語', '', bulletList(words.map(([ja, en]) => `${ja} → ${en}`)))
   parts.push('', '### 編集メモ(全体)', '', bulletList(detail.editNotes))
   parts.push('')
   return parts.join('\n')

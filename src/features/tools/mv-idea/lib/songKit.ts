@@ -2,6 +2,7 @@ import { extractSong, hashText, maskMeta, TIMES, type CastMember, type Extractio
 import { motifById, type CutLine, type Line, type Material, type Motif, type TimeOfDay } from './motifs'
 import { heroActs, suitsHero, worldIds } from './heroFit'
 import type { Mood } from './moods'
+import { applyFix, hasFix, tidyFix } from './story/fix'
 import { readStory, type Story } from './story/story'
 import type { MvIdeaInput } from './types'
 
@@ -41,6 +42,10 @@ export interface SongKit {
   storyFailed?: boolean
   /** 画面に出る人の全員。0番が主役 */
   cast: CastMember[]
+  /** 「登場人物」「舞台」の欄に書いてあること。読み取りを直したときは、直したあとのもの */
+  typed: { hero: string; stage: string }
+  /** 直す前の読み取り。直していなければ無い */
+  before?: SongKit
 }
 
 /** 時刻が進んだ先の時間帯 */
@@ -171,9 +176,22 @@ function excerptOf(text: string): string {
 }
 
 export function buildKit(input: MvIdeaInput): SongKit {
-  const ex = extractSong(input)
+  if (!hasFix(input.storyFix)) return assemble(input)
+  // 直した所だけを入れかえるので、直す前の読み取りも要る
+  return assemble(input, assemble({ ...input, storyFix: undefined }))
+}
+
+function assemble(input: MvIdeaInput, before?: SongKit): SongKit {
+  const fix = before && hasFix(input.storyFix) ? tidyFix(input.storyFix) : null
+  const typedHero = input.characters.trim() !== ''
+  const typed = {
+    hero: fix?.hero !== undefined && typedHero ? fix.hero : input.characters.trim(),
+    stage: fix?.place !== undefined ? '' : input.stage.trim(),
+  }
+  const ex = extractSong(fix ? { ...input, characters: typed.hero, stage: typed.stage, description: [input.description, fix.core, fix.end].filter(Boolean).join('。\n') } : input)
   const seed = input.seed
-  const h = hashText([
+  // 直しても、案の選び方は変えない。同じ3案が、直した話で組み直される
+  const h = before?.h ?? hashText([
     input.title, input.description, input.genre, input.mood, input.lyrics, input.characters, input.stage, input.mode,
   ].join('\u0001'))
   const usable = (id: string) => {
@@ -197,14 +215,28 @@ export function buildKit(input: MvIdeaInput): SongKit {
   let storyFailed = false
   /** 話の読み取りで何か起きても、企画づくりまで止めない。話なしで組み、読めなかったことは画面で伝える */
   const readSafely = (src: Parameters<typeof readStory>[0]) => { try { return readStory(src) } catch (e) { console.error('MVアイデア: 話を読み取れませんでした', e); storyFailed = true; return null } }
-  const story = readSafely({
+  const source: Parameters<typeof readStory>[0] = {
     description: maskMeta(input.description.normalize('NFKC')),
     lyricLines: ex.lyrics.sections.flatMap((s) => s.lines.map((l) => ({ text: l.text.normalize('NFKC'), chorus: s.kind === 'chorus' }))),
     hero: ex.hero, others: ex.others, places: ex.places, props: ex.props,
     typed: input.characters.trim() !== '' || ex.hero.source === 'input',
     usable: (id) => !(input.motifOff ?? []).includes(id) && !(motifById(id) && motifById(id)?.keys.some((x) => x.length >= 2 && ex.isAvoided(x))),
     isAvoided: ex.isAvoided,
-  })
+  }
+  const fixed = before && fix ? applyFix({ ...source, places: before.places.length > 0 ? [...before.places, ...ex.places.filter((p) => !before.places.some((q) => q.id === p.id))] : ex.places, hero: typedHero ? ex.hero : before.hero, others: before.other ? [before.other] : [] },
+    before.story, before.p1.source === 'fallback' ? null : before.p1, fix, typedHero && fix.hero !== undefined && fix.hero !== '') : null
+  const story = fixed ? fixed.story : readSafely(source)
+  if (fixed && before) {
+    storyFailed = !fixed.story && before.storyFailed === true
+    ex.hero = fixed.hero
+    // 直した文にだけ出てくる言葉は、「曲の説明」にあったとは言わない
+    ex.evidence = ex.evidence.map((e) => (e.source === 'description' && !input.description.normalize('NFKC').includes(e.word) ? { ...e, source: 'fix' } : e))
+    if (fixed.place !== undefined) {
+      const old = before.p1.source === 'fallback' ? '' : before.p1.id
+      ex.places = [...(fixed.place ? [fixed.place] : []), ...ex.places.filter((p) => p.id !== old && p.id !== fixed.place?.id)]
+      ex.evidence = [...(fixed.place ? [{ id: fixed.place.id, kind: 'place' as const, label: fixed.place.ja, source: 'fix' as const, word: fixed.place.word }] : []), ...ex.evidence.filter((e) => e.id !== old && e.id !== fixed.place?.id)]
+    }
+  }
   // 「ディスコでディストーション」という曲名でも、説明が駅の話なら、舞台は駅だけ
   const fromTitle = story && ex.places.some((p) => p.source !== 'title') ? ex.places.filter((p) => p.source === 'title') : []
   if (fromTitle.length > 0) {
@@ -212,7 +244,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
     ex.evidence = ex.evidence.filter((e) => !fromTitle.some((p) => p.id === e.id))
   }
   // 話の舞台になっている場所を、先に使う。「舞台」の欄に書いた場所があれば、それがいちばん
-  const staged = ex.places[0]?.source === 'input'
+  const staged = ex.places[0]?.source === 'input' || ex.places[0]?.source === 'fix'
   const scene = staged ? null : story?.journey?.from ?? story?.core.place ?? null
 
   // 場所が書かれていないときは、拾ったものの近くから選ぶ（桜の曲なら桜の道や公園）。それも無ければジャンルから
@@ -221,7 +253,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
   /** できごとの中身から決まる場所。「列車を見送る」のは、列車の中ではなくホーム */
   const told = STAGE_OF.find(([re]) => story?.events.some((e) => re.test(e.ja)))?.[1]
   // 「列車を見送る」の列車は、見ているもの。カメラを置く場所ではない
-  const spots = ex.places.filter((p) => p.source === 'input' || !(told && story?.events.some((e) => e.cast.length > 0 && !e.place && new RegExp(`${p.word}を`).test(e.ja))))
+  const spots = ex.places.filter((p) => p.source === 'input' || p.source === 'fix' || !(told && story?.events.some((e) => e.cast.length > 0 && !e.place && new RegExp(`${p.word}を`).test(e.ja))))
   const p1 = scene ?? spots[0] ?? story?.events.find((e) => e.place)?.place ?? fallbackFound(choose(ex.evidence.some((e) => e.id === 'wedding') ? ['church'] : story?.events.some((e) => /^(compete|shoot|strikeout)$/.test(e.def?.id ?? '')) ? ['schoolyard'] : told ? told : hinted.length > 0 ? hinted : ex.genre.places, h + seed))
   // 名前が出てきただけの場所（「文化祭の前の夜」）を、2つ目の舞台にはしない
   // 話が読めた曲には、書いていない場所を足さない
@@ -246,7 +278,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
   const prop2 = props.find((p) => p.id !== prop.id)
     ?? fallbackFound(choose((spare2.some((id) => id !== prop.id) ? spare2 : ['clock', 'lamp']), (h >>> 7) + seed, 'prop', prop.id))
 
-  const other = story ? story.other : ex.others[0] ?? null
+  const other = story ? story.other : fixed ? fixed.other : ex.others[0] ?? null
   const hero = story?.hero ?? ex.hero
   // 場所を仮に置いたときは、その場所に合う時間にする（ネオン街なら夜）
   const own = /終電|花火|星空|流れ星/.test(input.description) ? 'night' as const
@@ -261,7 +293,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
 
   return {
     input, ex, h, seed,
-    hero, other, p1, p2, titlePlaces: fromTitle.map((p) => p.ja), places: placesOf([p1, ...spots, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, storyFailed, cast: story?.cast ?? [hero, ...(other ? [other] : [])],
+    hero, other, p1, p2, titlePlaces: fromTitle.map((p) => p.ja), places: placesOf([p1, ...spots, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, storyFailed, cast: story?.cast ?? [hero, ...(other ? [other] : [])], typed, ...(before ? { before } : {}),
     prop, prop2, props, mood: { ...ex.moods[0], light: lightAt(ex.moods[0].light, time.id, p1) }, mood2: ex.moods[1] ?? null,
     time, timeEnd, material, excerpt: excerptOf(input.description),
     listener: input.audience.trim() || (ex.genre.id === 'kids' ? '小さな子どもと、いっしょに見る大人' : ex.moods[0].listener),

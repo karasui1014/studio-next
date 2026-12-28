@@ -13,7 +13,7 @@ import type { MvIdeaInput } from './types'
  * 何を根拠に拾ったかを必ず返し、拾えなかったものは、拾えなかったと正直に返す。
  */
 
-export type FoundSource = 'input' | 'added' | 'description' | 'lyrics' | 'title' | 'guess' | 'fallback'
+export type FoundSource = 'input' | 'added' | 'description' | 'lyrics' | 'title' | 'guess' | 'fallback' | 'fix'
 
 export const SOURCE_LABEL: Record<FoundSource, string> = {
   input: '入力した条件',
@@ -23,10 +23,11 @@ export const SOURCE_LABEL: Record<FoundSource, string> = {
   title: '曲名',
   guess: '曲の説明（推測）',
   fallback: '仮に置いたもの',
+  fix: '直した内容',
 }
 
 const WEIGHT: Record<FoundSource, number> = {
-  input: 20, added: 15, description: 3, title: 1.6, lyrics: 1, guess: 1.2, fallback: 0,
+  input: 20, added: 15, description: 3, title: 1.6, lyrics: 1, guess: 1.2, fallback: 0, fix: 20,
 }
 
 export interface Found {

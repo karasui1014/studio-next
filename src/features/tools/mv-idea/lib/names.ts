@@ -143,6 +143,17 @@ export function neutralizeInput(input: MvIdeaInput): { input: MvIdeaInput; notes
       notes.push(`${LABELS[key]}の「${f.name}」を外し、一般要素(${f.elements})として映像表現に入れました`)
     }
   }
+  // 「読み取った話」を直した言葉も、そのままカットと英語に入る
+  if (input.storyFix) {
+    const fix = { ...input.storyFix }
+    for (const [key, label] of [['hero', '主人公'], ['other', '相手'], ['place', '場所'], ['core', '見せ場'], ['end', '最後']] as const) {
+      const done = liftNames(fix[key] ?? '')
+      if (done.found.length === 0) continue
+      fix[key] = done.text
+      notes.push(...done.found.map((f) => `直した話の「${label}」の「${f.name}」は、特定の人や作品の名前に見えたので外しました`))
+    }
+    out.storyFix = fix
+  }
   // 避けたい表現は、置き換えると「避けたい画の説明」が増えてしまうので、名前だけを外す
   const avoid = liftNames(input.avoid)
   if (avoid.found.length > 0) {

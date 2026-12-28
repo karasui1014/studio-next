@@ -43,14 +43,14 @@ export function MotifTags({
           </p>
           <ul className="mt-2.5 flex flex-wrap gap-2">
             {found.map((f) => {
-              const typed = f.sourceLabel === '入力した条件'
+              const typed = f.sourceLabel === '入力した条件' || f.sourceLabel === '直した内容'
               return (
                 <li key={f.id} className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-muted/50 pl-3 text-[12.5px]">
                   <span className="mr-1.5 text-[10.5px] text-muted-foreground">{KIND_LABEL[f.kind]}</span>
                   <span className="font-semibold">{f.label}</span>
                   {typed ? (
                     // 入力欄に書いたものは、欄のほうを直してもらう（札だけ外すと、欄と食い違う）
-                    <span className="px-3 text-[10.5px] text-muted-foreground">入力欄から</span>
+                    <span className="px-3 text-[10.5px] text-muted-foreground">{f.sourceLabel === '直した内容' ? '直した話から' : '入力欄から'}</span>
                   ) : (
                     <button type="button" onClick={() => onRemove(f)} aria-label={`「${f.label}」を外す`} title={`${f.sourceLabel}の「${f.word}」から`}
                       className="grid h-11 w-10 place-items-center rounded-full text-muted-foreground hover:text-destructive">

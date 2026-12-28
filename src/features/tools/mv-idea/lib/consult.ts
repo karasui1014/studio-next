@@ -1,3 +1,4 @@
+import { fixLines } from './story/fix'
 import { formatChecked } from '@/core/facts/freshness'
 import { VIDEO_CHECKED_AT, videoModel } from '@/core/facts/video'
 import { formatSec, MV_PLAN_MODES, parseDurationSec, type MvConcept, type MvIdeaInput, type MvIdeaResult, type MvPlanDetail, type MvStory } from './types'
@@ -63,9 +64,10 @@ export function buildConsult(input: MvIdeaInput, result: MvIdeaResult, detail: M
   ]
   if (lyrics) parts.push(`■ 歌詞\n${lyrics}`)
   if (story) {
-    parts.push(`■ 手元のツールが読み取った話（${story.from === 'lyrics' ? '歌詞' : '曲の説明'}から）\n${lines([
+    parts.push(`${story.fixed ? '■ この曲の話（私が直したもの。上の説明と違う所は、こちらに合わせてください）' : `■ 手元のツールが読み取った話（${story.from === 'lyrics' ? '歌詞' : '曲の説明'}から）`}\n${lines([
       `・まとめ：${story.gist}`,
       ...story.steps.map((s) => `・${ROLE.get(s.role)}：${s.text}`),
+      ...(story.fixed ? fixLines(input.storyFix).filter((t) => /^(主人公|相手|場所)/.test(t)).map((t) => `・${t.replace(': ', '：')}`) : []),
       story.sounds.length > 0 ? `・音のこととして読んだもの：${story.sounds.join('、')}` : '',
     ])}`)
   }

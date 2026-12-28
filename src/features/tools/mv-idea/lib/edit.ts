@@ -91,8 +91,10 @@ export interface CastPerson { id: 'hero' | 'other'; name: string; ref?: string }
 export function castOf(detail: Pick<MvPlanDetail, 'consistency' | 'references'>): CastPerson[] {
   const hero = detail.consistency.characters.trim()
   if (!hero || hero === '人物なし') return []
+  // 「もう一人の自分」には、自分の参照画像が無い（主役の1枚を使う）
+  const twin: CastPerson[] = detail.consistency.twin && detail.consistency.other ? [{ id: 'other', name: detail.consistency.other.split('、')[0], ref: 'other' }] : []
   const others = (detail.references ?? []).filter((r) => /^other\d*$/.test(r.id))
-  return [{ id: 'hero', name: hero }, ...others.map((r) => ({ id: 'other' as const, name: r.name, ref: r.id }))]
+  return [{ id: 'hero', name: hero }, ...twin, ...others.map((r) => ({ id: 'other' as const, name: r.name, ref: r.id }))]
 }
 
 export function castOfShot(shot: Pick<MvShot, 'subject' | 'refIds'>): Cast {

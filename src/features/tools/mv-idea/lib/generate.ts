@@ -9,6 +9,9 @@ import { neutralizeInput, neutralizeStyleText } from './names'
 import { buildGenerations, buildShotPrompts, referencePrompt } from './prompts'
 import { CAMERA_MOVES, COMPOSITIONS, type Phrase } from './phrases'
 import { buildKit, type SongKit } from './songKit'
+import { untranslatedIn } from './english'
+import { applyToDetail, cleanWords, type OwnWords } from './ownWords'
+import { STORY_FIELDS, hasFix, toldOf, type StoryField, type StoryFix } from './story/fix'
 import { sentenceOf, type Story } from './story/story'
 import { symbolOf, taleEnd } from './tales'
 import { buildStructure, type Block } from './timeline'
@@ -122,7 +125,7 @@ function chorusText(k: SongKit, d: Device, b: KeyBeats): string {
 
 function endingText(k: SongKit, d: Device, b: KeyBeats): string {
   // 話の読めた曲は、書いてある終わり方をそのまま使っている
-  if (k.story && d.tale) return `${b.endText}${b.toldEnd ? k.story.fromLyrics ? '（歌詞に書いてあるできごと）' : k.story.end?.marker === 'end' ? '（説明に書いてある終わり方）' : '（説明の最後のできごと）' : ''}。${d.endTail(k)}`
+  if (k.story && d.tale) return `${b.endText}${b.toldEnd ? k.story.fixed ? '' : k.story.fromLyrics ? '（歌詞に書いてあるできごと）' : k.story.end?.marker === 'end' ? '（説明に書いてある終わり方）' : '（説明の最後のできごと）' : ''}。${d.endTail(k)}`
   const told = !b.toldEnd || b.end.ja.startsWith('「') ? ''
     : b.toldEnd.includes(b.end.ja) ? '（説明に書いてある終わり方）' : `（説明の「${b.toldEnd}」の場面）`
   // 説明に書いた終わり方のときは、仕掛けの決まり文句（「まだマイクのそばにいる」など）と食いちがうので足さない
@@ -157,7 +160,7 @@ function conceptsFrom(k: SongKit): MvConcept[] {
       deviceId: device.id,
       conceptTitle: device.title(k),
       oneLiner: device.line(k),
-      aim: `${k.story ? `${k.story.fromLyrics ? '歌詞' : '説明'}の「${k.story.quote}」を、` : k.excerpt ? `説明の「${k.excerpt}」を、` : ''}${device.how(k)}で伝えます。届けたいのは、${k.listener}`,
+      aim: `${k.story ? `${k.story.fixed ? '直した話' : k.story.fromLyrics ? '歌詞' : '説明'}の「${k.story.quote}」を、` : k.excerpt ? `説明の「${k.excerpt}」を、` : ''}${device.how(k)}で伝えます。届けたいのは、${k.listener}`,
       world: device.world(k),
       mainVisuals: [
         meta.visual,
@@ -183,6 +186,8 @@ function conceptsFrom(k: SongKit): MvConcept[] {
 
 /** 2人目の見た目が書いていないときに入れる、見本 */
 const OTHER_LOOK = { ja: '主人公とはっきり見分けがつく服と髪型', en: 'clothes and a hairstyle clearly different from the main character' }
+/** 「もう一人の自分」の見た目。別の人に見えると、話が変わってしまう */
+const SAME_LOOK = { ja: '主人公と同じ顔・髪型・服', en: 'with exactly the same face, hairstyle and clothes as the main character' }
 
 /**
  * 一貫性設定を組み立てる。
@@ -192,14 +197,14 @@ const OTHER_LOOK = { ja: '主人公とはっきり見分けがつく服と髪型
 function consistencyFrom(k: SongKit, approach: MvApproach): MvConsistency {
   const noHuman = !APPROACH_META[approach].hasHumanSubject
   const { hero } = k
-  const typed = k.input.characters.trim()
+  const typed = k.typed.hero
   // 人物が決まっていないときだけ、見本の見た目を入れる。
   // 「トレンチコートの探偵」に「シンプルな私服」を足すと、指示がぶつかるため
   const blank = hero.source === 'fallback'
   const heroName = typed || hero.ja
   const color = k.input.colorMood.trim()
   const colors = color || k.mood.color.ja
-  const stage = k.input.stage.trim() || k.p1.ja
+  const stage = k.typed.stage || k.p1.ja
   const en: MvWords = {
     [heroName]: k.story && !typed ? hero.en : quoteEn(hero.en, heroName, hero.motifs[0]?.ja ?? ''),
     [colors]: color ? colorEn(color) : k.mood.color.en,
@@ -212,8 +217,9 @@ function consistencyFrom(k: SongKit, approach: MvApproach): MvConsistency {
   for (const c of k.cast) en[c.ja] ??= c.en
   // 2人目がいる話では、2人目の見た目も全部のカットで同じにする
   const second = !noHuman && k.story ? k.cast[1] : undefined
-  const other = second ? [second.ja, second.look?.ja ?? (second.creature ? '' : OTHER_LOOK.ja)].filter(Boolean).join('、') : undefined
-  if (second && other) en[other] = [second.en, second.look?.en ?? (second.creature ? '' : OTHER_LOOK.en)].filter(Boolean).join(', ')
+  const looks = second?.double ? SAME_LOOK : OTHER_LOOK
+  const other = second ? [second.ja, second.look?.ja ?? (second.creature ? '' : looks.ja)].filter(Boolean).join('、') : undefined
+  if (second && other) en[other] = [second.en, second.look?.en ?? (second.creature ? '' : looks.en)].filter(Boolean).join(', ')
   return {
     characters: noHuman ? '人物なし' : heroName,
     ageRange: noHuman || !blank ? '' : '20代前後',
@@ -228,6 +234,7 @@ function consistencyFrom(k: SongKit, approach: MvApproach): MvConsistency {
     texture: k.ex.style.ja,
     forbidden: ['実在の人物・有名人の顔', '実在のロゴ・商標', '読めない崩れた文字', k.input.avoid.trim()].filter(Boolean).join('、'),
     ...(other ? { other } : {}),
+    ...(other && second?.double ? { twin: true } : {}),
     en,
   }
 }
@@ -310,7 +317,8 @@ function buildReferences(k: SongKit, d: Device, c: MvConsistency, shots: MvShot[
   const third = k.places.find((p) => p.id !== k.p1.id && p.id !== k.p2.id)
   const list: { id: string; role: MvReference['role']; name: string; look?: string }[] = [
     { id: 'hero', role: 'character', name: c.characters },
-    ...(k.other ? [{ id: 'other', role: 'character' as const, name: k.other.ja, look: k.other.look?.ja || '主人公とはっきり見分けがつく服と髪型' }] : []),
+    // 「もう一人の自分」は、主役の1枚をそのまま使う。別に作ると、別人になる
+    ...(k.other && !k.other.double ? [{ id: 'other', role: 'character' as const, name: k.other.ja, look: k.other.look?.ja || '主人公とはっきり見分けがつく服と髪型' }] : []),
     ...k.cast.slice(2).map((c, i) => ({ id: `other${i + 2}`, role: 'character' as const, name: c.ja, look: c.look?.ja || OTHER_LOOK.ja })),
     { id: 'place1', role: 'place', name: k.p1.ja },
     { id: 'place2', role: 'place', name: k.p2.ja },
@@ -318,7 +326,7 @@ function buildReferences(k: SongKit, d: Device, c: MvConsistency, shots: MvShot[
     { id: 'prop', role: 'prop', name: k.prop.ja },
   ]
   if (d.approach === 'abstract') return []
-  return list.filter((r) => used.has(r.id)).map((r) => ({
+  return list.filter((r) => used.has(r.id) || (r.id === 'hero' && k.other?.double === true && used.has('other'))).map((r) => ({
     id: r.id, role: r.role, name: r.name,
     ...referencePrompt(r.role, r.name, c, r.look, r.role === 'place' ? k.time.ja : ''),
   }))
@@ -459,7 +467,7 @@ export function expandConcept(
   }
 
   const notes = [...structure.notes]
-  if (k.hero.source !== 'fallback' && !clean.characters.trim() && !k.hero.creature && APPROACH_META[approach].hasHumanSubject) {
+  if (k.hero.source !== 'fallback' && !k.typed.hero && !k.hero.creature && APPROACH_META[approach].hasHumanSubject) {
     notes.push(`「${k.hero.ja}」の髪型・服・年齢を「人物・色・画風の設定」に書くと、カットごとに別人になりにくくなります`)
   }
 
@@ -519,13 +527,16 @@ export function reapplyConsistency(shot: MvShot, consistency: MvConsistency, app
  */
 export function refreshDetail(
   detail: MvPlanDetail,
-  change: { shots?: MvShot[]; consistency?: MvConsistency; modelId?: string } = {},
+  change: { shots?: MvShot[]; consistency?: MvConsistency; modelId?: string; words?: OwnWords } = {},
 ): MvPlanDetail {
   const consistency = change.consistency ?? detail.consistency
   const modelId = change.modelId ?? detail.modelId ?? ''
   const shots = (change.shots ?? detail.shots).map((s) => reapplyConsistency(s, consistency, detail.approach))
   const changed = change.consistency !== undefined
-  const references = (detail.references ?? []).map((r) => {
+  const references = (detail.references ?? []).map((ref) => {
+    // 自分で入れた英語は、最後にもう一度当てる。ここでは、当てる前の文に戻してから組み直す
+    const { promptRaw, ...rest0 } = ref
+    const r: MvReference = promptRaw === undefined ? ref : { ...rest0, prompt: promptRaw }
     if (!changed) return r
     const name = r.id === 'hero' && consistency.characters.trim() ? consistency.characters.trim() : r.name
     if (r.id === 'other' && consistency.other?.trim()) {
@@ -538,7 +549,7 @@ export function refreshDetail(
     modelId, approach: detail.approach, orientation: detail.orientation, songOffsetSec: detail.songOffsetSec, mood: detail.mood,
   })
   const groupOf = new Map(generations.flatMap((g) => g.shotNos.map((no) => [no, g.no] as const)))
-  return {
+  const next: MvPlanDetail = {
     ...detail,
     consistency,
     modelId,
@@ -550,6 +561,11 @@ export function refreshDetail(
     shots: shots.map((s) => ({ ...s, genGroup: groupOf.get(s.no) })),
     generations,
   }
+  // この企画に出てくる言葉だけを使う。端末に残した言葉の全部を、企画に付けて持ち歩かない
+  const words = cleanWords(change.words ?? detail.words)
+  if (Object.keys(words).length === 0) { delete next.words; return next }
+  const left = new Set(untranslatedIn(next).map((x) => x.word))
+  return applyToDetail(next, Object.fromEntries(Object.entries(words).filter(([ja]) => left.has(ja))))
 }
 
 /** 企画書の文のうち、カットの数や秒数を書いている所。直したあとに古い数が残らないよう、まとめて作り直す */
@@ -701,7 +717,8 @@ function leftoverWords(k: SongKit, unused: string[]): string[] {
     const plain = cutKanji(t).match(/[一-龯々]{2,}|[ァ-ヴー]{2,}/g) ?? []
     return [...new Set([...plain.map((w) => own.find((n) => n.startsWith(w) && n.length > w.length) ?? w), ...own.filter((n) => !plain.some((w) => w.includes(n) || n.includes(w)))])]
   }
-  const said = [s.gist, ...s.events.flatMap((e) => [e.when, sentenceOf(e), e.said, e.thing?.ja ?? '', e.place?.ja ?? '', e.place?.word ?? '', ...e.cast.map((c) => c.ja), e.to?.ja ?? '']),
+  // 直して使わなくなった言葉は、「使えていない」とは言わない
+  const said = [s.replaced ?? '', s.gist, ...s.events.flatMap((e) => [e.when, sentenceOf(e), e.said, e.thing?.ja ?? '', e.place?.ja ?? '', e.place?.word ?? '', ...e.cast.map((c) => c.ja), e.to?.ja ?? '']),
     ...s.cast.map((c) => c.ja), ...s.sounds, ...unused, ...foundIn(k).flatMap((f) => [f.label, f.word]), ...k.places.map((p) => p.ja), k.time.ja, k.input.genre, k.input.mood].join('\n')
   let shown: string | null = null
   const out: string[] = []
@@ -719,8 +736,19 @@ function leftoverWords(k: SongKit, unused: string[]): string[] {
   return [...new Set(out)]
 }
 
-/** 読み取った話と、使えなかった部分、こちらで決めたこと */
+/**
+ * 読み取った話と、使えなかった部分、こちらで決めたこと。
+ * 話を直したあとは、直す前から使えていなかった部分だけを出す。本人が書きかえた場面を「使えていません」と言わないため。
+ */
 function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
+  const now = readStoryOf(k)
+  if (!k.before) return now
+  const before = new Set(readStoryOf(k.before).unused)
+  const own = `${k.input.storyFix?.core ?? ''}${k.input.storyFix?.end ?? ''}`.normalize('NFKC')
+  return { ...now, unused: now.unused?.filter((u) => before.has(u) || own.includes(u)) }
+}
+
+function readStoryOf(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
   const s = k.story
   if (!s && k.storyFailed) return { unused: k.input.description.normalize('NFKC').split(/[。！!？?\n]+/).map((t) => t.trim()).filter(Boolean) }
   if (!s) return { unused: leftoverIn(k.input) }
@@ -733,9 +761,9 @@ function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
   if (k.time.source === 'fallback') assumed.push(`時間帯が書いていないので、「${k.time.ja}」にしています`)
   if (s.journey && k.ex.timeEnd === null) assumed.push(`着いた先の時間帯は、「${k.timeEnd.ja}」にしています`)
   const roleOf = (e: Story['core']): NonNullable<MvIdeaResult['story']>['steps'][number]['role'] =>
-    e === s.core ? 'peak' : e === s.end ? 'end' : e.past ? 'past' : e.start < s.core.start ? 'before' : 'then'
+    e === s.core && e !== s.end ? 'peak' : e === s.end ? 'end' : e.past ? 'past' : e.start < s.core.start ? 'before' : 'then'
   return {
-    story: { gist: s.gist, steps: s.events.map((e) => ({ text: `${e.when ? `${e.when}、` : ''}${sentenceOf(e)}`, role: roleOf(e) })), sounds: s.sounds, assumed, from: s.fromLyrics ? 'lyrics' : 'description' },
+    story: { gist: s.gist, steps: s.events.map((e) => ({ text: `${e.when ? `${e.when}、` : ''}${sentenceOf(e)}`, role: roleOf(e) })), sounds: s.sounds, assumed, from: s.fromLyrics ? 'lyrics' : 'description', ...(s.fixed ? { fixed: true } : {}) },
     // 「日曜日」と「でも今日は日曜日だった」のように、同じ所を2回言わない
     unused: [...s.unused, ...leftoverWords(k, s.unused)].filter((u, i, all) => !all.some((x, j) => j !== i && (x.length > u.length || (x === u && j < i)) && x.includes(u.replace(/^「(.+)」という言葉$/, '$1')))),
   }
@@ -751,6 +779,41 @@ export function readSong(input: MvIdeaInput): Pick<MvIdeaResult, 'story' | 'unus
       .map((f) => ({ id: f.id, kind: f.kind as MvEvidence['kind'], label: f.ja, sourceLabel: SOURCE_LABEL.fallback, word: '' })),
     ...storyIn(k),
   }
+}
+
+/** 「読み取った話」を直す欄の中身 */
+export interface StoryForm {
+  /** いまの内容（直していれば、直したあと） */
+  now: Record<StoryField, string>
+  /** 説明から読み取ったまま */
+  read: Record<StoryField, string>
+  /** 見せ場と最後のほかに、読み取った場面。使わないと決められる */
+  rest: string[]
+  off: string[]
+}
+
+export function storyForm(input: MvIdeaInput): StoryForm {
+  const { input: clean } = prepare(input)
+  const k = buildKit({ ...clean, storyFix: undefined })
+  const s = k.story
+  const read = {
+    hero: k.hero.source === 'fallback' ? '' : k.hero.ja, other: k.other?.ja ?? '', place: k.p1.source === 'fallback' ? '' : k.p1.ja,
+    core: s ? toldOf(s.core) : '', end: s?.end ? toldOf(s.end) : '',
+  }
+  const fix = clean.storyFix ?? {}
+  return {
+    read,
+    now: { hero: fix.hero ?? read.hero, other: fix.other ?? read.other, place: fix.place ?? read.place, core: fix.core ?? read.core, end: fix.end ?? read.end },
+    rest: [...new Set((s?.events ?? []).filter((e) => e !== s?.core && e !== s?.end && !e.inside).map(toldOf))],
+    off: fix.off ?? [],
+  }
+}
+
+/** 欄の中身から、直した所だけを取り出す。何も変えていなければ undefined（読み取りのまま） */
+export function fixFrom(form: Pick<StoryForm, 'read'>, now: Record<StoryField, string>, off: string[]): StoryFix | undefined {
+  const fix: StoryFix = off.length > 0 ? { off } : {}
+  for (const k of STORY_FIELDS) if (now[k].trim() !== form.read[k].trim()) fix[k] = now[k].trim()
+  return hasFix(fix) ? fix : undefined
 }
 
 /** 実行結果(第1段階)を組み立てる */

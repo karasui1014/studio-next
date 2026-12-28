@@ -4,6 +4,7 @@ import { videoModel } from '@/core/facts/video'
 import { makeGenerationsText, makePlanMemoText } from './export'
 import { shotsBySection } from './edit'
 import { sceneEn } from './prompts'
+import { applyWords } from './ownWords'
 import { toEnglish } from './words'
 import { formatSec, shotSeconds, type MvIdeaInput, type MvPlanDetail, type MvShot, type MvTimelineBlock } from './types'
 
@@ -93,14 +94,14 @@ function sequenceNote(s: MvShot, detail: MvPlanDetail): string {
   const setting = toEnglish(s.background, s.en, c.en)
   // 一枚絵の企画の動画用プロンプトは「絵を止めたまま」だけなので、何が映るかを足す
   const body = detail.approach === 'still-anime' ? `Scene: ${sceneEn(s, c)}. ${s.videoPrompt}` : s.videoPrompt
-  const note = `${toEnglish(s.composition, s.en, c.en)}. ${body} Setting: ${setting}.`
+  const note = applyWords(`${toEnglish(s.composition, s.en, c.en)}. ${body} Setting: ${setting}.`, detail.words)
   return note.length > SUNO_SEQUENCE.noteChars ? `${note.slice(0, SUNO_SEQUENCE.noteChars - 1)}…` : note
 }
 
 /** Suno の Visuals（Sequence）で組んでもらうための指示文。Suno につないだAIチャットに貼る */
 export function makeSunoSequenceBrief(input: MvIdeaInput, detail: MvPlanDetail): string {
   const c = detail.consistency
-  const en = (v: string) => toEnglish(v, c.en)
+  const en = (v: string) => applyWords(toEnglish(v, c.en), detail.words)
   const refs = detail.references ?? []
   const people = refs.filter((r) => r.role === 'character')
   const places = refs.filter((r) => r.role === 'place')
@@ -136,7 +137,7 @@ export function makeSunoSequenceBrief(input: MvIdeaInput, detail: MvPlanDetail):
         '',
         `■ カット${parts.length > 1 ? ` その${i + 1}` : ''}（${shots.length}カット・曲の${formatSec(from)}から。song_start_s は ${from}）`,
         ...shots.map((s) => {
-          const who = people.filter((r) => s.refIds?.includes(r.id)).map((r) => r.name)
+          const who = people.filter((r) => s.refIds?.includes(r.id) || (c.twin === true && r.id === 'hero' && s.refIds?.includes('other'))).map((r) => r.name)
           const where = places.find((r) => s.refIds?.includes(r.id))?.name
           return [
             `${no(s)}｜${shotSeconds(s)}秒`,

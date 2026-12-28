@@ -264,7 +264,7 @@ function ConflictForm({
     prompts.length > 0 && `自分用プロンプトが${prompts.length}件`,
   ].filter(Boolean).join('と')
 
-  const replaceable = conflicts.secretary || conflicts.drafts.length > 0 || conflicts.lyricsReadings > 0 || conflicts.mvRuns > 0
+  const replaceable = conflicts.secretary || conflicts.drafts.length > 0 || conflicts.lyricsReadings > 0 || conflicts.mvRuns > 0 || conflicts.mvWords > 0
 
   const optionClass = 'flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5'
 
@@ -343,6 +343,15 @@ function ConflictForm({
                 onChange={(e) => setChoices((c) => ({ ...c, mvRuns: e.target.checked }))}
               />
               MVの企画（{conflicts.mvRuns}件）
+            </label>
+          )}
+          {conflicts.mvWords > 0 && (
+            <label className={cn(optionClass, 'items-center')}>
+              <input
+                type="checkbox" checked={choices.mvWords}
+                onChange={(e) => setChoices((c) => ({ ...c, mvWords: e.target.checked }))}
+              />
+              MVアイデアで入れた英語（{conflicts.mvWords}件）
             </label>
           )}
         </fieldset>

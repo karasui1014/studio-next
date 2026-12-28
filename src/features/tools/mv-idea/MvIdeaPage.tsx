@@ -9,18 +9,21 @@ import { cn } from '@/core/ui/cn'
 import { ToolHeader, useReveal } from '../ui'
 import { buildConsult } from './lib/consult'
 import { castOf, copyShot, dropShot, fitToSong, sectionDrift, setShotSeconds, setShotText, splitShot, swapShot } from './lib/edit'
-import { UNREADABLE, editPlan, expandConcept, generateResult, rerollShot } from './lib/generate'
+import { UNREADABLE, editPlan, expandConcept, generateResult, refreshDetail, rerollShot } from './lib/generate'
 import { removeNames } from './lib/names'
 import { motifLabel } from './lib/motifPick'
 import { createRun, deleteRun, latestRunOf, listRuns, loadRun, storeRun, type MvRun, type MvRunSummary } from './lib/runs'
+import { changeWords, readWords, type OwnWords } from './lib/ownWords'
+import type { StoryFix } from './lib/story/fix'
 import { validateInput, type MvConcept, type MvEvidence, type MvIdeaInput, type MvPlanDetail, type MvShot } from './lib/types'
 import { ConceptCards } from './parts/ConceptCards'
 import { ConsultCard } from './parts/ConsultCard'
-import { createDraft, hasWriting, isStaleInput, toDraft, toInput, withSong, type MvDraft } from './parts/draft'
+import { createDraft, fixAfter, hasWriting, isStaleInput, toDraft, toInput, withSong, type MvDraft } from './parts/draft'
 import { InputPanel } from './parts/InputPanel'
 import { MotifTags } from './parts/MotifTags'
 import { PlanView } from './parts/PlanView'
 import { RunList } from './parts/RunList'
+import { StoryFixForm } from './parts/StoryFixForm'
 import { StoryNote } from './parts/StoryNote'
 import type { ShotActions } from './parts/ShotRow'
 import { buttonClass, Notice } from './parts/common'
@@ -36,6 +39,13 @@ const MAX_UNDO = 30
 const label = (s: Pick<MvShot, 'no'>) => `S${String(s.no).padStart(2, '0')}`
 const sameList = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((v, i) => v === b[i])
 
+/** 前に入れた英語を、この企画にも使う。企画のほうに入っている英語があれば、そちらのまま変えない */
+function withWords(run: MvRun, words: OwnWords): MvRun {
+  const { detail } = run.result
+  if (!detail || Object.keys(words).length === 0) return run
+  return { ...run, result: { ...run.result, detail: refreshDetail(detail, { words: { ...words, ...detail.words } }) } }
+}
+
 /**
  * MVアイデア。
  * 曲の説明と歌詞 → 拾ったものと3案 → 選んだ案のショット表 → 動画AIに渡すプロンプト、の順に進む。
@@ -47,11 +57,17 @@ const sameList = (a: string[] = [], b: string[] = []) => a.length === b.length &
  */
 export function MvIdeaPage() {
   const { value: draft, setValue: setDraft, restored, clear, saveFailed: draftFailed } = useDraft<MvDraft>('mv-idea', createDraft)
-  const [run, setRun] = useState<MvRun | null>(() => loadRun(draft.runId))
+  const [words, setWords] = useState<OwnWords>(() => readWords())
+  const load = (id: string | null): MvRun | null => { const r = loadRun(id); return r && withWords(r, words) }
+  const [run, setRun] = useState<MvRun | null>(() => load(draft.runId))
+  const [fixOpen, setFixOpen] = useState(() => draft.fixing !== null && draft.fixing.runId === draft.runId)
   const [runs, setRuns] = useState<MvRunSummary[]>(() => listRuns())
   const [errors, setErrors] = useState<string[]>([])
   const [saveFailed, setSaveFailed] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNoticeText] = useState('')
+  /** 説明が変わって外した「話の直し」。その知らせが出ている間だけ、押せば戻せる */
+  const [dropped, setDropped] = useState<StoryFix | null>(null)
+  const setNotice = (text: string, back: StoryFix | null = null) => { setNoticeText(text); setDropped(back) }
   const [undo, setUndo] = useState<{ detail: MvPlanDetail; edited: boolean }[]>([])
   const [toast, setToast] = useState<string | null>(null)
   const [openShots, setOpenShots] = useState<ReadonlySet<string>>(new Set())
@@ -86,7 +102,7 @@ export function MvIdeaPage() {
 
   /** 画面と端末の両方に反映する。残せなかったときは黙らない */
   const commit = (next: MvRun): MvRun => {
-    const stamped = { ...next, updatedAt: new Date().toISOString() }
+    const stamped = { ...withWords(next, words), updatedAt: new Date().toISOString() }
     setRun(stamped)
     setSaveFailed(!storeRun(stamped))
     setRuns(listRuns())
@@ -111,17 +127,62 @@ export function MvIdeaPage() {
     }
   }
 
+  /** 出した3案を、画面と端末に入れる。出せたら true */
+  const put = (input: MvIdeaInput, result: MvRun['result'], songId: string | null, reuse: MvRun | null) => {
+    const used = result.input ?? input
+    const next = commit(reuse ? { ...reuse, input: used, result, edited: false, turns: {} } : createRun(used, result, songId))
+    resetEditing(result.detail ?? null)
+    setFixOpen(false)
+    setDraft((prev) => ({ ...prev, runId: next.id, seed: used.seed, motifOff: used.motifOff ?? [], motifOn: used.motifOn ?? [], storyFix: used.storyFix ?? {}, fixing: null }))
+  }
+
   /** 3案を出す。ショット表まで作った企画は残し、3案だけのものは入れかえる。出せたら true */
   const show = (input: MvIdeaInput, songId: string | null): boolean => {
     const result = safely(() => generateResult(input, CONTEXT))
     if (!result) return false
-    const used = result.input ?? input
-    const reuse = run !== null && !run.result.detail && run.songId === songId
-    const next = commit(reuse ? { ...run, input: used, result } : createRun(used, result, songId))
+    put(input, result, songId, run !== null && !run.result.detail && run.songId === songId ? run : null)
     setNotice(run?.result.detail ? 'さっきのショット表は、「前に作った企画」に残してあります。' : '')
-    resetEditing()
-    setDraft((prev) => ({ ...prev, runId: next.id, seed: used.seed, motifOff: used.motifOff ?? [], motifOn: used.motifOn ?? [] }))
     return true
+  }
+
+  /** 「読み取った話」を直す。開いていた案は、直した話で作り直して、開いたままにする */
+  const fixStory = (fix: StoryFix | undefined) => {
+    if (!run) return
+    const input = { ...run.input, videoModelId: draft.videoModelId, storyFix: fix }
+    const result = safely(() => generateResult(input, CONTEXT))
+    if (!result) { setNotice(`${UNREADABLE}。直す前の3案は、そのまま残しています。`); return }
+    const was = run.result.concepts.find((c) => c.id === run.result.selectedConceptId)
+    const concept = detail && was ? result.concepts.find((c) => c.deviceId === was.deviceId) ?? result.concepts[run.result.concepts.indexOf(was)] : undefined
+    const nextDetail = concept && safely(() => expandConcept(result.input ?? input, CONTEXT, concept))
+    // 手で直したショット表は上書きしない。直していなければ、作り直したものと入れかえる
+    const keep = run.edited && detail !== null
+    put(input, nextDetail ? { ...result, selectedConceptId: concept.id, detail: nextDetail } : result, run.songId, keep ? null : run)
+    setNotice(`${fix ? '直した話' : '元の読み取り'}で、${nextDetail ? '3案と、開いていたショット表' : '3案'}を作り直しました。${keep ? '手で直していたショット表は、「前に作った企画」に残してあります。' : ''}`)
+    revealConcepts()
+  }
+
+  /** 自分で入れた英語を足す・消す。画面に出す知らせを返す */
+  const saveWords = (add: OwnWords, remove: string[]): string => {
+    const names = new Set<string>()
+    const safe = Object.fromEntries(Object.entries(add).map(([ja, en]) => {
+      const done = removeNames(en)
+      done.names.forEach((n) => names.add(n))
+      return [ja, done.text]
+    }))
+    const { words: next, saved } = changeWords(safe, remove)
+    setWords(next)
+    if (run && detail) {
+      const mine = Object.fromEntries(Object.entries(detail.words ?? {}).filter(([ja]) => !remove.includes(ja)))
+      const stamped = { ...run, updatedAt: new Date().toISOString(), result: { ...run.result, detail: refreshDetail(detail, { words: { ...next, ...mine, ...safe } }) } }
+      setRun(stamped)
+      // 企画も残せなかったときは、その知らせが画面に出る。同じことを2回は言わない
+      const kept = storeRun(stamped)
+      setSaveFailed(!kept)
+      setRuns(listRuns())
+      if (!saved && kept) return '全部のカットに入れました。ただし、次の曲のために残すことはできませんでした。'
+    }
+    if (names.size > 0) return `「${[...names].join('」「')}」は、人や作品の名前なので外しました。`
+    return Object.keys(add).length > 0 ? '全部のカットに入れました。' : '消しました。'
   }
 
   const start = () => {
@@ -129,6 +190,8 @@ export function MvIdeaPage() {
     setErrors(found)
     if (found.length > 0) return
     const input = toInput({ ...draft, seed: 0 })
+    const gone = run && input.storyFix ? input.storyFix : null
+    if (run) input.storyFix = fixAfter(run.input, input)
     // 何も変わっていなければ答えも同じ。作りかけのショット表を閉じずに、結果まで動かすだけにする
     const same = run !== null && !stale && run.input.seed === 0
       && sameList(run.input.motifOff, input.motifOff) && sameList(run.input.motifOn, input.motifOn)
@@ -136,7 +199,12 @@ export function MvIdeaPage() {
       if (!show(input, draft.songId)) { setErrors([`${UNREADABLE}。書いたものは、そのまま残っています。`]); return }
       // 前に足した札は、入力を書きかえても効いたままになる。気づかないと、関係のない場所の案に見える
       const kept = (input.motifOn ?? []).map(motifLabel)
-      if (kept.length > 0) setNotice(`前に足した「${kept.join('」「')}」も使っています。いらなければ、札の×で外してください。`)
+      const lost = gone !== null && JSON.stringify(gone) !== JSON.stringify(input.storyFix)
+      const told = [
+        lost ? '入力が変わったので、前に直した話は外して、読み直しました。' : '',
+        kept.length > 0 ? `前に足した「${kept.join('」「')}」も使っています。いらなければ、札の×で外してください。` : '',
+      ].filter(Boolean)
+      if (told.length > 0) setNotice(told.join(''), lost ? gone : null)
     }
     recordActivity({ id: 'mv-idea', kind: 'tool', label: 'MVアイデア', to: '/tools/mv-idea', url: null })
     revealConcepts()
@@ -253,7 +321,9 @@ export function MvIdeaPage() {
     setNotice('')
     if (song.id === draft.songId) { setDraft((prev) => withSong(prev, song)); return }
     // 前にこの曲で作った企画があれば、その続きから始める
-    const before = latestRunOf(song.id)
+    const latest = latestRunOf(song.id)
+    const before = latest && withWords(latest, words)
+    setFixOpen(false)
     setDraft((prev) => withSong(before ? toDraft(before.input, song.id, before.id) : prev, song))
     setRun(before)
     resetEditing(before?.result.detail ?? null)
@@ -261,12 +331,13 @@ export function MvIdeaPage() {
   }
 
   const openRun = (id: string) => {
-    const next = loadRun(id)
+    const next = load(id)
     if (!next) { setNotice('この企画は開けませんでした。'); return }
     const unsaved = hasWriting(draft) && (run === null || stale)
     if (unsaved && !window.confirm('いま入力欄に書いている内容と置き換わります。開きますか？')) return
     setErrors([])
     setNotice('')
+    setFixOpen(false)
     setRun(next)
     setDraft(toDraft(next.input, next.songId, next.id))
     resetEditing(next.result.detail ?? null)
@@ -291,6 +362,7 @@ export function MvIdeaPage() {
   const startOver = () => {
     if (!window.confirm('入力欄を空にして、最初から書きます。作った企画は「前に作った企画」に残ります。よろしいですか？')) return
     clear()
+    setFixOpen(false)
     setRun(null)
     setErrors([])
     setNotice('')
@@ -342,7 +414,12 @@ export function MvIdeaPage() {
               <p><strong>この企画は、まだ保存できていません。</strong>{detail ? 'ショット表の下の「ファイルに残す」で書き出すか、' : ''}「前に作った企画」のいらないものを消すと、保存できるようになります。</p>
             </Notice>
           )}
-          {notice && <Notice>{notice}</Notice>}
+          {notice && (
+            <Notice>
+              <p>{notice}</p>
+              {dropped && <button type="button" className={cn(buttonClass, 'mt-2 bg-card')} onClick={() => fixStory(dropped)}><Undo2 className="h-3.5 w-3.5" />直した話を、また使う</button>}
+            </Notice>
+          )}
 
           {!run ? (
             <div className="rounded-xl border border-dashed border-border px-5 py-12 text-center">
@@ -365,7 +442,13 @@ export function MvIdeaPage() {
                   </Notice>
                 )}
 
-                <StoryNote story={run.result.story} unused={run.result.unused} onWriteMore={writeMore} />
+                <StoryNote story={run.result.story} unused={run.result.unused} onWriteMore={writeMore} open={fixOpen} onOpen={setFixOpen} fixed={run.input.storyFix !== undefined}>
+                  <StoryFixForm
+                    input={run.input} draft={draft.fixing?.runId === run.id ? draft.fixing : null}
+                    onDraft={(next) => setDraft((prev) => ({ ...prev, fixing: next && { ...next, runId: run.id } }))}
+                    onApply={fixStory} onClose={() => setFixOpen(false)}
+                  />
+                </StoryNote>
 
                 <MotifTags
                   found={found} missing={[...(run.result.missing ?? []), ...(run.result.story?.assumed ?? [])]} guesses={run.result.guesses ?? []} off={offShown}
@@ -413,7 +496,7 @@ export function MvIdeaPage() {
           onOpenAll={(all) => setOpenSections(new Set(all ? detail.timeline.map((b) => b.label) : []))}
           onModel={changeModel}
           onConsistency={(consistency) => edit({ consistency }, '全部のカットに反映しました')}
-          onFit={fit}
+          onFit={fit} words={words} onWords={saveWords}
         /></div>
       )}
 

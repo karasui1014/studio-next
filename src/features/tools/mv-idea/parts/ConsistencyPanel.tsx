@@ -6,7 +6,7 @@ import { Field } from '../../ui'
 import type { MvConsistency } from '../lib/types'
 import { fieldClass, Fold, primaryClass } from './common'
 
-type Key = Exclude<keyof MvConsistency, 'en' | 'stage' | 'other'>
+type Key = Exclude<keyof MvConsistency, 'en' | 'stage' | 'other' | 'twin'>
 
 const PEOPLE: [Key, string, string][] = [
   ['characters', '人物', '黒髪の少女'], ['ageRange', '年齢', '10代後半'], ['hair', '髪型', '肩までの黒髪、水色の髪どめ'],

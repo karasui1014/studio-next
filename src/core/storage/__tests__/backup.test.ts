@@ -32,6 +32,7 @@ const FULL: Record<string, unknown> = {
   [TOOL_KEYS.promptEntries]: [prompt('u1')],
   [TOOL_KEYS.promptFavorites]: ['u1', 'pd-12'],
   [TOOL_KEYS.lyricsReadings]: { 永遠: 'とわ', 運命: 'さだめ' },
+  [TOOL_KEYS.mvWords]: { 女探偵: 'female detective' },
   [TOOL_KEYS.mvRuns]: [{ id: 'run-1', title: '雨の街' }],
   [draftKey('lyrics-review')]: { lyrics: '書きかけの歌詞', songId: 's1' },
   [draftKey('mv-idea')]: { theme: '海' },
@@ -273,6 +274,8 @@ describe('結果の知らせが、事実と合っている', () => {
     ['秘書の設定', { 'studio-next:secretary:v1': { name: 'いま' } }, { secretary: { settings: { name: '控え' } } }, 'AI秘書の設定'],
     ['読めない曲だけ', {}, { songs: [1, null, 'x', { foo: 1 }] }, '曲として読み取れないデータ 4件'],
     ['知らない種類のデータ', {}, { songs: [], events: [{ id: 1 }], toolRuns: [] }, '使わない種類のデータ 1種類'],
+    ['MVの英語', { [TOOL_KEYS.mvWords]: { 女探偵: 'lady detective' } }, { mvWords: { 女探偵: 'female detective' } }, 'MVの英語 1件'],
+    ['形の違うMVの英語', {}, { songs: [], mvWords: [1] }, '読み取れないMVの英語の記録 1件'],
     ['形の違う読み', {}, { songs: [], lyricsReadings: 'こわれている' }, '読み取れない読みの記録 1件'],
   ]
   it.each(CASES)('入れていないものがあれば、名前を挙げて、控えを残すように言う：%s', (_n, seed, file, name) => {

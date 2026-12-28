@@ -214,7 +214,9 @@ export function buildGenerations(
 
   return groupShots(shots, maxSec).map((group, gi) => {
     const singing = group.some((s) => s.singing)
-    const used = references.filter((r) => group.some((s) => s.refIds?.includes(r.id)))
+    // 「もう一人の自分」が出るカットには、主役の画像を渡す
+    const twinIn = c.twin === true && group.some((s) => s.refIds?.includes('other'))
+    const used = references.filter((r) => group.some((s) => s.refIds?.includes(r.id)) || (twinIn && r.id === 'hero'))
     const refs = used.map((r, i) => ({ tag: `@Image ${i + 1}`, refId: r.id, name: r.name }))
     const first = group[0]
     const last = group[group.length - 1]
@@ -251,6 +253,9 @@ export function buildGenerations(
     const roleJa = (r: MvReference) => (r.role === 'character' ? '人物' : r.role === 'place' ? '場所' : '小道具')
     const refEn = used.map((r, i) => `@Image ${i + 1} is ${roleEn(r)}: ${toEnglish(r.name, c.en)}.`).join(' ')
     const refJa = used.map((r, i) => `@Image ${i + 1} は${roleJa(r)}（${r.name}）。`).join('')
+    const heroAt = used.findIndex((r) => r.id === 'hero') + 1
+    const twinEn = twinIn && heroAt > 0 ? ` @Image ${heroAt} is also the second person: ${toEnglish(meaningful(c.other), c.en)}. Two people with one identical look.` : ''
+    const twinJa = twinIn && heroAt > 0 ? `@Image ${heroAt} は2人目（${meaningful(c.other)}）にも使う。同じ見た目の人が2人いる。` : ''
     const abstract = o.approach === 'abstract'
     const overallEn = joined([
       sentence(`${o.mood ? `a ${o.mood.en} ` : 'a '}${abstract ? 'abstract sequence' : group.length > 1 ? `sequence of ${group.length} cuts` : 'single shot'}, ${abstract ? 'shapes and light only' : toEnglish(first.background, first.en, c.en)}`)
@@ -303,8 +308,8 @@ export function buildGenerations(
       shotNos: group.map((s) => s.no),
       singing,
       refs,
-      prompt: [refEn, overallEn, ...lines, soundEn, `Aspect ratio ${ratio}.`].filter(Boolean).join('\n'),
-      promptJa: [refJa, overallJa, ...linesJa, soundJa, `画面の比率は${ratio}。`].filter(Boolean).join('\n'),
+      prompt: [`${refEn}${twinEn}`, overallEn, ...lines, soundEn, `Aspect ratio ${ratio}.`].filter(Boolean).join('\n'),
+      promptJa: [`${refJa}${twinJa}`, overallJa, ...linesJa, soundJa, `画面の比率は${ratio}。`].filter(Boolean).join('\n'),
       notes,
     }
   })

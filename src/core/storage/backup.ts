@@ -21,7 +21,7 @@ import { readJson, writeJson } from './write'
  * ■ ファイルの形
  * version 2 からの項目名は変えず、足すだけにしている。
  *   version 2 … songs / favorites / recent / secretary
- *   version 3 … ＋ visits / promptDex / lyricsReadings / mvRuns / drafts
+ *   version 3 … ＋ visits / promptDex / lyricsReadings / mvRuns / drafts（あとから mvWords も）
  * 読むときは version を見ず、入っている項目だけを使う（古いファイルも、足りないファイルも読める）。
  */
 
@@ -33,6 +33,7 @@ export const TOOL_KEYS = {
   promptFavorites: 'studio-next:prompt-dex:favorites:v1',
   lyricsReadings: 'studio-next:lyrics-review:readings:v1',
   mvRuns: 'studio-next:mv-idea:runs:v1',
+  mvWords: 'studio-next:mv-idea:words:v1',
 } as const
 
 const LAST_EXPORT_KEY = 'studio-next:last-export:v1'
@@ -63,6 +64,7 @@ export interface StudioBackup {
   promptDex: { entries: PromptItem[]; favorites: string[] }
   lyricsReadings: unknown
   mvRuns: unknown
+  mvWords: unknown
   drafts: Record<string, unknown>
 }
 
@@ -135,6 +137,7 @@ export function collectBackup(avatar: string | null, now = new Date()): StudioBa
       entries: toPromptItems(readJson(TOOL_KEYS.promptEntries)),
       favorites: toStrings(readJson(TOOL_KEYS.promptFavorites)),
     },
+    mvWords: readJson(TOOL_KEYS.mvWords),
     lyricsReadings: readJson(TOOL_KEYS.lyricsReadings),
     mvRuns: readJson(TOOL_KEYS.mvRuns),
     drafts: readDrafts(),
@@ -167,6 +170,7 @@ export interface ParsedBackup {
   promptDex: { entries: PromptItem[]; favorites: string[] }
   lyricsReadings: unknown
   mvRuns: unknown
+  mvWords: unknown
   drafts: Record<string, unknown>
   /** ファイルにあるのに、読み取れず入れられないもの。「曲として読めないデータ 2件」のような形 */
   unreadable: string[]
@@ -219,7 +223,7 @@ export function parseBackup(text: string): ParsedBackup {
   const SHAPE: Record<string, (v: unknown) => boolean> = {
     songs: Array.isArray, favorites: Array.isArray, recent: Array.isArray, visits: Array.isArray,
     secretary: isRec, promptDex: isRec, drafts: isRec,
-    lyricsReadings: (v) => isRec(v) || Array.isArray(v), mvRuns: (v) => isRec(v) || Array.isArray(v),
+    lyricsReadings: (v) => isRec(v) || Array.isArray(v), mvRuns: (v) => isRec(v) || Array.isArray(v), mvWords: isRec,
   }
   if (!Object.keys(SHAPE).some((k) => SHAPE[k](data[k]))) throw new Error(NOT_STUDIO)
 
@@ -262,14 +266,15 @@ export function parseBackup(text: string): ParsedBackup {
   lost('読み取れない自分用プロンプト', missing(dex.entries, entries.length))
   lost('読み取れないプロンプト工房の★', missing(dex.favorites, stars.length))
 
-  /** 直した読み・MVの企画。知らない形のものは、ツールが読めなくなるので入れない */
-  const records = (k: 'lyricsReadings' | 'mvRuns', label: string) => {
+  /** 直した読み・MVの企画・MVの英語。知らない形のものは、ツールが読めなくなるので入れない */
+  const records = (k: 'lyricsReadings' | 'mvRuns' | 'mvWords', label: string) => {
     if (SHAPE[k](data[k])) return data[k]
     lost(label, missing(data[k], 0))
     return null
   }
   const lyricsReadings = records('lyricsReadings', '読み取れない読みの記録')
   const mvRuns = records('mvRuns', '読み取れないMVの企画')
+  const mvWords = records('mvWords', '読み取れないMVの英語の記録')
 
   const favorites = normalizeActivities(data.favorites)
   const recent = normalizeActivities(data.recent)
@@ -294,6 +299,7 @@ export function parseBackup(text: string): ParsedBackup {
     promptDex: { entries: splitSameIds(entries), favorites: stars },
     lyricsReadings,
     mvRuns,
+    mvWords,
     drafts,
     unreadable,
     undated,
@@ -327,10 +333,12 @@ export interface Conflicts {
   lyricsReadings: number
   /** 同じ企画なのに、中身が違うMVの企画の数 */
   mvRuns: number
+  /** 同じ言葉なのに、自分で入れた英語が違う数 */
+  mvWords: number
 }
 
 export function hasConflicts(c: Conflicts): boolean {
-  return c.items.length > 0 || c.secretary || c.drafts.length > 0 || c.lyricsReadings > 0 || c.mvRuns > 0
+  return c.items.length > 0 || c.secretary || c.drafts.length > 0 || c.lyricsReadings > 0 || c.mvRuns > 0 || c.mvWords > 0
 }
 
 /** 読み込む前に、いまの内容とぶつかるものを調べる（何も書きかえない） */
@@ -361,6 +369,7 @@ export function findConflicts(p: ParsedBackup, currentAvatar: string | null): Co
     drafts: Object.keys(p.drafts).filter((id) => drafts[id] !== undefined && !same(drafts[id], p.drafts[id])),
     lyricsReadings: mergeRecords(readJson(TOOL_KEYS.lyricsReadings), p.lyricsReadings).kept,
     mvRuns: mergeRecords(readJson(TOOL_KEYS.mvRuns), p.mvRuns).kept,
+    mvWords: mergeRecords(readJson(TOOL_KEYS.mvWords), p.mvWords).kept,
   }
 }
 
@@ -379,11 +388,13 @@ export interface ImportChoices {
   lyricsReadings: boolean
   /** 食い違うMVの企画を、ファイルのものに置きかえるか */
   mvRuns: boolean
+  /** 食い違うMVの英語を、ファイルのものに置きかえるか */
+  mvWords: boolean
 }
 
 /** 聞かずに済むときの初期値。いまあるものを残す側に倒す */
 export const SAFE_CHOICES: ImportChoices = {
-  items: 'newer', secretary: false, drafts: false, lyricsReadings: false, mvRuns: false,
+  items: 'newer', secretary: false, drafts: false, lyricsReadings: false, mvRuns: false, mvWords: false,
 }
 
 export interface ImportResult {
@@ -519,7 +530,7 @@ export function mergeRecords(current: unknown, incoming: unknown, preferFile = f
 /** ファイルに、戻せる中身が何も無いか（秘書が初期値のまま、曲も0曲など） */
 function isEmptyBackup(p: ParsedBackup): boolean {
   const size = (v: unknown) => (Array.isArray(v) ? v.length : isRec(v) ? Object.keys(v).length : 0)
-  return [p.songs, p.favorites, p.recent, p.promptDex.entries, p.promptDex.favorites, p.lyricsReadings, p.mvRuns, p.drafts]
+  return [p.songs, p.favorites, p.recent, p.promptDex.entries, p.promptDex.favorites, p.lyricsReadings, p.mvRuns, p.mvWords, p.drafts]
     .every((v) => size(v) === 0) &&
     p.unreadable.length === 0 &&
     (p.secretary === null || (isDefaultSecretary(p.secretary.settings) && p.secretary.avatar === null))
@@ -570,6 +581,7 @@ export function applyBackup(p: ParsedBackup, choices: ImportChoices, currentAvat
   for (const [key, incoming, label, preferFile] of [
     [TOOL_KEYS.lyricsReadings, p.lyricsReadings, '直した読み', choices.lyricsReadings],
     [TOOL_KEYS.mvRuns, p.mvRuns, 'MVの企画', choices.mvRuns],
+    [TOOL_KEYS.mvWords, p.mvWords, 'MVの英語', choices.mvWords],
   ] as const) {
     const m = mergeRecords(readJson(key), incoming, preferFile)
     const changed = m.added + m.replaced
@@ -676,6 +688,7 @@ export function countStored(): { label: string; count: number; unit: string }[] 
     { label: 'ホームのお気に入り', count: readFavorites().length, unit: '件' },
     { label: '最近ひらいたもの', count: readRecent().length, unit: '件' },
     { label: '直した読み', count: size(readJson(TOOL_KEYS.lyricsReadings)), unit: '件' },
+    { label: 'MVの英語', count: size(readJson(TOOL_KEYS.mvWords)), unit: '件' },
     { label: 'MVの企画', count: size(readJson(TOOL_KEYS.mvRuns)), unit: '件' },
     { label: 'ツールの書きかけ', count: Object.keys(readDrafts()).length, unit: '件' },
     { label: '開いた日の記録', count: readVisits().length, unit: '日分' },

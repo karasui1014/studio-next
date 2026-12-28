@@ -1,5 +1,6 @@
 import { videoModel } from '@/core/facts/video'
 import type { SongStatus } from './deps'
+import { STORY_FIELDS, hasFix, type StoryFix } from './story/fix'
 
 /**
  * MVアイデア生成AIの型定義とSchema検証。
@@ -67,6 +68,8 @@ export interface MvIdeaInput {
   timedLyrics?: string
   /** ショート動画の長さ（秒）。空なら60秒まで */
   shortsSec?: number
+  /** 「読み取った話」を、書いた人が直した内容。直していなければ無い */
+  storyFix?: StoryFix
 }
 
 /** 選択した既存曲から自動収集する読み取り専用コンテキスト */
@@ -154,6 +157,8 @@ export interface MvConsistency {
   forbidden: string // 禁止事項
   /** 2人目の人の、名前と見た目。出てくる曲だけにある */
   other?: string
+  /** 2人目が「もう一人の自分」か。顔も服も主役と同じなので、参照画像は主役のものを使う */
+  twin?: boolean
   /** 上の日本語に対応する英語。ここに無い言葉は、訳さずに引用してプロンプトへ入れる */
   en?: MvWords
 }
@@ -202,6 +207,8 @@ export interface MvReference {
   name: string
   prompt: string
   promptJa: string
+  /** 自分で入れた英語を当てる前の文。英語を消したときに、元に戻せるように持つ */
+  promptRaw?: string
 }
 
 /** 動画AIに1回で頼むまとまり */
@@ -234,6 +241,8 @@ export interface MvStory {
   /** 書いていないので、こちらで決めたこと */
   assumed: string[]
   from: 'description' | 'lyrics'
+  /** 書いた人が、読み取りを直した話か */
+  fixed?: boolean
 }
 
 /** 拾ったものの札。画面で外したり足したりする */
@@ -301,6 +310,8 @@ export interface MvPlanDetail {
   generations?: MvGeneration[]
   /** 組み立てのときに気づいたこと（長さを縮めた、歌詞の時刻が合わない、など） */
   notes?: string[]
+  /** この企画で使っている、自分で入れた英語（日本語 → 英語） */
+  words?: Record<string, string>
 }
 
 /** 結果Schemaのバージョン(構造を変えたら上げる。基盤HANDOFFの慣例) */
@@ -393,6 +404,22 @@ export function sanitizeText(value: unknown, maxLength: number): string {
   return stripped.length > maxLength ? stripped.slice(0, maxLength) : stripped
 }
 
+/** 話を直す欄の長さ。1つの場面を書くのに足りる長さにする */
+export const STORY_FIX_LENGTHS = { hero: 80, other: 80, place: 80, core: 120, end: 120 } as const
+
+/** 直した話。知らない形や、何も直していないものは「直していない」にする */
+export function sanitizeStoryFix(value: unknown): StoryFix | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  const v = value as Record<string, unknown>
+  const fix: StoryFix = {}
+  for (const k of STORY_FIELDS) if (typeof v[k] === 'string') fix[k] = sanitizeText(v[k], STORY_FIX_LENGTHS[k]).replace(/\s*\n+\s*/g, '、').trim()
+  if (Array.isArray(v.off)) {
+    const off = v.off.filter((x): x is string => typeof x === 'string').map((x) => sanitizeText(x, 160)).slice(0, 20)
+    if (off.length > 0) fix.off = off
+  }
+  return hasFix(fix) ? fix : undefined
+}
+
 function sanitizeIds(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   return value.filter((v): v is string => typeof v === 'string').map((v) => sanitizeText(v, 60)).slice(0, 60)
@@ -422,6 +449,9 @@ export function sanitizeInput(input: MvIdeaInput): MvIdeaInput {
     const sec = Number(input.shortsSec)
     sanitized.shortsSec = Number.isFinite(sec) ? Math.min(SHORTS_MAX_SEC, Math.max(MIN_DURATION_SEC, Math.round(sec))) : undefined
   }
+  const fix = sanitizeStoryFix(input.storyFix)
+  if (fix) sanitized.storyFix = fix
+  else delete sanitized.storyFix
   const seed = Number(input.seed)
   sanitized.seed = Number.isFinite(seed) ? Math.abs(Math.trunc(seed)) % 1000 : 0
   return sanitized

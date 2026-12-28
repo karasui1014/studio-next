@@ -84,6 +84,10 @@ export interface Story {
   unused: string[]
   /** 歌詞から読んだ話か */
   fromLyrics: boolean
+  /** 書いた人が、読み取りを直した話か（fix.ts） */
+  fixed?: boolean
+  /** 直す前の話に出ていた言葉。わざと使わなくなったものなので、「使えていない」と言わないために持つ */
+  replaced?: string
 }
 
 export interface StorySource {
@@ -97,6 +101,9 @@ export interface StorySource {
   typed: boolean
   usable: (motifId: string) => boolean
   isAvoided: (text: string) => boolean
+  /** もう決まっている主役と、出てくる人（読み取りを直したとき） */
+  lead?: CastMember
+  known?: CastMember[]
 }
 
 // ---------------------------------------------------------------------------
@@ -320,14 +327,14 @@ const STAKE_EN: Record<string, string> = { 命: ', risking everything', いの�
 const TURNS = /^(戻る|もどる)$/
 const FEMALE = /(女|娘|母|姉|妹|妻|嫁|姫|OL|おばあ|おばさん|ヒロイン|バレリーナ|花嫁|新婦|舞妓|巫女|マーメイド|人魚)/
 const MALE = /(男|少年|青年|王様|彼(?!女)|父|兄|弟|夫|旦那|王子|王様|祖父|おじい|おじさん|新郎|老人|息子)/
-const BLANK: Motif = { id: 'free', kind: 'who', ja: '', en: '', keys: [], cuts: [], acts: [], near: [] }
+export const BLANK_MOTIF: Motif = { id: 'free', kind: 'who', ja: '', en: '', keys: [], cuts: [], acts: [], near: [] }
 
 /** 「もう一人の自分」。主人公と同じ顔の、二人目 */
 const DOUBLE = /^(もう一人|もうひとり|もう1人|別)の(自分|私|僕|俺)$|^(自分の)?(分身|影)$|^鏡に映/
 /** his / her / its / their。書いてある言葉から分からないときは their */
 export const possOf = (p: CastMember | undefined): string => (!p || p.plural || p.word === '主人公' ? 'their' : p.creature || /(ロボット|アンドロイド|AI|人形|雪だるま|怪獣|ドラゴン)/.test(p.word) ? 'its' : /少女|王女|女王|母|祖母|妃/.test(p.word) || FEMALE.test(p.word) ? 'her' : MALE.test(p.word) ? 'his' : 'their')
 
-function personOf(n: Noun): CastMember {
+export function personOf(n: Noun): CastMember {
   const ja = n.text.length <= 18 ? n.text : `${n.mods[n.mods.length - 1] ?? ''}${n.head}`
   const plural = /(たち|達|人|匹|ふたり|二人)$/.test(n.head) && !/(友達|老人|美人|恋人|友人|商人|詩人|大人|人)$/.test(n.head) || PAIR.test(n.head) || (n.motif?.plural ?? false)
   // 「ユキ」。名前は、読みをローマ字にして渡す
@@ -338,7 +345,7 @@ function personOf(n: Noun): CastMember {
       ? has(ADJECTIVES, n.mods[0]) && !ADJECTIVES[n.mods[0]].startsWith('who ') ? `the ${ADJECTIVES[n.mods[0]]} couple` : wordEn(n.mods[0].replace(/の$/, '')) ? `the pair of ${(wordEn(n.mods[0].replace(/の$/, '')) as string).replace(/^the /, '')}s` : 'the pair'
       // 「バンド仲間」。英語の動詞と合うように、1つのまとまりとして言う
       : /^the ((?:[\w-]+ )?(?:bandmates|companions|members|twins|brothers|sisters|toys))\b/.test(single) ? single.replace(/^the /, 'the group of ') : single,
-    source: 'description', word: n.head, score: 3, motifs: [n.motif ?? BLANK],
+    source: 'description', word: n.head, score: 3, motifs: [n.motif ?? BLANK_MOTIF],
     gone: false, plural, creature: n.motif?.creature ?? false, look: n.motif?.look, ...(DOUBLE.test(n.head) ? { double: true } : {}),
   }
 }
@@ -348,7 +355,7 @@ const GROWN_UP = /^(車を走らせる|運転する|ドライブする|働く|�
 const GROWN_THING = /(酒|ビール|ワイン|ウイスキー|ウィスキー|カクテル|シャンパン|日本酒|ハイボール|タバコ|たばこ|煙草|バイク|オートバイ|トラック|タクシー|婚姻届|履歴書|名刺)$/
 const GROWN_PLACE = /^(バー|居酒屋|酒場|会社|オフィス|職場|キャバレー|カジノ|スナック|ホストクラブ|夜勤|残業)$/
 const YOUNG = /^(女の子|少女|男の子|少年)$/
-function grownUps(parsed: Parsed): Set<string> {
+export function grownUps(parsed: Parsed): Set<string> {
   const out = new Set<string>()
   let last: Noun | undefined
   for (const c of parsed.clauses) {
@@ -361,7 +368,7 @@ function grownUps(parsed: Parsed): Set<string> {
   }
   return out
 }
-const grown = (en: string): string => en.replace(/\bgirl\b/, 'young woman').replace(/\bboy\b/, 'young man')
+export const grown = (en: string): string => en.replace(/\bgirl\b/, 'young woman').replace(/\bboy\b/, 'young man')
 
 /** 目に見えない物。光を当てるカットに使わない */
 const SHAPELESS = /^(歌声|笑い声|声|歓声|拍手|鼻歌|メロディー?|旋律|音色|音|音楽|魔法|呪い|一気|自己ベスト|新記録|記録|鼓動|.*の鼓動|合図|気持ち|準備|約束|速さ|目標|優勝|勝利|自分|時間|返事|全力|本気)$/
@@ -369,7 +376,7 @@ const SHAPELESS = /^(歌声|笑い声|声|歓声|拍手|鼻歌|メロディー?|
 /** 「未来の自分」「敵の兵士」。うしろの言葉が同じでも、別の人 */
 const DISTINCT = /の自分$|^(敵|別|もう一人|もうひとり|隣|となり|ほか|他)の/
 
-const samePerson = (a: CastMember, head: string) => a.word === head || a.short === head
+export const samePerson = (a: CastMember, head: string) => a.word === head || a.short === head
   // 「未来の自分」は、歌う人とは別の人
   || !DISTINCT.test(a.word) && !DISTINCT.test(head) && ((head.length >= 1 && a.word.endsWith(head)) || (a.word.length >= 1 && head.endsWith(a.word)))
 
@@ -434,6 +441,9 @@ const withEn = (ja: string): string => {
   return nounEn({ head, mods: parts.map((p) => `${p}の`), text: ja })
 }
 
+/** 1つの文だけを読む。読み取りを直したときに、直した文から場面を作るのに使う */
+export const readText = (src: StorySource, text: string): Story | null => build(src, parseStory(text), text, false)
+
 export function readStory(src: StorySource): Story | null {
   const parsed = parseStory(src.description)
   const told = build(src, parsed, src.description, false)
@@ -457,7 +467,7 @@ export function readStory(src: StorySource): Story | null {
 }
 
 function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boolean): Story | null {
-  const people: CastMember[] = []
+  const people: CastMember[] = [...(src.known ?? [])]
   const adults = grownUps(parsed)
   const asPerson = (n: Noun): CastMember => { const p = personOf(n); return adults.has(n.head) ? { ...p, en: grown(p.en) } : p }
   // 「祖母のいた灯台」の祖母。説明の中だけに出てくる人は、主役にしない
@@ -676,7 +686,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
     const en = nounEn(n)
     return {
       id: inner?.id ?? `free:${n.text}`, kind: 'place', ja: n.text, short: n.head, en, source: 'description', word: n.head, score: 2,
-      motifs: [inner ?? { ...BLANK, id: `free:${n.text}`, kind: 'place', ja: n.text, en, cuts: [{ ja: `${n.text}に、光がゆっくり差していく`, en: `light slowly moves across ${en.replace(PREPOSED, '')}` }] }],
+      motifs: [inner ?? { ...BLANK_MOTIF, id: `free:${n.text}`, kind: 'place', ja: n.text, en, cuts: [{ ja: `${n.text}に、光がゆっくり差していく`, en: `light slowly moves across ${en.replace(PREPOSED, '')}` }] }],
     }
   }
 
@@ -1084,7 +1094,7 @@ function build(src: StorySource, parsed: Parsed, text: string, fromLyrics: boole
   /** 呼ばれたあと。そこにだれがいたのかを見せる */
   function afterCall(caller: CastMember | null, cast: CastMember[]): StoryCut[] {
     if (!caller || cast.length === 0) return []
-    return [{ ja: `ふり返った先に、${caller.short}が立っている`, en: `stands right behind ${cast[0].en}, looking back at ${cast[0].plural ? 'them' : possOf(cast[0]) === 'his' ? 'him' : possOf(cast[0]) === 'her' ? 'her' : 'them'}`, cast: [caller], also: [cast[0]] }]
+    return [{ ja: `${cast[0].short}のすぐうしろに立っている`, en: `stands right behind ${cast[0].en}, looking back at ${cast[0].plural ? 'them' : possOf(cast[0]) === 'his' ? 'him' : possOf(cast[0]) === 'her' ? 'her' : 'them'}`, cast: [caller], also: [cast[0]] }]
   }
 
   /** 名前を呼ぶ・肩をたたくなど、あたたかい動きをした人。ほかに出てくる人が1人だけのときに限る */
@@ -1786,7 +1796,7 @@ function quoteOf(text: string, at: number): string {
 const personNoun = (p: CastMember): Noun => ({ text: p.ja, head: p.word, mods: [], kind: 'who', motif: p.motifs[0], start: 0, end: 0, particle: '', comma: false, mates: [] })
 
 /** 名前の書いていない、歌う人自身 */
-const mainCharacter = (src: StorySource): CastMember => ({ ...src.hero, id: 'hero', ja: '主人公', short: '主人公', en: 'the main character', source: 'fallback', word: '主人公', motifs: [BLANK], gone: false, plural: false, creature: false, look: undefined })
+export const mainCharacter = (src: StorySource): CastMember => ({ ...src.hero, id: 'hero', ja: '主人公', short: '主人公', en: 'the main character', source: 'fallback', word: '主人公', motifs: [BLANK_MOTIF], gone: false, plural: false, creature: false, look: undefined })
 
 /** 「故郷を離れる朝、母がお弁当を手渡す」。離れるのは母ではなく、歌う人 */
 function leaving(parsed: Parsed): boolean {
@@ -1795,6 +1805,7 @@ function leaving(parsed: Parsed): boolean {
 }
 
 function chooseHero(src: StorySource, parsed: Parsed, people: CastMember[], find: (head: string) => CastMember | undefined, fromLyrics: boolean, roles: ReadonlyMap<string, CastMember>, hidden: ReadonlySet<string>, gonePeople: ReadonlySet<string>): CastMember {
+  if (src.lead) return src.lead
   // 「主人公は探偵ではなく怪盗」。だれが主役かが、そのまま書いてある
   const named = src.typed ? undefined : [...roles].find(([k]) => SELF.test(k) || k === '主役')?.[1]
   if (named) return named
@@ -1891,7 +1902,7 @@ function chooseHero(src: StorySource, parsed: Parsed, people: CastMember[], find
   return first ?? (people.some((p) => !p.gone) && parsed.clauses.length === 0 ? people.find((p) => !p.gone) as CastMember : src.hero)
 }
 
-function pickOther(events: StoryEvent[], core: StoryEvent, lead: CastMember, people: CastMember[]): CastMember | null {
+export function pickOther(events: StoryEvent[], core: StoryEvent, lead: CastMember, people: CastMember[]): CastMember | null {
   const count = new Map<CastMember, number>()
   const add = (p: CastMember | null | undefined, n: number) => { if (p && p !== lead) count.set(p, (count.get(p) ?? 0) + n) }
   for (const e of events) {

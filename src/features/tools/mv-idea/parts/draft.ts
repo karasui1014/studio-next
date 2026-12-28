@@ -1,4 +1,5 @@
 import type { Song } from '@/core/storage/songs'
+import { STORY_FIELDS, hasFix, type StoryField, type StoryFix } from '../lib/story/fix'
 import { createEmptyInput, MAX_INPUT_LENGTHS, sanitizeInput, type MvIdeaInput } from '../lib/types'
 
 /** 入力欄の中身。useDraft に入れるので、すべての項目に初めの値を持たせる */
@@ -8,6 +9,10 @@ export interface MvDraft extends MvIdeaInput {
   motifOn: string[]
   timedLyrics: string
   shortsSec: number
+  /** 話の読み取りを直した内容。直していなければ空の {} */
+  storyFix: StoryFix
+  /** 「直す」の欄に書きかけた内容。開いている企画のものだけを使う */
+  fixing: { runId: string; now: Record<StoryField, string>; off: string[] } | null
   /** 曲一覧から読み込んだ曲 */
   songId: string | null
   /** いま開いている企画。戻ってきたときに続きを出すため */
@@ -17,7 +22,7 @@ export interface MvDraft extends MvIdeaInput {
 export function createDraft(): MvDraft {
   return {
     ...createEmptyInput(),
-    videoModelId: '', motifOff: [], motifOn: [], timedLyrics: '', shortsSec: 60, songId: null, runId: null,
+    videoModelId: '', motifOff: [], motifOn: [], timedLyrics: '', shortsSec: 60, storyFix: {}, fixing: null, songId: null, runId: null,
   }
 }
 
@@ -28,19 +33,19 @@ export function toDraft(input: MvIdeaInput, songId: string | null, runId: string
     ...base, ...input,
     videoModelId: input.videoModelId ?? base.videoModelId,
     motifOff: input.motifOff ?? [], motifOn: input.motifOn ?? [],
-    timedLyrics: input.timedLyrics ?? '', shortsSec: input.shortsSec ?? base.shortsSec,
+    timedLyrics: input.timedLyrics ?? '', shortsSec: input.shortsSec ?? base.shortsSec, storyFix: input.storyFix ?? {},
     songId, runId,
   }
 }
 
 /** 入力欄から、企画に使う入力だけを取り出す */
 export function toInput(draft: MvDraft): MvIdeaInput {
-  const { songId: _s, runId: _r, ...input } = draft
+  const { songId: _s, runId: _r, fixing: _f, ...input } = draft
   return sanitizeInput(input)
 }
 
 // 札・別の3案・動画AIは、結果の側で変えるもの。変えても「入力が変わった」とは数えない
-const NOT_TYPED = new Set<keyof MvIdeaInput>(['seed', 'motifOff', 'motifOn', 'videoModelId'])
+const NOT_TYPED = new Set<keyof MvIdeaInput>(['seed', 'motifOff', 'motifOn', 'videoModelId', 'storyFix'])
 
 /** 案を出したあとに、入力欄が変わっているか */
 export function isStaleInput(draft: MvDraft, used: MvIdeaInput): boolean {
@@ -52,6 +57,21 @@ export function isStaleInput(draft: MvDraft, used: MvIdeaInput): boolean {
     const before = used[k] ?? (k === 'shortsSec' ? 60 : '')
     return String(now[k] ?? '').trim() !== String(before).trim()
   })
+}
+
+/**
+ * 入力を書きかえて出し直すときの、話の直し。
+ * 直しは「前の説明を読んだ結果」に対するもの。説明が変わったのに残すと、書き直した所が案に出てこない。
+ * 欄に書いた人や場所を変えたときも、その所の直しだけを外す。
+ */
+export function fixAfter(before: MvIdeaInput, next: MvIdeaInput): StoryFix | undefined {
+  const fix = next.storyFix
+  if (!fix) return undefined
+  const moved = (k: 'title' | 'description' | 'lyrics' | 'timedLyrics' | 'characters' | 'stage') => (before[k] ?? '').trim() !== (next[k] ?? '').trim()
+  if (moved('description') || moved('lyrics') || moved('timedLyrics') || moved('title')) return undefined
+  const out: StoryFix = fix.off ? { off: fix.off } : {}
+  for (const k of STORY_FIELDS) if (fix[k] !== undefined && !(k === 'hero' && moved('characters')) && !(k === 'place' && moved('stage'))) out[k] = fix[k]
+  return hasFix(out) ? out : undefined
 }
 
 /** 利用者が書いたものがあるか（読み込みで消えると困るもの） */
