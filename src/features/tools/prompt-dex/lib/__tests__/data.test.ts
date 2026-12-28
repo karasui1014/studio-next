@@ -75,10 +75,10 @@ const allText = (e: PromptEntry) =>
 const styles = (e: PromptEntry) => `${e.prompt}\n${e.styleLong}`.toLowerCase()
 
 describe('見本の顔ぶれ', () => {
-  it('全部で67件あり、id が重なっていない', () => {
-    expect(BUILTIN_PROMPTS).toHaveLength(67)
-    expect(byId.size).toBe(67)
-    expect(new Set(BUILTIN_PROMPTS.map((e) => e.title)).size).toBe(67)
+  it('全部で69件あり、id が重なっていない', () => {
+    expect(BUILTIN_PROMPTS).toHaveLength(69)
+    expect(byId.size).toBe(69)
+    expect(new Set(BUILTIN_PROMPTS.map((e) => e.title)).size).toBe(69)
   })
 
   it('8月までの58件の id は、残っているか、引っ越し先がある', () => {
@@ -97,6 +97,7 @@ describe('見本の顔ぶれ', () => {
     const wanted = [
       'ボカロ', 'アイドル', '昭和歌謡', '演歌', 'クリスマス', '卒業', '夏', 'エモ', '和風', 'R&B',
       '子ども', '弾き語り', '失恋', 'ラップ', 'アニメ', '盆踊り', 'シューゲイザー', 'ボサノバ', '8ビット',
+      '誕生日', 'ハロウィン', '悲しい', '怖い', '秋', '母の日',
     ]
     for (const word of wanted) expect(BUILTIN_PROMPTS.some((e) => allText(e).includes(word)), word).toBe(true)
   })

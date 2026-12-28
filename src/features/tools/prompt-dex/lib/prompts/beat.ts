@@ -232,7 +232,7 @@ export const BEAT_PROMPTS: PromptEntry[] = [
       '和の不気味さを足すなら string stabs を shamisen に変える',
     ],
     tags: ['ラップ', 'ドリル', 'ダーク', '夜'],
-    keywords: ['ラップ', 'ストリート', 'サスペンス', '悪役', '夜の街', '重低音', '不気味'],
+    keywords: ['ラップ', 'ストリート', 'サスペンス', '怖い', '悪役', '夜の街', '重低音', '不気味'],
   }),
   revised('bp-fusion-phonk', {
     title: 'ドリフトフォンク（フォンク × トラップ）',
@@ -434,7 +434,7 @@ export const BEAT_PROMPTS: PromptEntry[] = [
       '女性の声なら breathy layered female vocal に変え、Vocal Gender も Female にする',
     ],
     tags: ['R&B', 'ダーク', '夜'],
-    keywords: ['眠れない', '孤独', '都会', '失恋', '後悔', '内省', 'トラップソウル', 'rnb'],
+    keywords: ['眠れない', '孤独', '悲しい', '都会', '失恋', '後悔', '内省', 'トラップソウル', 'rnb'],
   }),
   revised('bp-fusion-neosoul', {
     title: 'ネオソウル × ヒップホップ',

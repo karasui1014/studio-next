@@ -248,7 +248,7 @@ export const BAND_PROMPTS: PromptEntry[] = [
       '旅の歌にしたいときは 110 BPM に上げ、handclaps を足す',
     ],
     tags: ['弾き語り', 'アコースティック', '明るい'],
-    keywords: ['アコギ', '家族', '日常', 'ふるさと', '散歩', '路上ライブ', 'フォークソング', '応援', '旅'],
+    keywords: ['アコギ', '家族', '日常', 'ふるさと', '故郷', '母の日', '父の日', '散歩', '路上ライブ', 'フォークソング', '応援', '旅'],
   }),
   revised('bp-trend-singer-songwriter', {
     title: 'ささやくようなギター弾き語り',
@@ -287,7 +287,7 @@ export const BAND_PROMPTS: PromptEntry[] = [
       '男性の声なら breathy intimate male vocals に変え、Vocal Gender も Male にする',
     ],
     tags: ['弾き語り', 'アコースティック', '泣ける'],
-    keywords: ['アコギ', 'シンガーソングライター', '失恋', '孤独', '本音', '深夜', '内省', '手紙', 'しっとり'],
+    keywords: ['アコギ', 'シンガーソングライター', '失恋', '孤独', '悲しい', '本音', '深夜', '秋', '内省', '手紙', 'しっとり'],
   }),
   revised('bp-fusion-folktronica', {
     title: 'フォークトロニカ（フォーク × エレクトロニカ）',
@@ -326,7 +326,7 @@ export const BAND_PROMPTS: PromptEntry[] = [
       '歌なしで使うなら vocals の部分を消して Instrumental をオンにする',
     ],
     tags: ['ジャンルMIX', 'フォーク', 'インディー'],
-    keywords: ['エレクトロニカ', '旅', '窓辺', '内省', '詩', '北欧', '静か', '朝', 'アコギ'],
+    keywords: ['エレクトロニカ', '旅', '窓辺', '秋', '内省', '詩', '北欧', '静か', '朝', 'アコギ'],
   }),
   revised('bp-fusion-country-pop', {
     title: 'カントリー × ポップ',
