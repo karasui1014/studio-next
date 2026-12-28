@@ -64,7 +64,7 @@ export function PickCard({ pick, compact = false }: { pick: SubstackPick; compac
             target="_blank"
             rel="noopener noreferrer external"
             referrerPolicy="no-referrer"
-            className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-[12.5px] font-semibold transition-colors hover:border-primary/50"
+            className="mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border px-3.5 text-[12.5px] font-semibold transition-colors hover:border-primary/50"
           >
             続きを読む
             <ArrowUpRight className="h-3.5 w-3.5" />
