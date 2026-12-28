@@ -101,6 +101,20 @@ function readVoice(text: string, jaHits: JaHit[]): VoiceHit | null {
     const singer: SingerId = pair[1] === '女' ? 'female' : 'male'
     return { singer, quality, tag: `${singer} duet vocals`, label: singer === 'female' ? '女性どうしのデュエット' : '男性どうしのデュエット' }
   }
+  // 「女性ラッパー」。歌う声ではなく、ラップの声
+  const rapper = /(女性|女の子?|男性|男の子?)(の)?(ラッパー|mc(?![a-z])|の?ラップ)/.exec(text)
+  if (rapper) {
+    const singer: SingerId = rapper[1].startsWith('女') ? 'female' : 'male'
+    const other = singerHit?.value ?? whoSings(text.replace(rapper[0], ''))
+    // 「男のラップと女性ボーカル」。どちらの声も要る
+    if ((other === 'female' || other === 'male') && other !== singer) {
+      return {
+        singer: 'duet', quality: 'rap', tag: `${singer} rap verses, ${other} sung vocals`,
+        label: `${singer === 'female' ? '女性' : '男性'}のラップ＋${other === 'female' ? '女性' : '男性'}の歌`,
+      }
+    }
+    return { singer, quality: 'rap', tag: `${singer} rap vocals`, label: `${singer === 'female' ? '女性' : '男性'}のラップ` }
+  }
   if (singerHit) {
     const singer = singerHit.value as SingerId
     const label = SINGERS.find((s) => s.id === singer)!.label

@@ -69,6 +69,10 @@ describe('B. 声の読み取り', () => {
   it.each(['少女漫画みたいな恋の歌', '男の子に向けた応援歌', '男女どちらでもいいバラード', '男子高校生に人気が出そうなロック'])('%s：声は決めない', (aim) => {
     expect(style(make(aim))).not.toMatch(/vocals/)
   })
+  it('ラップの声は、だれのラップかも伝える', () => {
+    expect(style(make('女性ラッパーのクールなヒップホップ'))).toContain('female rap vocals')
+    expect(style(make('男のラップと女性ボーカルの曲'))).toContain('male rap verses, female sung vocals')
+  })
   it('声の感じも伝える', () => {
     expect(style(make('ささやくような女性の声のバラード'))).toContain('breathy')
     expect(style(make('シャウトするロック'))).toContain('shouted')
@@ -146,6 +150,11 @@ describe('D. 場面・ジャンル。使わなかった所は必ず見せる', (
     expect(style(r)).not.toContain(name)
     expect(style(r)).toMatch(/energetic|melancholic/)
     expect(read(r, '場面')).toBe('')
+  })
+  it('たとえに使った言葉のあとも、黙って消さない', () => {
+    expect(left(make('ミュージカルみたいに語りから歌になる'))).toContain('語りから歌になる')
+    expect(style(make('スカっぽいリズムで元気な歌'))).toContain('ska')
+    expect(left(make('スカートが揺れる恋の歌'))).toContain('スカート')
   })
   it('読めなかった形容も、黙って消さない', () => {
     expect(left(make('ぎらぎらしたテクノ'))).toContain('ぎらぎら')

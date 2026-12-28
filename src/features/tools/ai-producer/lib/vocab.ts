@@ -284,6 +284,7 @@ export const EXTRA_GENRES: ExtraGenre[] = [
   { tag: 'electronica', label: 'エレクトロニカ', ja: ['エレクトロニカ', 'エレクトロ'], en: [] },
   { tag: 'hardcore', label: 'ハードコア', ja: ['ハードコア'], en: [] },
   { tag: 'drill', label: 'ドリル', like: 'trap', ja: [], en: ['uk drill', 'drill', 'phonk', 'grime'] },
+  { tag: 'ska', label: 'スカ', ja: ['スカ', 'スカパンク', 'スカコア'], en: ['ska', 'ska punk'] },
   { tag: 'swing', label: 'スウィング', like: 'jazz', ja: ['スウィング', 'スイング', 'ビッグバンド'], en: ['big band', 'swing', 'ragtime'] },
   { tag: 'celtic', label: 'ケルト', ja: ['ケルト', 'ケルティック', 'アイリッシュ'], en: ['celtic', 'irish folk', 'afrobeat', 'afrobeats', 'world music', 'traditional'] },
 ]
@@ -545,6 +546,7 @@ export const STOP_WORDS = [
   '好きな', '猫好き', '犬好き', '大好きな', '音楽好き', '好き嫌い', '大切な', '大切に', '親切な', '別れ道', '恋しい', 'かわいそう', '可哀想',
   '元気がない', '元気のない', '元気をなくし', '元気が出ない', '眠れない', '激しい雨',
   '琴線', '太鼓判', '汽笛', 'ドラム缶', 'ドラム式', 'フォークとナイフ', 'メタル製',
+  'スカッと', 'スカっと', 'スカスカ', 'スカウト', 'スカイ', 'スカート',
   'トラップにかか', 'トラップにはま', 'トラップを仕掛', 'トラップに引っ',
   'がパンク', 'パンクした', 'パンクする', 'パンクして',
   'ソウル市', 'ソウルの街', 'ソウル旅行', '韓国のソウル',

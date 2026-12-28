@@ -269,7 +269,7 @@ export function readFlow(source: string): Flow {
   const styles: string[] = []
 
   // サビから始まる曲
-  const hook = /(曲の)?(頭|最初|はじめ|冒頭)?(が|から|に)?サビ(から|で)(始ま|はじま|入)(る|って|り)?|サビ始まり|サビスタート|頭サビ/.exec(text)
+  const hook = /(曲の)?(頭|最初|はじめ|冒頭)?(が|から|に)?サビ(から|で)(始ま|はじま|入)(る|って|り)?|いきなりサビ(から|へ|に|で)?(入る|入って|始まる|始まって)?|サビ始まり|サビスタート|頭サビ/.exec(text)
   if (hook) {
     eat(hook.index, hook.index + hook[0].length)
     styles.push('opens straight with the chorus')
