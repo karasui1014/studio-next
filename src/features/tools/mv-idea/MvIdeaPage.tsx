@@ -1,299 +1,418 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Copy, Download, Sparkles } from 'lucide-react'
+import { ArrowLeft, RefreshCw, Shuffle, Undo2, X } from 'lucide-react'
 
 import { recordActivity } from '@/core/storage/activity'
+import type { Song } from '@/core/storage/songs'
+import { useDraft } from '@/core/storage/draft'
 import { cn } from '@/core/ui/cn'
-import { Field, inputClass, ToolHeader } from '../ui'
-import { expandConcept, generateResult } from './lib/generate'
-import { downloadTextFile, resultToMarkdown, shotsToCsv } from './lib/export'
-import {
-  createEmptyInput, MV_PLAN_MODES, shotSeconds, validateInput,
-  type MvConcept, type MvIdeaInput, type MvIdeaResult, type MvPlanDetail,
-} from './lib/types'
+import { ToolHeader, useReveal } from '../ui'
+import { castOf, copyShot, dropShot, fitToSong, sectionDrift, setShotSeconds, setShotText, splitShot, swapShot } from './lib/edit'
+import { editPlan, expandConcept, generateResult, rerollShot } from './lib/generate'
+import { removeNames } from './lib/names'
+import { motifLabel } from './lib/motifPick'
+import { createRun, deleteRun, latestRunOf, listRuns, loadRun, storeRun, type MvRun, type MvRunSummary } from './lib/runs'
+import { validateInput, type MvConcept, type MvEvidence, type MvIdeaInput, type MvPlanDetail, type MvShot } from './lib/types'
+import { ConceptCards } from './parts/ConceptCards'
+import { createDraft, hasWriting, isStaleInput, toDraft, toInput, withSong, type MvDraft } from './parts/draft'
+import { InputPanel } from './parts/InputPanel'
+import { MotifTags } from './parts/MotifTags'
+import { PlanView } from './parts/PlanView'
+import { RunList } from './parts/RunList'
+import type { ShotActions } from './parts/ShotRow'
+import { buttonClass, Notice } from './parts/common'
 
-/** 曲データとの連携は Phase 4 後半（曲一覧）で繋ぐ。いまは単体で動かす。 */
+/** ロジックの側が受け取る「曲の記録」。いまは入力欄だけで足りているので、空で渡す */
 const CONTEXT = {
   songTitle: '', sunoPrompt: '', latestMvPrompt: '', existingMvPromptCount: 0,
   youtubeUrl: '', youtubeTitle: '', youtubeDescription: '', youtubeTags: '',
   historyCount: 0,
 }
 
-function secText(sec: number): string {
-  const m = Math.floor(sec / 60)
-  const s = Math.round(sec % 60)
-  return `${m}:${String(s).padStart(2, '0')}`
-}
+const MAX_UNDO = 30
+const label = (s: Pick<MvShot, 'no'>) => `S${String(s.no).padStart(2, '0')}`
+const sameList = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((v, i) => v === b[i])
 
 /**
  * MVアイデア。
- * 2段階で進む：まず3つの企画案を出し、選んだ1つをショットリストまで展開する。
- * ロジックは Version 1 から移植（テスト付き・端末内で完結）。
+ * 曲の説明と歌詞 → 拾ったものと3案 → 選んだ案のショット表 → 動画AIに渡すプロンプト、の順に進む。
+ *
+ * 画面の状態は2つに分けて持つ。
+ *  - draft … いま入力欄に書いてあること
+ *  - run   … 出した案と、その案を出したときの入力
+ * 展開・手直し・書き出しは run だけを使う。案を出したあとに入力を変えても、古い案と混ざらない。
  */
 export function MvIdeaPage() {
-  const [input, setInput] = useState<MvIdeaInput>(createEmptyInput)
-  const [result, setResult] = useState<MvIdeaResult | null>(null)
-  const [detail, setDetail] = useState<MvPlanDetail | null>(null)
+  const { value: draft, setValue: setDraft, restored, clear, saveFailed: draftFailed } = useDraft<MvDraft>('mv-idea', createDraft)
+  const [run, setRun] = useState<MvRun | null>(() => loadRun(draft.runId))
+  const [runs, setRuns] = useState<MvRunSummary[]>(() => listRuns())
   const [errors, setErrors] = useState<string[]>([])
+  const [saveFailed, setSaveFailed] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [undo, setUndo] = useState<{ detail: MvPlanDetail; edited: boolean }[]>([])
+  const [toast, setToast] = useState<string | null>(null)
+  /** 保存できていない知らせを、読んで閉じたか。次に直したら、また出す */
+  const [failSeen, setFailSeen] = useState(false)
+  const [openShots, setOpenShots] = useState<ReadonlySet<string>>(new Set())
+  const [openSections, setOpenSections] = useState<ReadonlySet<string>>(() => new Set(run?.result.detail ? [run.result.detail.timeline[0]?.label ?? ''] : []))
+  const [follow, setFollow] = useState<string | null>(null)
+  const descriptionRef = useRef<HTMLTextAreaElement>(null)
+  const { ref: conceptsRef, reveal: revealConcepts } = useReveal<HTMLHeadingElement>()
+  const { ref: planRef, reveal: revealPlan } = useReveal<HTMLHeadingElement>()
 
-  const set = <K extends keyof MvIdeaInput>(key: K, value: MvIdeaInput[K]) =>
-    setInput((prev) => ({ ...prev, [key]: value }))
+  const detail = run?.result.detail ?? null
+  const stale = run !== null && isStaleInput(draft, run.input)
 
-  const run = () => {
-    const found = validateInput(input)
+  useEffect(() => {
+    // 保存できていないときは、読む前に消えないよう出したままにする
+    if (toast === null || saveFailed) return
+    const timer = setTimeout(() => setToast(null), 9000)
+    return () => clearTimeout(timer)
+  }, [toast, saveFailed])
+
+  // 入れかえたカットが画面の外へ行ってしまわないよう、付いていく
+  useEffect(() => {
+    if (!follow) return
+    document.getElementById(`shot-${follow}`)?.scrollIntoView({ block: 'nearest' })
+    setFollow(null)
+  }, [follow, detail])
+
+  const set = <K extends keyof MvDraft>(key: K, value: MvDraft[K]) => {
+    if (key === 'videoModelId') { changeModel(String(value)); return }
+    if (errors.length > 0) setErrors([])
+    setDraft((prev) => ({ ...prev, [key]: value }))
+  }
+
+  /** 画面と端末の両方に反映する。残せなかったときは黙らない */
+  const commit = (next: MvRun): MvRun => {
+    const stamped = { ...next, updatedAt: new Date().toISOString() }
+    setRun(stamped)
+    setSaveFailed(!storeRun(stamped))
+    setFailSeen(false)
+    setRuns(listRuns())
+    return stamped
+  }
+
+  const resetEditing = (d: MvPlanDetail | null = null) => {
+    setUndo([])
+    setToast(null)
+    setOpenShots(new Set())
+    setOpenSections(new Set(d ? [d.timeline[0]?.label ?? ''] : []))
+  }
+
+  /** 3案を出す。ショット表まで作った企画は残し、3案だけのものは入れかえる */
+  const show = (input: MvIdeaInput, songId: string | null) => {
+    const result = generateResult(input, CONTEXT)
+    const used = result.input ?? input
+    const reuse = run !== null && !run.result.detail && run.songId === songId
+    const next = commit(reuse ? { ...run, input: used, result } : createRun(used, result, songId))
+    setNotice(run?.result.detail ? 'さっきのショット表は、「前に作った企画」に残してあります。' : '')
+    resetEditing()
+    setDraft((prev) => ({ ...prev, runId: next.id, seed: used.seed, motifOff: used.motifOff ?? [], motifOn: used.motifOn ?? [] }))
+  }
+
+  const start = () => {
+    const found = validateInput(draft)
     setErrors(found)
     if (found.length > 0) return
-
-    setResult(generateResult(input, CONTEXT))
-    setDetail(null)
+    const input = toInput({ ...draft, seed: 0 })
+    // 何も変わっていなければ答えも同じ。作りかけのショット表を閉じずに、結果まで動かすだけにする
+    const same = run !== null && !stale && run.input.seed === 0
+      && sameList(run.input.motifOff, input.motifOff) && sameList(run.input.motifOn, input.motifOn)
+    if (!same) {
+      show(input, draft.songId)
+      // 前に足した札は、入力を書きかえても効いたままになる。気づかないと、関係のない場所の案に見える
+      const kept = (input.motifOn ?? []).map(motifLabel)
+      if (kept.length > 0) setNotice(`前に足した「${kept.join('」「')}」も使っています。いらなければ、札の×で外してください。`)
+    }
     recordActivity({ id: 'mv-idea', kind: 'tool', label: 'MVアイデア', to: '/tools/mv-idea', url: null })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    revealConcepts()
   }
 
-  const expand = (concept: MvConcept) => {
-    setDetail(expandConcept(input, CONTEXT, concept))
-    setResult((prev) => (prev ? { ...prev, selectedConceptId: concept.id } : prev))
+  /** 札や「別の3案」は、案を出したときの入力に対して効かせる */
+  const again = (change: Partial<MvIdeaInput>) => {
+    if (!run) return
+    show({ ...run.input, videoModelId: draft.videoModelId, ...change }, run.songId)
   }
+  const motifOff = run?.input.motifOff ?? []
+  const motifOn = run?.input.motifOn ?? []
+  const removeMotif = (f: MvEvidence) => again(motifOn.includes(f.id)
+    ? { motifOn: motifOn.filter((id) => id !== f.id) }
+    : { motifOff: [...motifOff, f.id] })
+
+  const open = (concept: MvConcept) => {
+    if (!run) return
+    if (!(detail && run.result.selectedConceptId === concept.id)) {
+      const input = { ...run.input, videoModelId: draft.videoModelId }
+      const nextDetail = expandConcept(input, CONTEXT, concept)
+      const result = { ...run.result, input, selectedConceptId: concept.id, detail: nextDetail }
+      // 手で直したショット表を、別の案で上書きしない
+      const keep = run.edited && detail !== null
+      const next = commit(keep ? createRun(input, result, run.songId) : { ...run, input, result, edited: false, turns: {} })
+      setNotice(keep ? '直していたショット表は、「前に作った企画」に残してあります。' : '')
+      setDraft((prev) => ({ ...prev, runId: next.id }))
+      resetEditing(nextDetail)
+    }
+    revealPlan()
+  }
+
+  const conceptOf = (r: MvRun) => r.result.concepts.find((c) => c.id === r.result.selectedConceptId) ?? r.result.concepts[0]
+
+  /** ショット表を直す。直す前を覚えておき、すぐ戻せるようにする */
+  const edit = (change: { shots?: MvShot[]; detail?: MvPlanDetail; consistency?: MvPlanDetail['consistency'] }, message: string, turns = run?.turns) => {
+    if (!run || !detail) return
+    const next = editPlan(run.input, conceptOf(run), change.detail ?? detail, { shots: change.shots, consistency: change.consistency })
+    setUndo((prev) => [...prev, { detail, edited: run.edited }].slice(-MAX_UNDO))
+    commit({ ...run, edited: true, turns: turns ?? {}, result: { ...run.result, detail: next } })
+    setToast(message)
+  }
+
+  const goBack = () => {
+    const last = undo[undo.length - 1]
+    if (!run || !last) return
+    // 動画AIは「直した」うちに入れていないので、戻したあとも、いま選んでいるもので組む
+    const back = editPlan(run.input, conceptOf(run), last.detail, { modelId: draft.videoModelId })
+    setUndo((prev) => prev.slice(0, -1))
+    commit({ ...run, edited: last.edited, result: { ...run.result, detail: back } })
+    setToast(undo.length > 1 ? 'ひとつ前に戻しました' : 'はじめの形に戻しました')
+  }
+
+  function changeModel(id: string) {
+    setDraft((prev) => ({ ...prev, videoModelId: id }))
+    if (!run) return
+    const input = { ...run.input, videoModelId: id }
+    commit({
+      ...run, input,
+      result: { ...run.result, input, ...(detail ? { detail: editPlan(input, conceptOf(run), detail, { modelId: id }) } : {}) },
+    })
+  }
+
+  const actions: ShotActions = {
+    seconds: (id, sec) => {
+      const s = detail?.shots.find((x) => x.id === id)
+      if (detail && s) edit({ shots: setShotSeconds(detail.shots, id, sec) }, `${label(s)}を${sec}秒にしました`)
+    },
+    move: (id, direction) => {
+      if (!detail) return
+      const shots = swapShot(detail.shots, id, direction)
+      const moved = shots.find((x) => x.id === id)
+      edit({ shots }, `${direction === 'up' ? '前' : '次'}のカットと入れかえました${moved ? `（いまは${label(moved)}）` : ''}`)
+      if (moved?.block) setOpenSections((prev) => new Set([...prev, moved.block!]))
+      setFollow(id)
+    },
+    copy: (id) => {
+      const s = detail?.shots.find((x) => x.id === id)
+      if (detail && s) edit({ shots: copyShot(detail.shots, id) }, `${label(s)}のうしろに、同じカットを足しました`)
+    },
+    remove: (id) => {
+      const s = detail?.shots.find((x) => x.id === id)
+      if (detail && s) edit({ shots: dropShot(detail.shots, id) }, `${label(s)}を消しました`)
+    },
+    reroll: (id) => {
+      const s = detail?.shots.find((x) => x.id === id)
+      if (!run || !detail || !s) return
+      const turn = (run.turns[id] ?? 0) + 1
+      edit({ detail: rerollShot(run.input, detail, conceptOf(run), id, turn) }, `${label(s)}を別の場面にしました`, { ...run.turns, [id]: turn })
+    },
+    split: (ids, maxSec) => {
+      if (!detail) return
+      const names = detail.shots.filter((s) => ids.includes(s.id)).map(label)
+      edit({ shots: ids.reduce((shots, id) => splitShot(shots, id, maxSec), detail.shots) }, `${names.join('・')}を、${maxSec}秒までのカットに分けました`)
+    },
+    text: (id, text, cast) => {
+      const s = detail?.shots.find((x) => x.id === id)
+      if (!detail || !s) return
+      // 手で書いた文からも、作家名や作品名を外す（歌詞は利用者の作品なので変えない）
+      const names = new Set<string>()
+      const safe = Object.fromEntries(Object.entries(text).map(([k, v]) => {
+        if (typeof v !== 'string' || k === 'lyricText') return [k, v]
+        const done = removeNames(v)
+        done.names.forEach((n) => names.add(n))
+        return [k, done.text]
+      }))
+      edit({ shots: setShotText(detail.shots, id, safe, castOf(detail), cast) }, `${label(s)}の文を直しました${names.size > 0 ? `（「${[...names].join('」「')}」は、人や作品の名前なので外しました）` : ''}`)
+    },
+  }
+
+  const loadSong = (song: Song) => {
+    setErrors([])
+    setNotice('')
+    if (song.id === draft.songId) { setDraft((prev) => withSong(prev, song)); return }
+    // 前にこの曲で作った企画があれば、その続きから始める
+    const before = latestRunOf(song.id)
+    setDraft((prev) => withSong(before ? toDraft(before.input, song.id, before.id) : prev, song))
+    setRun(before)
+    resetEditing(before?.result.detail ?? null)
+    if (before) setNotice('前にこの曲で作った企画の、続きから開きました。')
+  }
+
+  const openRun = (id: string) => {
+    const next = loadRun(id)
+    if (!next) { setNotice('この企画は開けませんでした。'); return }
+    const unsaved = hasWriting(draft) && (run === null || stale)
+    if (unsaved && !window.confirm('いま入力欄に書いている内容と置き換わります。開きますか？')) return
+    setErrors([])
+    setNotice('')
+    setRun(next)
+    setDraft(toDraft(next.input, next.songId, next.id))
+    resetEditing(next.result.detail ?? null)
+    if (next.result.detail) revealPlan()
+    else revealConcepts()
+  }
+
+  const removeRun = (r: MvRunSummary) => {
+    if (!window.confirm(`「${r.conceptTitle}」を消します。元に戻せません。よろしいですか？`)) return
+    deleteRun(r.id)
+    // 空きができたので、保存できていなかった企画をもう一度残す
+    if (saveFailed && run && run.id !== r.id) commit(run)
+    else setSaveFailed(false)
+    setRuns(listRuns())
+    if (run?.id === r.id) {
+      setRun(null)
+      setDraft((prev) => ({ ...prev, runId: null }))
+      resetEditing()
+    }
+  }
+
+  const startOver = () => {
+    if (!window.confirm('入力欄を空にして、最初から書きます。作った企画は「前に作った企画」に残ります。よろしいですか？')) return
+    clear()
+    setRun(null)
+    setErrors([])
+    setNotice('')
+    resetEditing()
+  }
+
+  const writeMore = () => {
+    descriptionRef.current?.scrollIntoView({ block: 'center' })
+    descriptionRef.current?.focus({ preventScroll: true })
+  }
+
+  const toggle = (prev: ReadonlySet<string>, key: string): ReadonlySet<string> => {
+    const next = new Set(prev)
+    if (!next.delete(key)) next.add(key)
+    return next
+  }
+
+  /** 書き出しのところまで動かす。保存できていないときに、いちばん早く残せる方法 */
+  const goToExport = () => {
+    const el = document.getElementById('mv-export')
+    el?.scrollIntoView({ block: 'start' })
+    el?.focus({ preventScroll: true })
+  }
+
+  const barOpen = detail !== null && (toast !== null || (saveFailed && !failSeen))
+  const drifted = detail !== null && sectionDrift(detail.timeline, detail.shots).length > 0
+  const fit = () => { if (detail) edit({ shots: fitToSong(detail.timeline, detail.shots) }, '秒数をならして、曲に合わせました') }
+  const found = run?.result.found ?? []
+  const offShown = motifOff.filter((id) => !found.some((f) => f.id === id))
 
   return (
     <div className="animate-fade-in pb-6">
       <ToolHeader
         title="MVアイデア"
-        description="曲の情報から企画案を3つ出し、選んだ案をショットリストと生成プロンプトまで展開します。"
+        description="曲の説明と歌詞から、その曲だけのMVの案を3つ出し、動画AIにそのまま渡せるショット表まで作ります。"
       />
 
-      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-        {/* 入力 */}
-        <div className="rounded-xl border border-border bg-card p-4">
-          <h2 className="text-[14px] font-bold">曲の情報</h2>
-          <div className="mt-3 space-y-3">
-            <Field label="曲名" hint="必須">
-              <input className={inputClass} value={input.title} onChange={(e) => set('title', e.target.value)} />
-            </Field>
-            <Field label="曲の説明" hint="必須">
-              <textarea className={cn(inputClass, 'resize-y')} rows={3}
-                value={input.description} onChange={(e) => set('description', e.target.value)}
-                placeholder="深夜の首都高を走りながら聴く曲" />
-            </Field>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="ジャンル" hint="必須">
-                <input className={inputClass} value={input.genre} onChange={(e) => set('genre', e.target.value)} />
-              </Field>
-              <Field label="感情" hint="必須">
-                <input className={inputClass} value={input.mood} onChange={(e) => set('mood', e.target.value)} />
-              </Field>
-              <Field label="曲の長さ" hint="必須">
-                <input className={inputClass} value={input.durationText}
-                  onChange={(e) => set('durationText', e.target.value)} placeholder="3:30" />
-              </Field>
-              <Field label="公開先" hint="必須">
-                <input className={inputClass} value={input.media}
-                  onChange={(e) => set('media', e.target.value)} placeholder="YouTube" />
-              </Field>
-            </div>
-            <Field label="作り方">
-              <select className={inputClass} value={input.mode}
-                onChange={(e) => set('mode', e.target.value as MvIdeaInput['mode'])}>
-                {MV_PLAN_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {MV_PLAN_MODES.find((m) => m.id === input.mode)?.hint}
-              </p>
-            </Field>
+      <div className="mt-4"><RunList runs={runs} currentId={run?.id ?? null} onOpen={openRun} onDelete={removeRun} /></div>
 
-            <details className="rounded-lg border border-border px-3 py-2">
-              <summary className="cursor-pointer text-[12.5px] font-semibold">さらに条件を足す（任意）</summary>
-              <div className="mt-3 space-y-3">
-                <Field label="登場人物">
-                  <input className={inputClass} value={input.characters} onChange={(e) => set('characters', e.target.value)} />
-                </Field>
-                <Field label="舞台">
-                  <input className={inputClass} value={input.stage} onChange={(e) => set('stage', e.target.value)} />
-                </Field>
-                <Field label="色の雰囲気">
-                  <input className={inputClass} value={input.colorMood} onChange={(e) => set('colorMood', e.target.value)} />
-                </Field>
-                <Field label="使える素材">
-                  <input className={inputClass} value={input.availableAssets} onChange={(e) => set('availableAssets', e.target.value)} />
-                </Field>
-                <Field label="避けたい表現">
-                  <input className={inputClass} value={input.avoid} onChange={(e) => set('avoid', e.target.value)} />
-                </Field>
-              </div>
-            </details>
+      <div className="mt-4 grid items-start gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <InputPanel
+          draft={draft} set={set} errors={errors} restored={restored} stale={stale} saveFailed={draftFailed} descriptionRef={descriptionRef}
+          onSong={loadSong} onRun={start} onClear={startOver}
+        />
 
-            {errors.length > 0 && (
-              <ul className="rounded-lg bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">
-                {errors.map((e) => <li key={e}>・{e}</li>)}
-              </ul>
-            )}
+        <div className="min-w-0 space-y-6">
+          {saveFailed && (
+            <Notice tone="warn">
+              端末の空きが足りないため、この企画を保存できていません。画面を閉じると消えます。ショット表の下の「ファイルに残す」で書き出すか、「前に作った企画」のいらないものを消してください。
+            </Notice>
+          )}
+          {notice && <Notice>{notice}</Notice>}
 
-            <button type="button" onClick={run}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-[14px] font-bold text-primary-foreground">
-              <Sparkles className="h-4 w-4" />
-              企画案を出す
-            </button>
-          </div>
-        </div>
-
-        {/* 結果 */}
-        <div>
-          {!result ? (
-            <div className="rounded-xl border border-dashed border-border px-5 py-16 text-center">
+          {!run ? (
+            <div className="rounded-xl border border-dashed border-border px-5 py-12 text-center">
               <p className="text-sm font-semibold">企画案はここに出ます</p>
-              <p className="mt-1 text-[12.5px] text-muted-foreground">
-                必須項目を入れて「企画案を出す」を押してください。
+              <p className="mx-auto mt-1.5 max-w-md text-[12.5px] leading-relaxed text-muted-foreground">
+                「曲の説明」か「歌詞」と、曲の長さだけで始められます。だれが・どこで・何をする曲かを書くほど、その曲だけの案になります。
               </p>
             </div>
           ) : (
-            <div className="space-y-4">
-              {result.conversionNotes.length > 0 && (
-                <div className="rounded-xl border border-premium/30 bg-premium/[0.07] p-3.5">
-                  <p className="text-[12.5px] font-bold text-premium">固有名詞を一般的な表現に置き換えました</p>
-                  <ul className="mt-1 space-y-0.5 text-[11.5px] text-muted-foreground">
-                    {result.conversionNotes.map((n) => <li key={n}>・{n}</li>)}
-                  </ul>
-                </div>
-              )}
+            <>
+              <section aria-label="企画案" className="space-y-3.5">
+                <h2 ref={conceptsRef} tabIndex={-1} className="scroll-mt-20 text-[15px] font-bold outline-none">
+                  {run.input.title.trim() ? `「${run.input.title.trim()}」の企画案` : '企画案'}
+                </h2>
 
-              <div>
-                <h2 className="mb-2 text-[14px] font-bold">企画案</h2>
-                <div className="grid gap-2.5 lg:grid-cols-3">
-                  {result.concepts.map((c) => (
-                    <div key={c.id}
-                      className={cn(
-                        'flex flex-col rounded-xl border bg-card p-3.5',
-                        result.selectedConceptId === c.id ? 'border-primary' : 'border-border',
-                      )}>
-                      <p className="text-[13.5px] font-bold leading-snug">{c.conceptTitle}</p>
-                      <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{c.oneLiner}</p>
-                      <dl className="mt-2.5 space-y-1 text-[11.5px]">
-                        <div><dt className="inline font-semibold">冒頭3秒: </dt>
-                          <dd className="inline text-muted-foreground">{c.opening3s}</dd></div>
-                        <div><dt className="inline font-semibold">サビ: </dt>
-                          <dd className="inline text-muted-foreground">{c.chorusHighlight}</dd></div>
-                      </dl>
-                      <p className="mt-2 text-[11px] text-muted-foreground">
-                        難易度 {c.difficulty} ・ {c.timeEstimate}
-                      </p>
-                      <button type="button" onClick={() => expand(c)}
-                        className="mt-3 rounded-lg bg-primary/10 px-3 py-1.5 text-[12.5px] font-semibold text-primary">
-                        この案を詳しくする
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                {stale && (
+                  <Notice tone="warn">
+                    <p><strong>入力が変わりました。</strong>下の案は、変える前の内容で作ったものです。</p>
+                    <button type="button" className={cn(buttonClass, 'mt-2 bg-card')} onClick={start}><RefreshCw className="h-3.5 w-3.5" />もう一度出す</button>
+                  </Notice>
+                )}
 
-              {detail && (
-                <div className="space-y-4">
-                  <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
-                    <p className="text-[15px] font-bold">{detail.conceptTitle}</p>
-                    <p className="mt-1 text-[12.5px] leading-relaxed">{detail.overview}</p>
-                    <p className="mt-2 text-[11.5px] text-muted-foreground">
-                      {detail.orientation === 'vertical' ? '縦型' : '横型'} ・
-                      {' '}{secText(detail.durationSec)} ・ ショット{detail.shots.length}件
-                    </p>
-                  </div>
+                <MotifTags
+                  found={found} missing={run.result.missing ?? []} guesses={run.result.guesses ?? []} off={offShown}
+                  onRemove={removeMotif}
+                  onRestore={(id) => again({ motifOff: motifOff.filter((x) => x !== id) })}
+                  onAdd={(id) => again({ motifOn: [...motifOn.filter((x) => x !== id), id], motifOff: motifOff.filter((x) => x !== id) })}
+                  onWriteMore={writeMore}
+                />
 
-                  <div className="rounded-xl border border-border bg-card p-4">
-                    <p className="mb-2 text-[13px] font-bold">構成</p>
-                    <ol className="space-y-1.5">
-                      {detail.timeline.map((b) => (
-                        <li key={b.id} className="flex gap-3 text-[12.5px]">
-                          <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
-                            {secText(b.startSec)}–{secText(b.endSec)}
-                          </span>
-                          <span className="font-semibold">{b.label}</span>
-                          <span className="min-w-0 text-muted-foreground">{b.summary}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
+                {run.result.conversionNotes.length > 0 && (
+                  <Notice>
+                    <p className="font-bold">作家名や作品名を、特徴の言葉に置き換えました</p>
+                    <ul className="mt-1 text-muted-foreground">{run.result.conversionNotes.map((n) => <li key={n}>・{n}</li>)}</ul>
+                  </Notice>
+                )}
 
-                  <div>
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <h2 className="text-[14px] font-bold">ショットリスト</h2>
-                      <div className="ml-auto flex gap-2">
-                        <button type="button"
-                          onClick={() => downloadTextFile(`${detail.conceptTitle}-shots.csv`, shotsToCsv(detail.shots), 'text/csv')}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11.5px] font-semibold">
-                          <Download className="h-3.5 w-3.5" />CSV
-                        </button>
-                        <button type="button"
-                          onClick={() => downloadTextFile(
-                            `${detail.conceptTitle}.md`,
-                            resultToMarkdown(input, { ...result, detail }, {
-                              songTitle: input.title,
-                              createdAt: new Date().toISOString(),
-                              providerName: 'Studio（端末内）',
-                            }),
-                            'text/markdown',
-                          )}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11.5px] font-semibold">
-                          <Download className="h-3.5 w-3.5" />Markdown
-                        </button>
-                      </div>
-                    </div>
+                <ConceptCards concepts={run.result.concepts} selectedId={detail ? run.result.selectedConceptId ?? null : null} onOpen={open} />
 
-                    <div className="space-y-2.5">
-                      {detail.shots.map((s) => (
-                        <div key={s.id} className="rounded-xl border border-border bg-card p-3.5">
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                            <span className="grid h-5 w-5 place-items-center rounded bg-muted font-bold tabular-nums text-foreground">
-                              {s.no}
-                            </span>
-                            {s.block && <span className="font-semibold">{s.block}</span>}
-                            <span className="tabular-nums">{secText(s.startSec)}–{secText(s.endSec)}（{shotSeconds(s)}秒）</span>
-                          </div>
-                          <p className="mt-1.5 text-[13px] font-semibold leading-snug">{s.scene}</p>
-                          <p className="mt-1 text-[11.5px] text-muted-foreground">
-                            {s.composition} / {s.cameraMove} / {s.subjectMove}
-                          </p>
-                          <div className="mt-2 space-y-1.5">
-                            {[
-                              { label: '画像生成', text: s.imagePrompt },
-                              { label: '動画生成', text: s.videoPrompt },
-                            ].map((p) => (
-                              <div key={p.label} className="flex items-start gap-2">
-                                <span className="mt-1 w-[52px] shrink-0 text-[10.5px] font-bold text-muted-foreground">
-                                  {p.label}
-                                </span>
-                                <code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1.5 font-mono text-[11.5px]">
-                                  {p.text}
-                                </code>
-                                <button type="button" onClick={() => navigator.clipboard?.writeText(p.text)}
-                                  aria-label={`${p.label}プロンプトをコピー`}
-                                  className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent">
-                                  <Copy className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                          {s.editMemo && (
-                            <p className="mt-2 text-[11.5px] text-muted-foreground">編集メモ: {s.editMemo}</p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {detail.checklist.length > 0 && (
-                    <div className="rounded-xl border border-border bg-card p-4">
-                      <p className="text-[13px] font-bold">制作チェックリスト</p>
-                      <ul className="mt-1.5 space-y-1 text-[12.5px] leading-relaxed text-muted-foreground">
-                        {detail.checklist.map((c) => <li key={c}>・{c}</li>)}
-                      </ul>
-                    </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className={buttonClass} onClick={() => { again({ seed: run.input.seed + 1 }); revealConcepts() }}>
+                    <Shuffle className="h-3.5 w-3.5" />別の3案を見る
+                  </button>
+                  {run.input.seed > 0 && (
+                    <button type="button" className={buttonClass} onClick={() => { again({ seed: run.input.seed - 1 }); revealConcepts() }}>前の3案に戻る</button>
                   )}
                 </div>
-              )}
-            </div>
+              </section>
+            </>
           )}
         </div>
       </div>
 
-      <Link to="/tools" className="mt-6 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
+      {/* ショット表は長いので、入力欄の横ではなく下に、幅いっぱいで出す */}
+      {run && detail && (
+        <div className="mt-8"><PlanView
+          run={run} detail={detail} headingRef={planRef} modelId={draft.videoModelId} actions={actions}
+          openShots={openShots} openSections={openSections}
+          onToggleShot={(id) => setOpenShots((prev) => toggle(prev, id))}
+          onToggleSection={(name) => setOpenSections((prev) => toggle(prev, name))}
+          onOpenAll={(all) => setOpenSections(new Set(all ? detail.timeline.map((b) => b.label) : []))}
+          onModel={changeModel}
+          onConsistency={(consistency) => edit({ consistency }, '全部のカットに反映しました')}
+          onFit={fit}
+        /></div>
+      )}
+
+      {barOpen && (
+        <div role={saveFailed ? 'alert' : 'status'} className={cn('fixed inset-x-3 bottom-20 z-30 mx-auto flex max-w-xl flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-card px-3.5 py-2 shadow-lg lg:bottom-6', saveFailed && 'border-amber-500')}>
+          <p className="min-w-0 flex-1 basis-40 text-[12.5px] font-semibold leading-relaxed">
+            {toast}
+            {saveFailed && (
+              <span className="block text-amber-700 dark:text-amber-400">{toast ? 'ただし、' : ''}保存はできていません。画面を閉じると消えます</span>
+            )}
+            {drifted && <span className="block font-normal text-muted-foreground">うしろのカットが、曲からずれています</span>}
+          </p>
+          {saveFailed && <button type="button" className={buttonClass} onClick={goToExport}>ファイルに残す</button>}
+          {drifted && <button type="button" className={buttonClass} onClick={fit}>曲に合わせる</button>}
+          {undo.length > 0 && <button type="button" className={buttonClass} onClick={goBack}><Undo2 className="h-3.5 w-3.5" />元に戻す</button>}
+          <button type="button" aria-label="お知らせを閉じる" className="grid h-11 w-9 place-items-center text-muted-foreground" onClick={() => { setToast(null); setFailSeen(true) }}><X className="h-4 w-4" /></button>
+        </div>
+      )}
+
+      <Link to="/tools" className="mt-6 inline-flex min-h-[44px] items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
         <ArrowLeft className="h-3.5 w-3.5" />
         制作ツールへ戻る
       </Link>

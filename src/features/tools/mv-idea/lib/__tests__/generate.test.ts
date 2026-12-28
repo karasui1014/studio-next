@@ -57,9 +57,13 @@ const ALL_MODES: MvPlanMode[] = [
 ]
 
 describe('入力チェックと尺の解析', () => {
-  it('必須6項目が空ならエラー、埋めれば通る', () => {
-    expect(validateInput(createEmptyInput())).toHaveLength(6)
+  it('必須は「曲の説明か歌詞」と長さだけ', () => {
+    expect(validateInput(createEmptyInput())).toHaveLength(2)
     expect(validateInput(sampleInput())).toHaveLength(0)
+    expect(validateInput({ ...createEmptyInput(), description: '夜の海', durationText: '3:30' })).toEqual([])
+    expect(validateInput({ ...createEmptyInput(), lyrics: '夜の海', durationText: '3分半' })).toEqual([])
+    expect(validateInput({ ...createEmptyInput(), timedLyrics: '[00:01.00]夜の海', durationText: '3:30' })).toEqual([])
+    expect(validateInput({ ...createEmptyInput(), lyrics: '夜の海', durationText: 'あいう' })).toHaveLength(1)
   })
 
   it('各種の長さ表記を秒へ変換できる', () => {
@@ -67,6 +71,9 @@ describe('入力チェックと尺の解析', () => {
     expect(parseDurationSec('210')).toBe(210)
     expect(parseDurationSec('3分30秒')).toBe(210)
     expect(parseDurationSec('90秒')).toBe(90)
+    expect(parseDurationSec('3.5分')).toBe(210)
+    expect(parseDurationSec('三分')).toBe(180)
+    expect(parseDurationSec('四分二十秒')).toBe(260)
     expect(parseDurationSec('3')).toBe(180) // 小さい数は「分」とみなす
     expect(parseDurationSec('abc')).toBeNull()
     expect(formatSec(210)).toBe('3:30')
@@ -123,9 +130,13 @@ describe('第2段階: 詳細企画書への展開', () => {
     const { concepts } = generateConcepts(input, CONTEXT)
     const detail = expandConcept(input, CONTEXT, concepts[0])
     for (const shot of detail.shots) {
-      expect(shot.imagePrompt).toContain(detail.consistency.colors)
-      expect(shot.videoPrompt).toContain(detail.consistency.colors)
-      expect(shot.negativePrompt).toContain('実在の人物')
+      // 3版から、色・場所・服は「最初のコマの画像」が持つ。動画のほうは動きだけにして、
+      // 画像と動画で別々の色を指定してしまうのを防ぐ
+      const c = detail.consistency
+      expect(shot.imagePromptJa).toContain(c.colors)
+      expect(shot.imagePrompt).toContain(c.en?.[c.colors] ?? c.colors)
+      expect(shot.videoPrompt).toMatch(/^Motion: .+Camera: .+Ending: /)
+      expect(shot.negativePrompt).toContain('real people')
     }
   })
 })
@@ -138,7 +149,9 @@ describe('ショットの再生成と一貫性の再反映', () => {
     const changed = { ...detail.consistency, colors: 'TEST_TOKEN_XYZ' }
     const shot = reapplyConsistency(detail.shots[0], changed)
     expect(shot.imagePrompt).toContain('TEST_TOKEN_XYZ')
-    expect(shot.videoPrompt).toContain('TEST_TOKEN_XYZ')
+    expect(shot.imagePromptJa).toContain('TEST_TOKEN_XYZ')
+    // 動画のほうは動きだけなので、色を変えても変わらない
+    expect(shot.videoPrompt).not.toContain('TEST_TOKEN_XYZ')
     expect(shot.scene).toBe(detail.shots[0].scene) // 場面説明は変わらない
   })
 

@@ -69,3 +69,18 @@ export const SUNO_SOURCES = {
   studio: 'https://suno.com/blog/studio-2-1',
   editLyrics: 'https://help.suno.com/en/articles/15021953',
 } as const
+
+/**
+ * Visuals の Sequence（MVをカットの並びで組む機能）。
+ * 公式の接続口（MCP）の定義を 2026-12-28 に読み取ったもの。
+ */
+export const SUNO_SEQUENCE = {
+  /** 1つの Sequence に並べるカットの、公式のおすすめの上限 */
+  shots: 40,
+  /** 1カットのメモの文字数 */
+  noteChars: 1000,
+  /** 1回でまとめて作れるカット数 */
+  perCall: 8,
+  /** 人物・場所の参照画像の枚数 */
+  refImages: 3,
+} as const

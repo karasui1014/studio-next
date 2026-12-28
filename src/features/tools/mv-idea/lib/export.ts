@@ -10,6 +10,22 @@ export interface MvIdeaExportMeta {
   songTitle: string
   createdAt: string
   providerName: string
+  /** 書き出した日時（日本時間）。あとで直して書き出し直したものを見分けるため */
+  exportedAt?: string
+}
+
+/** 日本時間の日時。「2026年12月28日 9:05（日本時間）」 */
+export function formatJst(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date
+  if (Number.isNaN(d.getTime())) return '日時不明'
+  // 日本に夏時間は無いので、9時間足して世界標準時として読む（端末の時計の設定に左右されない）
+  const j = new Date(d.getTime() + 9 * 3600_000)
+  return `${j.getUTCFullYear()}年${j.getUTCMonth() + 1}月${j.getUTCDate()}日 ${j.getUTCHours()}:${String(j.getUTCMinutes()).padStart(2, '0')}（日本時間）`
+}
+
+/** 機械で読む日時。日本時間の印（+09:00）を付けた ISO 形式 */
+export function isoJst(date: Date = new Date()): string {
+  return `${new Date(date.getTime() + 9 * 3600_000).toISOString().slice(0, 19)}+09:00`
 }
 
 function modeLabel(input: MvIdeaInput): string {
@@ -24,6 +40,7 @@ function conceptBlock(concept: MvConcept, selected: boolean, index: number): str
   const lines = [
     `### 案${index + 1}: ${concept.conceptTitle}${selected ? ' ★選択' : ''}`,
     '',
+    ...(concept.approachLabel ? [`- 方向性: ${concept.approachLabel}`] : []),
     `- 一文企画: ${concept.oneLiner}`,
     `- 狙い: ${concept.aim}`,
     `- 世界観: ${concept.world}`,
@@ -43,20 +60,22 @@ function bulletList(items: string[]): string {
 
 function consistencyBlock(detail: MvPlanDetail): string {
   const c = detail.consistency
-  return bulletList([
-    `登場人物: ${c.characters}`,
-    `年齢層: ${c.ageRange}`,
-    `髪型: ${c.hair}`,
-    `衣装: ${c.outfit}`,
-    `表情: ${c.expression}`,
-    `舞台: ${c.stage}`,
-    `時代: ${c.era}`,
-    `色: ${c.colors}`,
-    `光: ${c.light}`,
-    `レンズ感: ${c.lens}`,
-    `映像の質感: ${c.texture}`,
-    `禁止事項: ${c.forbidden}`,
-  ])
+  // 決めていない項目は書かない。「髪型: 」だけの行が並ぶと、渡された人が迷う
+  const rows: [string, string][] = [
+    ['登場人物', c.characters],
+    ['年齢層', c.ageRange],
+    ['髪型', c.hair],
+    ['衣装', c.outfit],
+    ['表情', c.expression],
+    ['舞台', c.stage],
+    ['時代', c.era],
+    ['色', c.colors],
+    ['光', c.light],
+    ['レンズ感', c.lens],
+    ['映像の質感', c.texture],
+    ['禁止事項', c.forbidden],
+  ]
+  return bulletList(rows.filter(([, v]) => v.trim()).map(([k, v]) => `${k}: ${v}`))
 }
 
 /** 企画全体をMarkdownにする(結果画面と同じ順序) */
@@ -67,13 +86,14 @@ export function resultToMarkdown(
 ): string {
   const detail = result.detail
   const parts: string[] = []
-  parts.push(`# MV企画書: ${detail?.conceptTitle ?? input.title}`)
+  parts.push(`# MV企画書: ${detail?.conceptTitle ?? (input.title.trim() || '曲名未定')}`)
   parts.push('')
   parts.push(
     bulletList([
-      `曲名: ${input.title}`,
-      `対象曲: ${meta.songTitle}`,
+      `曲名: ${input.title.trim() || '（未定）'}`,
+      ...(meta.songTitle && meta.songTitle !== input.title ? [`対象曲: ${meta.songTitle}`] : []),
       `生成日時: ${meta.createdAt}`,
+      ...(meta.exportedAt ? [`書き出し日時: ${meta.exportedAt}`] : []),
       `企画モード: ${modeLabel(input)}`,
       `生成エンジン: ${meta.providerName}`,
     ]),
@@ -133,6 +153,10 @@ export function resultToMarkdown(
     parts.push(`| ${block.label} | ${formatSec(block.startSec)} | ${formatSec(block.endSec)} | ${block.summary} |`)
   }
 
+  if (detail.notes && detail.notes.length > 0) {
+    parts.push('', '### 気をつけること', '', bulletList(detail.notes))
+  }
+
   parts.push('', '## 5. ショットリスト', '')
   for (const shot of detail.shots) {
     const blockLabel = shot.block ? `[${shot.block}] ` : ''
@@ -148,10 +172,15 @@ export function resultToMarkdown(
           `カメラ構図: ${shot.composition}`,
           `カメラの動き: ${shot.cameraMove}`,
           `被写体の動き: ${shot.subjectMove}`,
+          shot.acting ? `演技: ${shot.acting}` : '',
+          shot.endState ? `終わりの状態: ${shot.endState}` : '',
+          shot.transition ? `次へのつなぎ方: ${shot.transition}` : '',
+          shot.singing ? '歌うカット: 曲の音声を渡して、口の動きを合わせます' : '',
           `背景: ${shot.background}`,
           `光: ${shot.light}`,
           `必要素材: ${shot.assets}`,
-          `編集メモ: ${shot.editMemo}`,
+          shot.cautions && shot.cautions.length > 0 ? `崩れやすい所: ${shot.cautions.join(' / ')}` : '',
+          shot.editMemo ? `編集メモ: ${shot.editMemo}` : '',
         ].filter(Boolean),
       ),
       '',
@@ -159,13 +188,25 @@ export function resultToMarkdown(
   }
 
   parts.push('## 6. 画像生成プロンプト', '')
+  if (detail.references && detail.references.length > 0) {
+    parts.push('### 先に作る参照画像', '')
+    for (const ref of detail.references) {
+      parts.push(`- ${ref.name}: \`${ref.prompt}\``, `  - 日本語: ${ref.promptJa}`)
+    }
+    parts.push('', '### 各カットの最初のコマ', '')
+  }
   for (const shot of detail.shots) {
     parts.push(`- ${shotNo(shot)}: \`${shot.imagePrompt}\``)
+    if (shot.imagePromptJa) parts.push(`  - 日本語: ${shot.imagePromptJa}`)
   }
 
   parts.push('', '## 7. 動画生成プロンプト', '')
+  if (detail.generations && detail.generations.length > 0) {
+    parts.push('### まとめて作る(1回の生成ごと)', '', makeGenerationsText(detail), '', '### 1カットずつ作る(最初のコマの画像から)', '')
+  }
   for (const shot of detail.shots) {
     parts.push(`- ${shotNo(shot)}: \`${shot.videoPrompt}\``)
+    if (shot.videoPromptJa) parts.push(`  - 日本語: ${shot.videoPromptJa}`)
     parts.push(`  - ネガティブ: \`${shot.negativePrompt}\``)
   }
 
@@ -173,7 +214,7 @@ export function resultToMarkdown(
   parts.push('', '## 9. 制作チェックリスト', '', detail.checklist.map((c, i) => `${i + 1}. ${c}`).join('\n'))
   parts.push('', '## 10. サムネイル案', '', bulletList(detail.thumbnailIdeas))
   parts.push('', '## 11. Shorts転用案', '', bulletList(detail.shortsIdeas))
-  parts.push('', '## 12. 一貫性設定', '', consistencyBlock(detail))
+  parts.push('', '## 12. 人物・色・画風の設定', '', consistencyBlock(detail))
   parts.push('', '### 編集メモ(全体)', '', bulletList(detail.editNotes))
   parts.push('')
   return parts.join('\n')
@@ -189,7 +230,7 @@ export function resultToJson(
     {
       tool: 'mv-idea',
       version: 1,
-      exportedAt: new Date().toISOString(),
+      exportedAt: isoJst(),
       meta,
       input,
       result,
@@ -217,6 +258,16 @@ const CSV_HEADERS = [
   'ネガティブプロンプト',
   '必要素材',
   '編集メモ',
+  // ここから下は3版で追加。前の表計算を壊さないように、必ず右端に足す
+  'レンズ',
+  '演技',
+  '終わりの状態',
+  '次へのつなぎ方',
+  '生成の番号',
+  '歌うカット',
+  '崩れやすい所',
+  '画像プロンプト(日本語)',
+  '動画プロンプト(日本語)',
 ]
 
 /**
@@ -262,12 +313,41 @@ export function shotsToCsv(shots: MvShot[]): string {
         shot.negativePrompt,
         shot.assets,
         shot.editMemo,
+        shot.lens ?? '',
+        shot.acting ?? '',
+        shot.endState ?? '',
+        shot.transition ?? '',
+        shot.genGroup ?? '',
+        shot.singing ? 'はい' : '',
+        (shot.cautions ?? []).join(' / '),
+        shot.imagePromptJa ?? '',
+        shot.videoPromptJa ?? '',
       ]
         .map(csvCell)
         .join(','),
     )
   }
   return `${BOM}${rows.join('\r\n')}\r\n`
+}
+
+/**
+ * 「1回の生成」ごとに、貼るだけで使える形で並べる。
+ * lang を 'ja' にすると日本語版。英語が苦手なモデルや、内容の確認に使う。
+ */
+export function makeGenerationsText(detail: MvPlanDetail, lang: 'en' | 'ja' = 'en'): string {
+  return (detail.generations ?? [])
+    .map((g) => {
+      const shots = g.shotNos.map((n) => `S${String(n).padStart(2, '0')}`).join('・')
+      return [
+        `【生成${g.no}｜${g.block}｜曲の${formatSec(g.startSec)}〜${formatSec(g.endSec)}｜${g.lengthSec}秒｜${shots}】`,
+        g.refs.length > 0 ? `添付: ${g.refs.map((r) => `${r.tag}＝${r.name}`).join('、')}` : '',
+        g.singing ? '曲の音声: この区間を切り出して、いっしょに渡してください' : '',
+        ...g.notes.map((n) => `メモ: ${n}`),
+        '',
+        lang === 'ja' ? g.promptJa : g.prompt,
+      ].filter((line, i, all) => line !== '' || i === all.length - 2).join('\n')
+    })
+    .join('\n\n')
 }
 
 /** MVプロンプト欄へ保存する用: 全ショットの動画プロンプトをまとめる */
