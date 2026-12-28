@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import { useNews } from '@/core/content/load'
 import type { NewsCategory } from '@/core/content/types'
@@ -9,10 +10,21 @@ import { NewsRanking } from './NewsRanking'
 
 type Filter = 'all' | NewsCategory
 
+/** 最初に出す件数と、「もっと見る」で足す件数。全部を一度に出すとスマホで6万pxを超えていた */
+const PAGE = 30
+
 export function NewsPage() {
   const { data, error, loading } = useNews()
+  const [params] = useSearchParams()
   const [filter, setFilter] = useState<Filter>('all')
-  const [query, setQuery] = useState('')
+  // 検索の画面から「ニュースをもっと見る」で来たときは、その言葉で絞り込んだ状態から始める
+  const requested = params.get('q') ?? ''
+  const [query, setQuery] = useState(requested)
+  const [limit, setLimit] = useState(PAGE)
+
+  useEffect(() => setQuery(requested), [requested])
+  // 絞り込みを変えたら、また最初の30件から
+  useEffect(() => setLimit(PAGE), [filter, query])
 
   const items = data?.items ?? []
 
@@ -57,7 +69,8 @@ export function NewsPage() {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="キーワードで絞り込む（例: Suno、著作権）"
-        className="mt-3 h-10 w-full rounded-lg border border-border bg-muted px-3.5 text-[15px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+        aria-label="ニュースをキーワードで絞り込む"
+        className="mt-3 h-11 w-full rounded-lg border border-border bg-muted px-3.5 text-[15px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
       />
 
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -68,7 +81,7 @@ export function NewsPage() {
             onClick={() => setFilter(f)}
             aria-pressed={filter === f}
             className={cn(
-              'flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
+              'flex shrink-0 items-center gap-1.5 rounded-full border min-h-[44px] px-4 text-[13px] font-semibold transition-colors',
               filter === f
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'border-border bg-card text-muted-foreground hover:text-foreground',
@@ -87,7 +100,19 @@ export function NewsPage() {
         <div className="mt-4 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex flex-col gap-2.5">
             {filter === 'all' && !query && <NewsRanking items={ranked} />}
-            {visible.map((item) => <NewsCard key={item.id} item={item} />)}
+            {(filter !== 'all' || query.trim()) && visible.length > 0 && (
+              <p className="text-[12px] text-muted-foreground" aria-live="polite">{visible.length}件見つかりました</p>
+            )}
+            {visible.slice(0, limit).map((item) => <NewsCard key={item.id} item={item} />)}
+            {visible.length > limit && (
+              <button
+                type="button"
+                onClick={() => setLimit((n) => n + PAGE)}
+                className="min-h-[48px] rounded-lg border border-border bg-card text-[13.5px] font-semibold transition-colors hover:border-primary/40"
+              >
+                もっと見る（あと{visible.length - limit}件）
+              </button>
+            )}
             {visible.length === 0 && (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 条件に合う記事がありませんでした。
