@@ -134,20 +134,21 @@ export function renameActivity(kind: ActivityKind, id: string, label: string) {
 export function mergeActivities(incoming: { recent: Activity[]; favorites: Activity[] }): {
   recent: number; favorites: number; ok: boolean
 } {
-  const merge = (current: Activity[], next: Activity[]) => {
+  const merge = (current: Activity[], next: Activity[], max: number) => {
+    const before = new Set(current.map((a) => key(a.kind, a.id)))
     const map = new Map(current.map((a) => [key(a.kind, a.id), a]))
-    let added = 0
     for (const a of next) {
       const k = key(a.kind, a.id)
-      const before = map.get(k)
-      if (!before) added++
-      if (!before || before.at < a.at) map.set(k, a)
+      const now = map.get(k)
+      if (!now || now.at < a.at) map.set(k, a)
     }
-    return { list: [...map.values()].sort((a, b) => b.at - a.at), added }
+    // 数えるのは、実際に残ったものだけ（履歴は新しい20件で切るので、足したつもりで落ちるものがある）
+    const list = [...map.values()].sort((a, b) => b.at - a.at).slice(0, max)
+    return { list, added: list.filter((a) => !before.has(key(a.kind, a.id))).length }
   }
-  const recent = merge(readRecent(), incoming.recent)
-  const favorites = merge(readFavorites(), incoming.favorites)
-  const okRecent = incoming.recent.length === 0 || writeJson(RECENT_KEY, recent.list.slice(0, MAX_RECENT))
+  const recent = merge(readRecent(), incoming.recent, MAX_RECENT)
+  const favorites = merge(readFavorites(), incoming.favorites, Infinity)
+  const okRecent = incoming.recent.length === 0 || writeJson(RECENT_KEY, recent.list)
   const okFavorites = favorites.added === 0 || writeJson(FAV_KEY, favorites.list)
   notify()
   return { recent: recent.added, favorites: favorites.added, ok: okRecent && okFavorites }

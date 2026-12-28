@@ -33,10 +33,11 @@ describe('曲の形をそろえる', () => {
     expect((s as unknown as { sunoPrompts: unknown }).sunoPrompts).toEqual([{ id: 'p1', text: 'city pop' }])
   })
 
-  it('文字でない値や壊れた日付は使わない', () => {
-    const s = normalizeSong({ id: 7, title: null, lyrics: 5, updatedAt: 'きのう' })!
+  it('数字は文字にし、文字にできない値や壊れた日付は使わない', () => {
+    const s = normalizeSong({ id: 7, title: null, lyrics: 5, memo: { a: 1 }, updatedAt: 'きのう' })!
     expect(s.id).toBe('7')
-    expect(s.lyrics).toBe('')
+    expect(s.lyrics).toBe('5')
+    expect(s.memo).toBe('')
     expect(songTitle(s)).toBe('無題の曲')
   })
 

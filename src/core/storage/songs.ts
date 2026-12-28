@@ -63,6 +63,24 @@ function validDate(v: unknown): string | null {
   return typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null
 }
 
+/**
+ * 文字の欄を読む。読めないものは null（空の欄や、欄そのものが無いときは空の文字）。
+ * 手で直したファイルや、別の道具で作ったファイルでは、歌詞が「行の一覧」になっていることがある。
+ * 黙って空にすると歌詞が消えたことに気づけないので、つなげられるものは改行でつなぐ。
+ */
+function toText(v: unknown): string | null {
+  if (v === undefined || v === null) return ''
+  if (typeof v === 'string') return v
+  if (typeof v === 'number') return String(v)
+  if (Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number')) return v.join('\n')
+  return null
+}
+
+/** 歌詞やメモなどに、文字として読めない欄があるか（読み込みのとき、利用者に知らせるため） */
+export function hasUnreadableText(raw: Record<string, unknown>): boolean {
+  return TEXT_FIELDS.some((f) => toText(raw[f]) === null)
+}
+
 /** 中身から決まる短い印。同じ中身なら、何度読んでも同じ値になる */
 export function fingerprint(text: string): string {
   let h = 5381
@@ -89,7 +107,7 @@ export function normalizeSong(raw: unknown, now = new Date()): Song | null {
   const r = raw as Record<string, unknown>
 
   const text = {} as Record<(typeof TEXT_FIELDS)[number], string>
-  for (const f of TEXT_FIELDS) text[f] = typeof r[f] === 'string' ? r[f] : ''
+  for (const f of TEXT_FIELDS) text[f] = toText(r[f]) ?? ''
 
   const hasContent = TEXT_FIELDS.some((f) => text[f].trim())
   let id = typeof r.id === 'number' ? String(r.id) : typeof r.id === 'string' ? r.id : ''

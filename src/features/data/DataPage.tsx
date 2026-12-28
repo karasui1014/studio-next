@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Download, ShieldCheck, Upload } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Download, Info, ShieldCheck, Upload } from 'lucide-react'
 
 import { idbFiles } from '@/core/secretary/avatar'
 import { useSecretaryStore } from '@/core/secretary/store'
@@ -44,7 +44,8 @@ const DRAFT_LABEL: Record<string, string> = {
   'prompt-dex': 'プロンプト工房',
 }
 
-interface Message { kind: 'ok' | 'error'; text: string }
+/** note は、うまくいったが読んでおいてほしいことがあるとき */
+interface Message { kind: 'ok' | 'note' | 'error'; text: string }
 
 /**
  * データ管理。
@@ -106,7 +107,11 @@ export function DataPage() {
     }
     await rehydrateSecretary()
     setStored(countStored())
-    setMessage({ kind: result.failed.length > 0 ? 'error' : 'ok', text: describeImport(result) })
+    setMessage({
+      // 入れていないものがあるのに緑の印だけを見て、控えを消してしまわないように
+      kind: result.failed.length > 0 ? 'error' : result.skipped.length > 0 || result.empty ? 'note' : 'ok',
+      text: describeImport(result),
+    })
   }
 
   const importFile = async (file: File) => {
@@ -158,7 +163,7 @@ export function DataPage() {
           <span>
             <span className="block text-[14px] font-bold">読み込む</span>
             <span className="mt-0.5 block text-[12px] leading-relaxed text-muted-foreground">
-              書き出したファイルから戻します。いまあるものに足すので、消えるものはありません
+              書き出したファイルから戻します。いまあるものに足す形です。中身が食い違うものがあれば、先にお聞きします
             </span>
           </span>
         </button>
@@ -199,7 +204,9 @@ export function DataPage() {
           >
             {message.kind === 'error'
               ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-              : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />}
+              : message.kind === 'note'
+                ? <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />}
             <p className="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{message.text}</p>
           </div>
         )}
@@ -257,6 +264,8 @@ function ConflictForm({
     prompts.length > 0 && `自分用プロンプトが${prompts.length}件`,
   ].filter(Boolean).join('と')
 
+  const replaceable = conflicts.secretary || conflicts.drafts.length > 0 || conflicts.lyricsReadings > 0 || conflicts.mvRuns > 0
+
   const optionClass = 'flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5'
 
   return (
@@ -278,7 +287,7 @@ function ConflictForm({
               />
               <span>
                 <span className="block font-semibold">更新が新しいほうを残す</span>
-                <span className="block text-[11.5px] text-muted-foreground">最後に書いたほうの内容になります。古いほうは残りません</span>
+                <span className="block text-[11.5px] text-muted-foreground">最後に書いたほうの内容になります。古いほうは、この端末には残りません</span>
               </span>
             </label>
             <label className={optionClass}>
@@ -295,7 +304,7 @@ function ConflictForm({
         </fieldset>
       )}
 
-      {(conflicts.secretary || conflicts.drafts.length > 0) && (
+      {replaceable && (
         <fieldset className="mt-3.5 space-y-1.5 text-[12.5px]">
           <legend className="mb-1.5 text-[12.5px] font-semibold">
             ファイルの内容に置きかえるもの（選ばなければ、いまのまま）
@@ -316,6 +325,24 @@ function ConflictForm({
                 onChange={(e) => setChoices((c) => ({ ...c, drafts: e.target.checked }))}
               />
               ツールの書きかけ（{conflicts.drafts.map((id) => DRAFT_LABEL[id] ?? 'ツール').join('・')}）
+            </label>
+          )}
+          {conflicts.lyricsReadings > 0 && (
+            <label className={cn(optionClass, 'items-center')}>
+              <input
+                type="checkbox" checked={choices.lyricsReadings}
+                onChange={(e) => setChoices((c) => ({ ...c, lyricsReadings: e.target.checked }))}
+              />
+              歌詞レビューで直した読み（{conflicts.lyricsReadings}件）
+            </label>
+          )}
+          {conflicts.mvRuns > 0 && (
+            <label className={cn(optionClass, 'items-center')}>
+              <input
+                type="checkbox" checked={choices.mvRuns}
+                onChange={(e) => setChoices((c) => ({ ...c, mvRuns: e.target.checked }))}
+              />
+              MVの企画（{conflicts.mvRuns}件）
             </label>
           )}
         </fieldset>

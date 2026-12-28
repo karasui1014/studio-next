@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  applyBackup, collectBackup, countStored, describeImport, findConflicts, hasConflicts, mergeKeepingCurrent,
+  applyBackup, collectBackup, countStored, describeImport, findConflicts, hasConflicts, mergeRecords,
   parseBackup, SAFE_CHOICES, TOOL_KEYS,
 } from '../backup'
 import { draftKey } from '../draft'
@@ -132,14 +132,15 @@ describe('古いファイル・壊れたファイル', () => {
       recent: 'こわれている', secretary: { settings: 'x' }, promptDex: { entries: [{ id: 1 }], favorites: 'x' }, visits: [1, 'きのう'],
     })), SAFE_CHOICES, null)
     expect(readSongs()).toHaveLength(1)
-    expect(describeImport(r)).toContain('2件あり、読み込めませんでした')
+    expect(describeImport(r)).toContain('曲として読み取れないデータ 2件')
+    for (const v of ['お気に入り 1件', '履歴 1件', '秘書の設定 1件', '自分用プロンプト 1件', '★ 1件']) expect(describeImport(r)).toContain(v)
     expect(b.get('studio.favorites')).toMatchObject([{ id: 'b', url: null }])
   })
 
   it('関係のないファイルは、理由を言って断る', () => {
     installBrowser()
     expect(() => parseBackup('{')).toThrow('読み取れませんでした')
-    for (const t of ['[]', '3', 'null', '{"kakei":1}']) expect(() => parseBackup(t)).toThrow('ではないようです')
+    for (const t of ['[]', '3', 'null', '{"kakei":1}', '{"songs":{"a":1}}', '{"songs":"x","drafts":[]}']) expect(() => parseBackup(t)).toThrow('ではないようです')
   })
 
   it('プロンプト工房だけの書き出しも受け取る', () => {
@@ -164,7 +165,7 @@ describe('いまあるものを消さない', () => {
     expect(findConflicts(p, null).items).toEqual([{ kind: 'song', title: '海辺' }])
     const r = applyBackup(p, SAFE_CHOICES, null)
     expect(readSongs()[0].lyrics).toBe('12月に直した歌詞')
-    expect(describeImport(r)).toContain('いまの内容を残しました')
+    expect(describeImport(r)).toContain('曲 1曲（この端末の内容を残しました）')
   })
 
   it('日付の無い曲は、新しいとは見なさない', () => {
@@ -196,7 +197,7 @@ describe('いまあるものを消さない', () => {
     expect(b.get(draftKey('mv-idea'))).toEqual({ theme: '山' })
 
     b = installBrowser(mine)
-    applyBackup(parseBackup(text), { items: 'newer', secretary: true, drafts: true }, null)
+    applyBackup(parseBackup(text), { ...SAFE_CHOICES, secretary: true, drafts: true }, null)
     expect(b.get('studio-next:secretary:v1')).toMatchObject({ name: 'みどり' })
     expect(b.get(draftKey('mv-idea'))).toEqual({ theme: '海' })
   })
@@ -206,17 +207,118 @@ describe('いまあるものを消さない', () => {
     const text = exportText()
     const b = installBrowser(FULL)
     expect(hasConflicts(findConflicts(parseBackup(text), null))).toBe(false)
-    applyBackup(parseBackup(text), { items: 'newer', secretary: true, drafts: true }, null)
+    applyBackup(parseBackup(text), { ...SAFE_CHOICES, secretary: true, drafts: true }, null)
     expect(b.get('studio-next:secretary:v1')).toMatchObject({ name: 'みどり' })
   })
 
   it('直した読みは、いまの読みを優先して足りないものだけ足す', () => {
-    expect(mergeKeepingCurrent({ 永遠: 'えいえん' }, { 永遠: 'とわ', 運命: 'さだめ' }))
-      .toEqual({ value: { 永遠: 'えいえん', 運命: 'さだめ' }, added: 1 })
-    expect(mergeKeepingCurrent([{ id: 'a', v: 1 }], [{ id: 'a', v: 2 }, { id: 'b' }]))
-      .toEqual({ value: [{ id: 'a', v: 1 }, { id: 'b' }], added: 1 })
+    expect(mergeRecords({ 永遠: 'えいえん' }, { 永遠: 'とわ', 運命: 'さだめ' }))
+      .toEqual({ value: { 永遠: 'えいえん', 運命: 'さだめ' }, added: 1, replaced: 0, kept: 1 })
+    expect(mergeRecords([{ id: 'a', v: 1 }], [{ id: 'a', v: 2 }, { id: 'b' }]))
+      .toEqual({ value: [{ id: 'a', v: 1 }, { id: 'b' }], added: 1, replaced: 0, kept: 1 })
+  })
+
+  it('直した読みとMVの企画の食い違いは、先に聞いて、選べばファイルのものになる', () => {
+    const mine = { [TOOL_KEYS.lyricsReadings]: { 今日: 'きょう' }, [TOOL_KEYS.mvRuns]: [{ id: 'r', title: 'いま' }] }
+    const p = parseBackup(JSON.stringify({ lyricsReadings: { 今日: 'こんにち' }, mvRuns: [{ id: 'r', title: '控え' }] }))
+    let b = installBrowser(mine)
+    expect(findConflicts(p, null)).toMatchObject({ lyricsReadings: 1, mvRuns: 1 })
+    expect(hasConflicts(findConflicts(p, null))).toBe(true)
+    applyBackup(p, SAFE_CHOICES, null)
+    expect(b.get(TOOL_KEYS.lyricsReadings)).toEqual({ 今日: 'きょう' })
+
+    b = installBrowser(mine)
+    const r = applyBackup(p, { ...SAFE_CHOICES, lyricsReadings: true, mvRuns: true }, null)
+    expect(b.get(TOOL_KEYS.lyricsReadings)).toEqual({ 今日: 'こんにち' })
+    expect(b.get(TOOL_KEYS.mvRuns)).toEqual([{ id: 'r', title: '控え' }])
+    expect(r.skipped).toEqual([])
+  })
+
+  it('同じファイルの中に同じ番号の曲が2つあっても、両方残る', () => {
+    installBrowser()
+    const p = () => fileWith([song({ id: 'z', title: '一つ目' }), song({ id: 'z', title: '二つ目' }), song({ id: 'z', title: '一つ目' })])
+    const r = applyBackup(p(), SAFE_CHOICES, null)
+    expect(readSongs().map((s) => s.title)).toEqual(['一つ目', '二つ目'])
+    expect(new Set(readSongs().map((s) => s.id)).size).toBe(2)
+    expect(describeImport(r)).toBe('戻しました：曲 2曲。')
+    // もう一度読んでも増えない
+    applyBackup(p(), SAFE_CHOICES, null)
+    expect(readSongs()).toHaveLength(2)
+  })
+
+  it('両方残したファイルをもう一度読んでも、同じことを聞かない', () => {
+    installBrowser({ [SONGS_KEY]: [song({ lyrics: 'いま' })] })
+    const p = fileWith([song({ lyrics: '控え' })])
+    applyBackup(p, { ...SAFE_CHOICES, items: 'both' }, null)
+    expect(hasConflicts(findConflicts(p, null))).toBe(false)
+    expect(describeImport(applyBackup(p, SAFE_CHOICES, null))).toContain(HERE)
   })
 })
+
+/** 「控えはもう要らない」と読める文。ファイルの中身が全部そろっているときだけ出してよい */
+const HERE = 'もうこの端末に入っています'
+
+describe('結果の知らせが、事実と合っている', () => {
+  const run = (seed: Record<string, unknown>, file: unknown, avatar: string | null = null) => {
+    installBrowser(seed)
+    return describeImport(applyBackup(parseBackup(JSON.stringify(file)), SAFE_CHOICES, avatar))
+  }
+
+  const CASES: [string, Record<string, unknown>, unknown, string][] = [
+    ['いまのほうが新しい曲', { [SONGS_KEY]: [song({ lyrics: '新', updatedAt: '2026-12-20T00:00:00.000Z' })] }, { songs: [song({ lyrics: '古' })] }, '曲 1曲'],
+    ['書きかけ', { [draftKey('mv-idea')]: { concept: '今' } }, { drafts: { 'mv-idea': { concept: '控え' } } }, 'ツールの書きかけ 1件'],
+    ['直した読み', { [TOOL_KEYS.lyricsReadings]: { 今日: 'きょう' } }, { lyricsReadings: { 今日: 'こんにち' } }, '直した読み 1件'],
+    ['MVの企画', { [TOOL_KEYS.mvRuns]: [{ id: 'r', title: 'いま' }] }, { mvRuns: [{ id: 'r', title: '控え' }] }, 'MVの企画 1件'],
+    ['自分用プロンプト', { [TOOL_KEYS.promptEntries]: [prompt('u')] }, { promptDex: { entries: [{ ...prompt('u'), prompt: '別' }] } }, '自分用プロンプト 1件'],
+    ['秘書の設定', { 'studio-next:secretary:v1': { name: 'いま' } }, { secretary: { settings: { name: '控え' } } }, 'AI秘書の設定'],
+    ['読めない曲だけ', {}, { songs: [1, null, 'x', { foo: 1 }] }, '曲として読み取れないデータ 4件'],
+    ['知らない種類のデータ', {}, { songs: [], events: [{ id: 1 }], toolRuns: [] }, '使わない種類のデータ 1種類'],
+    ['形の違う読み', {}, { songs: [], lyricsReadings: 'こわれている' }, '読み取れない読みの記録 1件'],
+  ]
+  it.each(CASES)('入れていないものがあれば、名前を挙げて、控えを残すように言う：%s', (_n, seed, file, name) => {
+    const text = run(seed, file)
+    expect(text).not.toContain(HERE)
+    expect(text).toContain(name)
+    expect(text).toContain('消さずに取っておいてください')
+  })
+
+  it('秘書の画像が違って残したときも言う', () => {
+    const file = { secretary: { settings: {}, avatar: 'data:image/png;base64,AAAA' } }
+    expect(run({}, file, 'data:image/png;base64,BBBB')).toContain('AI秘書の画像')
+  })
+
+  it('一部だけ戻したときは、戻したものと入れていないものの両方を言う', () => {
+    const text = run({ [SONGS_KEY]: [song({ lyrics: '新', updatedAt: '2026-12-20T00:00:00.000Z' })] }, { songs: [song({}), song({ id: 'new' })] })
+    expect(text).toContain('戻しました：曲 1曲')
+    expect(text).toContain('・曲 1曲（この端末の内容を残しました）')
+    expect(text).toContain('もう一度読み込むと')
+  })
+
+  it('中身が無いファイルは、入っているとは言わない', () => {
+    expect(run({}, { songs: [] })).toContain('中身が入っていませんでした')
+    expect(run(FULL, collectEmpty())).toContain('中身が入っていませんでした')
+  })
+
+  it('歌詞が行の一覧でも戻し、読めない欄があれば知らせる', () => {
+    const text = run({}, { songs: [
+      { id: 'q', title: '配列', lyrics: ['一行目', '二行目'], memo: 3 }, { id: 'o', title: '読めない', lyrics: { a: 1 } },
+    ] })
+    expect(readSongs()[0]).toMatchObject({ lyrics: '一行目\n二行目', memo: '3' })
+    expect(text).toContain('曲 1曲の、文字として読み取れなかった欄')
+  })
+
+  it('履歴は、実際に残った分だけを数える', () => {
+    const act = (id: string, at: number) => ({ id, kind: 'tool', label: id, to: '/tools', url: null, at })
+    const recent = Array.from({ length: 20 }, (_, i) => act(`now${i}`, 1000 + i))
+    expect(run({ 'studio.recent': recent }, { songs: [], recent: [act('old', 1)] })).not.toContain('最近ひらいたもの')
+  })
+})
+
+/** 何も作っていない端末の書き出し */
+function collectEmpty() {
+  installBrowser()
+  return JSON.parse(exportText()) as unknown
+}
 
 describe('保存できないとき', () => {
   it('黙らずに、何が保存できなかったかを言う', () => {
