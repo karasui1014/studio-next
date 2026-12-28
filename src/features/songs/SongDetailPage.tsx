@@ -83,7 +83,7 @@ export function SongDetailPage() {
         <input
           value={song.title}
           onChange={(e) => set('title', e.target.value)}
-          className="mt-3 w-full border-0 bg-transparent p-0 text-2xl font-extrabold outline-none"
+          className="mt-3 min-h-[44px] w-full border-0 bg-transparent p-0 text-2xl font-extrabold outline-none"
           placeholder="曲名"
           aria-label="曲名"
         />
@@ -112,10 +112,10 @@ export function SongDetailPage() {
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="ジャンル">
-              <input className={inputClass} value={song.genre} onChange={(e) => set('genre', e.target.value)} />
+              <input className={cn(inputClass, 'min-h-[44px]')} value={song.genre} onChange={(e) => set('genre', e.target.value)} />
             </Field>
             <Field label="感情・雰囲気">
-              <input className={inputClass} value={song.mood} onChange={(e) => set('mood', e.target.value)} />
+              <input className={cn(inputClass, 'min-h-[44px]')} value={song.mood} onChange={(e) => set('mood', e.target.value)} />
             </Field>
           </div>
 
