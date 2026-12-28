@@ -19,7 +19,7 @@ const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 const MAX_SIZE_MB = 8
 
 const inputClass =
-  'w-full rounded-lg border border-border bg-card px-3 py-2 text-[14px] outline-none ' +
+  'min-h-[44px] w-full rounded-lg border border-border bg-card px-3 py-2 text-[14px] outline-none ' +
   'focus:border-primary focus:ring-2 focus:ring-primary/20'
 
 function Field({
@@ -83,7 +83,7 @@ export function SecretaryPage() {
       await setAvatar(file)
       setNotice({ kind: 'ok', text: '秘書の画像を設定しました' })
     } catch {
-      setNotice({ kind: 'error', text: '画像の保存に失敗しました' })
+      setNotice({ kind: 'error', text: '画像を保存できませんでした。端末の空きを確かめて、もう一度お試しください' })
     }
   }
 
@@ -91,15 +91,15 @@ export function SecretaryPage() {
     <div className="animate-fade-in max-w-3xl">
       <h1 className="text-xl font-bold">AI秘書</h1>
       <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
-        あなた専属の秘書をカスタマイズできます。
-        話す内容は端末内のルールだけで組み立てていて、AIには問い合わせていません。
+        秘書の名前・見た目・話し方を、好きなように決められます。
+        話す内容は、Studio の中の決まりだけで組み立てていて、AIには問い合わせていません。
       </p>
 
       <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-border bg-muted/40 px-4 py-3">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
         <p className="text-[12.5px] leading-relaxed text-muted-foreground">
           画像や設定はすべて<strong className="font-semibold text-foreground">この端末の中だけ</strong>
-          に保存されます。外部サーバーには一切送信されません。
+          に保存されます。外部に送られることはありません。
         </p>
       </div>
 
@@ -139,7 +139,7 @@ export function SecretaryPage() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-[12.5px] font-semibold transition-colors hover:border-primary/40"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-[12.5px] font-semibold transition-colors hover:border-primary/40"
             >
               <ImageUp className="h-4 w-4" />
               画像をアップロード
@@ -148,7 +148,7 @@ export function SecretaryPage() {
               <button
                 type="button"
                 onClick={() => void removeAvatar()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold text-destructive transition-colors hover:bg-destructive/10"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold text-destructive transition-colors hover:bg-destructive/10"
               >
                 <Trash2 className="h-4 w-4" />
                 画像を削除

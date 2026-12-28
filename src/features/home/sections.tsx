@@ -40,8 +40,9 @@ export function promptLink(id: string): string {
  *
  * 見えているのは「どんな曲になるか」と、スタイル欄に貼る文だけ。
  * 歌詞欄に足す指示と、外す音は、開けば出る（最初から全部見せると、どれを貼るのか迷うため）。
+ * full は、お気に入りなどから選んで開いたとき。最初から全部を見せる。
  */
-export function PromptCard({ prompt, open = false }: { prompt: PromptPick; open?: boolean }) {
+export function PromptCard({ prompt, full = false }: { prompt: PromptPick; full?: boolean }) {
   const build = useCallback(
     () => ({ id: prompt.id, kind: 'prompt' as const, label: prompt.title, to: promptLink(prompt.id), url: null }),
     [prompt.id, prompt.title],
@@ -69,42 +70,60 @@ export function PromptCard({ prompt, open = false }: { prompt: PromptPick; open?
         </button>
       </div>
 
-      {/* 余白は外側に付ける。同じ要素に付けると、隠したはずの次の行が余白からのぞく */}
-      <div className="rounded-lg bg-muted px-2.5 py-2.5">
-        <p className="line-clamp-4 font-mono text-[11.5px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-          {prompt.text}
-        </p>
-      </div>
-      <CopyButton text={prompt.text} label="スタイルをコピー" onCopied={used} />
-
-      <details open={open} className="group text-[12px]">
-        <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-1 font-semibold text-primary [&::-webkit-details-marker]:hidden">
-          <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-          全文と、歌詞欄に足す指示を見る
-        </summary>
-        <div className="space-y-3 pb-1">
-          <Part title="スタイル欄に貼る文" text={prompt.text} />
-          {prompt.cue && (
-            <Part
-              title="歌詞欄に足す指示"
-              hint="角かっこごと、変化がほしい行の前に入れます。いらない行は消してかまいません。"
-              text={prompt.cue}
-              copyLabel="指示をコピー"
-              onCopied={used}
-            />
-          )}
-          {prompt.exclude && (
-            <Part
-              title="Exclude（外す音）"
-              hint="Advanced Options の Exclude に入れます。"
-              text={prompt.exclude}
-              copyLabel="外す音をコピー"
-              onCopied={used}
-            />
-          )}
+      {full ? (
+        <div className="space-y-3 text-[12px]">
+          <Part title="スタイル欄に貼る文" text={prompt.text} copyLabel="スタイルをコピー" onCopied={used} />
+          <Extras prompt={prompt} onCopied={used} />
         </div>
-      </details>
+      ) : (
+        <>
+          {/* 余白は外側に付ける。同じ要素に付けると、隠したはずの次の行が余白からのぞく */}
+          <div className="rounded-lg bg-muted px-2.5 py-2.5">
+            <p className="line-clamp-4 font-mono text-[11.5px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+              {prompt.text}
+            </p>
+          </div>
+          <CopyButton text={prompt.text} label="スタイルをコピー" onCopied={used} />
+
+          <details className="group text-[12px]">
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-1 font-semibold text-primary [&::-webkit-details-marker]:hidden">
+              <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+              全文と、歌詞欄に足す指示を見る
+            </summary>
+            <div className="space-y-3 pb-1">
+              <Part title="スタイル欄に貼る文" text={prompt.text} />
+              <Extras prompt={prompt} onCopied={used} />
+            </div>
+          </details>
+        </>
+      )}
     </div>
+  )
+}
+
+/** スタイル欄のほかに入れるもの */
+function Extras({ prompt, onCopied }: { prompt: PromptPick; onCopied: () => void }) {
+  return (
+    <>
+      {prompt.cue && (
+        <Part
+          title="歌詞欄に足す指示"
+          hint="角かっこごと、変化がほしい行の前に入れます。いらない行は消してかまいません。"
+          text={prompt.cue}
+          copyLabel="指示をコピー"
+          onCopied={onCopied}
+        />
+      )}
+      {prompt.exclude && (
+        <Part
+          title="Exclude（外す音）"
+          hint="Suno の Advanced Options にある Exclude に入れます。"
+          text={prompt.exclude}
+          copyLabel="外す音をコピー"
+          onCopied={onCopied}
+        />
+      )}
+    </>
   )
 }
 
@@ -174,7 +193,7 @@ export function SubstackCard({ config }: { config: SubstackConfig }) {
         <p className="text-sm font-bold">{config.title}</p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{config.description}</p>
         {config.note && (
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground/80">{config.note}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{config.note}</p>
         )}
       </div>
       <a

@@ -45,7 +45,7 @@ export function OpenedPrompt({ prompts }: { prompts: PromptPick[] | null }) {
         </button>
       </div>
       {prompt ? (
-        <PromptCard key={prompt.id} prompt={prompt} open />
+        <PromptCard key={prompt.id} prompt={prompt} full />
       ) : (
         <p className="text-[13px] leading-relaxed text-muted-foreground">
           このプロンプトは、いまのおすすめには載っていません。
