@@ -57,6 +57,7 @@ export interface KeyBeats {
   /** その場面に出る人。空なら、人のいない画 */
   peakCast?: CastMember[]
   endCast?: CastMember[]
+  endAlso?: CastMember[]
 }
 
 /** 主語を足して1文にする。引用だけの場面には主語を付けない */

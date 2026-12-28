@@ -29,6 +29,8 @@ export interface Noun {
   comma: boolean
   /** 「探偵と怪盗が」の、いっしょに書かれた人や物 */
   mates: Noun[]
+  /** 「足跡だけが残る」の「だけ」 */
+  only?: boolean
 }
 
 export type Marker = 'start' | 'chorus' | 'end' | null
@@ -44,6 +46,8 @@ export interface Clause {
   head?: Noun
   /** 「帰郷した女が、汽車を待つ」の「帰郷した」。人や物の説明で、いま起きていることではない */
   aside: boolean
+  /** 「母の名前を呼ぶ」の母。動きの言葉の中に入っていて、助詞では受けていない人 */
+  owner?: Noun
   /** 書かれたままの動詞（「声をかけられない」） */
   raw: string
   marker: Marker
@@ -61,9 +65,15 @@ export interface Parsed {
   sounds: string[]
   /** 「最初は」「サビで」などの、流れの言葉の位置 */
   marks: { start: number; end: number }[]
+  /** 「ドラゴンは優しくて」。動きではないので映せないが、だまって捨てずに見せる */
+  missed: string[]
+  /** 「探偵ではなく怪盗」の探偵。ちがうと言っているだけなので、登場人物にしない */
+  denied: Noun[]
+  /** 「主人公は怪盗。」。左の呼び名は、右の人のこと */
+  same: { from: Noun; to: Noun }[]
 }
 
-const PARTICLES = /^(に向かって(?=[一-龯])|のために|のため(?=[、。])|の代わりに|のかわりに|として|からの|までの|への|での|との|とは|には|では|へは|からは|まで|から|だけを|だけが|だけの|だけ|しか|より|って|が|は|を|に|で|と|へ|も|の|や)/
+const PARTICLES = /^(に向かって(?=[一-龯])|のために|のため(?=[、。])|の代わりに|のかわりに|として|からの|までの|への|での|との|とは|には|では|じゃ(?=な[くい])|へは|からは|まで|から|だけを|だけが|だけの|だけ|しか|より|って|が|は|を|に|で|と|へ|も|の|や)/
 const SPACE = /[\s\u3000]/
 const STOP = /[、。,.!！?？「」『』()（）\n・…―—〜~]/
 
@@ -77,7 +87,7 @@ const MARKERS: [RegExp, Marker][] = [
   [/^(やがて|ついに|とうとう|いつしか)、?/, null],
 ]
 
-const ADVERBS = /^([0-9０-９一二三四五六七八九十百千何数]+(年|日|か月|ヶ月|時間|週間)(ぶりに|ぶりの|後に|後の)|久しぶりに|ひさしぶりに|ゆっくり(と)?|そっと|ずっと|きっと|もっと|やっと|ふと|じっと|そして|それから|自分らしく|らしく|大声で|大きな声で|小声で|雨の中|雪の中|けれど|けど|でも|だけど|しかし|まるで|いつも|いつまでも|どこまでも|何度も|なんども|もう一度|もういちど|一度だけ|一度|また|もう|まだ|すぐ(に)?|突然|急に|静かに|激しく|強く|優しく|やさしく|高く|遠く(へ|に|まで)?|近く(で|に)?|大きく|小さく|楽しく|元気に|少しずつ|だんだん(と)?|どんどん|少しだけ|少し|ひとりで|一人で|ひとりきりで|一人きりで|ふたりで|二人で|二人とも|ふたりとも|２人で|2人で|ふたりきりで|二人きりで|みんなで|全員で|いっしょに|一緒に|互いに|お互いに|向かい合って|毎晩|毎日|毎朝|毎年|今日(も|は)?|今夜(も|は|だけは)?|明日(は|も)?|昨日|いつか|今も|いまも|今は|いまは|昔(は|から)?|むかし(は)?|とても|すごく|ただ|ひたすら|全力で|必死に|夢中で|こっそり(と)?|はじめて|初めて|片手に|両手に|まっすぐ(に)?|ぎゅっと|ぽつんと|ひとつずつ|一つずつ|一人ずつ(に)?|一歩ずつ|力いっぱい|思いきり|思い切り|最後まで|朝まで|夜明けまで|夜通し|一晩中|一日中|どこかで|どこかへ|どこか|誰かに|なぜか|本当は|ほんとうは|自分で|自ら|その(?=とき|後|あと)|それでも|だから)/
+const ADVERBS = /^([0-9０-９一二三四五六七八九十百千何数]+(年|日|か月|ヶ月|時間|週間)(ぶりに|ぶりの|後に|後の)|裸足で|はだしで|久しぶりに|ひさしぶりに|ゆっくり(と)?|そっと|ずっと|きっと|もっと|やっと|ふと|じっと|そして|それから|自分らしく|らしく|大声で|大きな声で|小声で|雨の中|雪の中|けれど|けど|でも|だけど|しかし|まるで|いつも|いつまでも|どこまでも|何度も|なんども|もう一度|もういちど|一度だけ|一度|また|もう|まだ|すぐ(に)?|突然|急に|静かに|激しく|強く|優しく|やさしく|高く|遠く(へ|に|まで|から)?|近く(で|に)?|大きく|小さく|楽しく|元気に|少しずつ|だんだん(と)?|どんどん|少しだけ|少し|ひとりで|一人で|ひとりきりで|一人きりで|ふたりで|二人で|二人とも|ふたりとも|２人で|2人で|ふたりきりで|二人きりで|みんなで|全員で|いっしょに|一緒に|互いに|お互いに|向かい合って|毎晩|毎日|毎朝|毎年|今日(も|は)?|今夜(も|は|だけは)?|明日(は|も)?|昨日|いつか|今も|いまも|今は|いまは|昔(は|から)?|むかし(は)?|とても|すごく|ただ|ひたすら|全力で|必死に|夢中で|こっそり(と)?|はじめて|初めて|片手に|両手に|まっすぐ(に)?|ぎゅっと|ぽつんと|ひとつずつ|一つずつ|一人ずつ(に)?|一歩ずつ|力いっぱい|思いきり|思い切り|最後まで|朝まで|夜明けまで|夜通し|一晩中|一日中|どこかで|どこかへ|どこか|誰かに|なぜか|本当は|ほんとうは|自分で|自ら|その(?=とき|後|あと)|それでも|だから|実は|じつは|[何数]+(年|日|か月|ヶ月|時間|週間)も|ある(日|朝|夜|晩)|[三四五六七八九3-9３-９]人(全員)?で(?!は))/
 
 const GREETING = /^[「『]?(行ってきます|いってきます|行ってらっしゃい|いってらっしゃい|ただいま|おかえり(なさい)?|さよなら|さようなら|またね|ありがとう|ごめんね?|おめでとう|おはよう|おやすみ|大好き|好き)[」』]?(と|って)(?=[、一-龯ァ-ヴぁ-ん])/
 
@@ -86,6 +96,8 @@ const KANA_NOUN = /^([ぁ-んー]{2,8}?)(?=(が|は|を|に|で|と|の|も|へ|
 const NOT_NOUN = /^(何|それ|これ|あれ|どれ|そこ|ここ|あそこ|こと|もの|とき|よう|ため|まま|そう|こう|どう|なに|いつ|いま|まだ|もう|また|ずっと|そして|でも|けど|から|ので|のに|して|した|する|なり|なっ|いる|ある|ない|たち|だけ|ほど|くらい|ぐらい|など|ながら|つつ|たび|ところ|むこう|あいだ|うち|さき|あと|まえ|そば|となり|なか|うえ|した|ほう)$/
 
 const PERSON_SUFFIX = /^(たち|達|さん|ちゃん|くん|君(?=[がはをにとの])|さま|様|同士|どうし)/
+/** 辞書に無い名詞に付くと、人だと分かる言葉（「生徒たち」「店長さん」） */
+const PERSON_MARK = /^(たち|達|さん|ちゃん|くん|さま|様)(?=[がはをにとのもへやで、。\s]|から|だけ|$)/
 const COUNT = /^([0-9０-９]{1,2}人組|[0-9０-９一二三四五六七八九十]{1,2}人(?!暮)|[0-9０-９一二三四五六七八九十]{1,2}匹|ふたり|二人)/
 const PERSON_TAIL = /(員|士|師|者|手|家|屋さん|娘|兵|職人|選手|監督|さん|くん|ちゃん|さま|王|侍|姫|騎士|人|役|生)$/
 const NOT_PERSON = /(上手|下手|両手|片手|右手|左手|拍手|相手方|我が家|家|部屋|人生|先生き|誕生|一生|人工|今人)$/
@@ -106,12 +118,49 @@ function wordNoun(text: string, at: number): string {
   return /[ぁ-ん]/.test(word) || !/^[一-龯々ァ-ヴー]/.test(rest) ? word : ''
 }
 
+/**
+ * 「首飾りを」「落書きを」「待ち合わせの」。動詞の「飾る・書く」が名詞になったもの。
+ * うしろに「を・は・の・も・が」が来たら、動詞ではなく名詞。ここで読まないと、相手や物がだまって消える。
+ */
+const OKURI_NOUN = /^[一-龯々]{1,4}(?:[わらさかたなばまけげせてべめれきぎしちびみりえ]?[きぎしちびみりけげせてべめれえ](?=を)|[わらさかたなばまけげせてべめれきぎしちびみりえ]?[きぎしちびみりけげせべめれえ](?=[はもの](?!の))|[わらさかたなばまけげせべめれえ]?[きぎちびみりけげせべめれ](?=が(?![らりるれろっ]))|い(?=[をは]))/
+function okuriNoun(text: string, at: number): string {
+  const word = text.slice(at).match(OKURI_NOUN)?.[0] ?? ''
+  // 「初めて」「美しい」のような、名詞ではないもの
+  return /^(初めて|改めて|極めて|決して|全て|果たして|若し|但し|少し|美し|愛し|激し|優し|寂し|悲し|楽し|嬉し|苦し|正し|新し|珍し|懐かし|恋し)/.test(word) ? '' : word
+}
+
 /** 「私」「僕」。歌う人自身＝主役のこと */
 export const SELF = /^(私|僕|俺|わたし|あたし|ぼく|おれ|自分|主人公|うち|我)$/
 export const PRONOUN = /^(彼|彼女|相手|その人|あの人|君|きみ|あなた|お前|おまえ|あの子|その子)$/
 export const PAIR = /^(二人|ふたり|2人|２人|両者|お互い)$/
 
+/** 自分のことや、役の名前。うしろに「〜は◯◯。」とあれば、その人のこと */
+export const ROLE = /^(私|僕|俺|わたし|あたし|ぼく|おれ|主人公|彼|彼女|あの人|その人|犯人|正体|黒幕|相手|語り手|主役)$/
+
+/** この文の中だけで分かった、人の名前（「ユキはハルトに告白する」のユキとハルト） */
+let names: ReadonlySet<string> = new Set()
+
+/** かたかなの名前。「告白する」のような、人どうしのできごとの前後にある、辞書に無い言葉だけを人と読む */
+function findNames(text: string, matches: MotifMatch[]): Set<string> {
+  const out = new Set<string>()
+  const known = (w: string, at: number) => matches.some((m) => m.index < at + w.length && at < m.index + m.word.length) || Object.hasOwn(THINGS_EN, w) || Object.hasOwn(PEOPLE_EN, w) || Object.hasOwn(EVENT_NOUNS, w) || SONG_NOUN.test(w) || SOUND_SOURCE.test(w)
+  for (const s of text.matchAll(/[^。！!？?\n]+/g)) {
+    // 人にしかできないことが書いてある文か
+    const human = KNOWN_VERBS.some((v) => { const d = verbOf(v); return v.length >= 2 && d !== undefined && (d.rel || d.inner || /^(cry|laughwith|shout|whisper|sing|sleep|wake|sit)$/.test(d.id)) && s[0].includes(v.endsWith('する') ? v.slice(0, -2) : v.slice(0, -1)) })
+    if (!human) continue
+    const found = [...s[0].matchAll(/(?<![ァ-ヴー])([ァ-ヴー]{2,6})(は|が|と|に|を|も|の)/g)].filter((m) => !known(m[1], s.index + m.index))
+    if (!found.some((m) => /[はが]/.test(m[2]))) continue
+    for (const m of found) if (/[はがと]/.test(m[2]) || (m[2] === 'に' && found.length > 1)) out.add(m[1])
+  }
+  return out
+}
+
 function nounKind(head: string, motif: Motif | undefined, particle: string): NounKind {
+  if (names.has(head)) return 'who'
+  // 「最後の1秒で」「3分で」。場所ではなく、時間
+  if (/^[0-9０-９一二三四五六七八九十百千何数]+(秒|分|時|時間|年|日|週間|か月|ヶ月|回|周|歳|才)(間|目|前|後)?$/.test(head)) return 'time'
+  // 「夏祭りの三人」はいても、「三人」という場所は無い
+  if (/^([0-9０-９一二三四五六七八九十]{1,2}|何)人(組)?$/.test(head)) return 'who'
   // 「母の日に」。母ではなく、日にちのこと
   if (/(^|の)(日|前の日|次の日)$|記念日$|誕生日$/.test(head)) return 'time'
   if (/.(曲|歌|ソング|バラード|ポップス?|ロック|ナンバー|ワルツ|チューン)$/.test(head) || (SONG_NOUN.test(head) && !motif)) return 'song'
@@ -133,9 +182,10 @@ type Token =
   | { type: 'adverb'; text: string; at: number }
   | { type: 'mark'; marker: Marker; at: number; end: number }
   | { type: 'break'; at: number }
+  | { type: 'denied'; noun: Noun }
 
 /** 「帰りたくないと君が言った」「待ってるよと叫ぶ」。話した中身は、ひとまとまりで読む */
-const QUOTE = /^「?([^、。「」\n]{2,20}?(?:ない|たい|だ|よ|ね|ぞ|な|う|く|す|つ|む|る|た|て|ろ|え))」?と(?=[^、。\n]{0,8}?(?:言[うっいわ]|叫|つぶや|呟|ささや|囁|告げ))/
+const QUOTE = /^「?([^、。「」\n]{2,20}?(?:ない|たい|だ|よ|ね|ぞ|な|う|く|す|つ|む|る|た|て|ろ|え))」?と(?=[^、。\n]{0,8}?(?:言[うっいわ]|叫|つぶや|呟|ささや|囁|告げ|願|祈))/
 
 /** 「最初は静かで」「最後は温かくなる」。動詞ではないが、画面のようすを言っている */
 const STATES: [RegExp, string][] = [
@@ -145,7 +195,7 @@ const STATES: [RegExp, string][] = [
 ]
 
 /** 1つの文を、名詞・動詞・副詞に切る */
-function tokenize(text: string, from: number, to: number, matches: MotifMatch[], sounds: string[]): Token[] {
+function tokenize(text: string, from: number, to: number, matches: MotifMatch[], sounds: string[], missed: string[]): Token[] {
   const out: Token[] = []
   const nouns = new Map<number, MotifMatch>()
   for (const m of matches) if (m.motif.kind !== 'act') nouns.set(m.index, m)
@@ -194,6 +244,7 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
     let head = ''
     let headAt = at
     let motif: Motif | undefined
+    let person = false
     for (let guard = 0; guard < 6; guard++) {
       const whole = WHOLE_MODS.find((w) => src.startsWith(w, p))
       if (whole && /[一-龯ァ-ヴぁ-んA-Za-z]/.test(src[p + whole.length] ?? '')) { mods.push(whole); p += whole.length; continue }
@@ -211,7 +262,7 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
         if (more && !/[ぁ-ん]$/.test(word)) word += /^[0-9０-９一二三四五六七八九十]+人/.test(more) ? '' : more
       }
       if (/^お?[一-龯]/.test(src.slice(p)) && src[p] === 'お' && !hit) word = src.slice(p).match(/^お[一-龯]+/)?.[0] ?? word
-      const known = wordNoun(src, p)
+      const known = wordNoun(src, p) || okuriNoun(src, p)
       if (known.length > word.length) word = known
       if (!word) {
         const kana = src.slice(p).match(KANA_NOUN)?.[1]
@@ -226,6 +277,9 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
         ? hit.motif : matchMotifs(word).filter((m) => m.motif.kind !== 'act' && word.endsWith(m.word)).pop()?.motif
       head = word
       p += word.length
+      // 「生徒たち」。辞書に無くても、「たち・さん」が付けば人
+      const mark = !motif && !Object.hasOwn(PEOPLE_EN, head) && !Object.hasOwn(THINGS_EN, head) && /[一-龯々ァ-ヴー]$/.test(head) ? src.slice(p).match(PERSON_MARK)?.[0] : undefined
+      if (mark) { head += mark; p += mark.length; person = true }
       const suffix = src.slice(p).match(PERSON_SUFFIX)?.[0]
       if (suffix && (motif?.kind === 'who' || Object.hasOwn(PEOPLE_EN, head) || PERSON_TAIL.test(head))) { head += suffix; p += suffix.length }
       const many = src.slice(p).match(COUNT)?.[0]
@@ -261,17 +315,22 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
       // 助詞が無いのにひらがなが続く＝名詞ではなさそう。ただし辞書の言葉なら使う
       if (!motif && !Object.hasOwn(PEOPLE_EN, head)) return null
     }
+    // 「足跡だけが残る」。残るのは足跡
+    const only = particle === 'だけが' ? particle.length : 0
+    if (only > 0) particle = 'が'
     // 「客に向かって歌う」
     const toward = particle === 'に向かって' ? particle.length : 0
     if (toward > 0) particle = 'に'
     // 「子ども向けの歌」の子どもは、聞く人のこと
-    const kind = src.startsWith('向け', p) ? 'song' : particle === 'として' ? 'abstract' : nounKind(head, motif, particle)
-    const text = `${mods.join('')}${head}`
-    return { text, head, mods, kind, motif: motif?.kind === 'act' ? undefined : motif, start: at, end: p + (toward || particle.length), particle, comma: STOP.test(rest) || rest === '', mates: [] }
+    const kind = src.startsWith('向け', p) ? 'song' : particle === 'として' ? 'abstract' : person ? 'who' : nounKind(head, motif, particle)
+    const text = `${mods.join('')}${head}${only > 0 ? 'だけ' : ''}`
+    return { text, head, mods, kind, motif: motif?.kind === 'act' ? undefined : motif, start: at, end: p + (toward || only || particle.length), ...(only > 0 ? { only: true } : {}), particle, comma: STOP.test(rest) || rest === '', mates: [] }
   }
   /** 「の」のうしろが動詞なら、名詞をつながない */
   function readVerbOnly(at: number): boolean {
     if (nouns.has(at)) return false
+    // 「猫のまねをする」「最後のキスをする」。「する」の前までが、ひとまとまりの名詞
+    if (/^(まね|真似|キス|口づけ)を/.test(src.slice(at))) return false
     const v = readVerb(at)
     return v !== null && v.reading.form !== 'stem' && /[ぁ-ん]/.test(src[at + 1] ?? '')
   }
@@ -304,6 +363,9 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
     const front = WHOLE_MODS.find((w) => /^(昔|あの日|あのころ|あの頃)の/.test(w) && rest.startsWith(w) && startsNoun(i + w.length))
     const whole = front ? readNoun(i) : null
     if (whole) { out.push({ type: 'noun', noun: whole }); i = whole.end; continue }
+    // 「実は優しくて、」「足が速くて、」。ようすだけを言っている所。「優しく」までで切らない
+    const manner = rest.match(/^([一-龯々]{1,2}しくて|[一-龯々]くて|やさしくて|さびしくて|かわいくて)(?=[、。\s]|$)/)?.[0]
+    if (manner) { missed.push(manner); i += manner.length; continue }
     const adverb = rest.match(ADVERBS)?.[0]
     if (adverb) { out.push({ type: 'adverb', text: adverb, at: i }); i += adverb.length; continue }
     const state = STATES.map(([re, plain]) => ({ m: rest.match(re)?.[0], plain })).find((x) => x.m)
@@ -347,10 +409,15 @@ function tokenize(text: string, from: number, to: number, matches: MotifMatch[],
       continue
     }
     const n = readNoun(i)
+    // 「探偵ではなく怪盗」。「なく」を「泣く」と読むと、別の話になる
+    const denied = n && /^(では|じゃ)$/.test(n.particle) ? src.slice(n.end).match(/^な(くて|く|かった|い)、?/)?.[0] : undefined
+    if (n && denied) { out.push({ type: 'denied', noun: n }); i = n.end + denied.length; continue }
     // 「引っ越しの荷造りをしていたら」。前に説明が付いた、名詞のできごと
     const work = n && n.mods.length > 0 && n.particle === 'を' && n.head !== '練習' && Object.hasOwn(EVENT_NOUNS, n.head) ? readConjugation(src, n.end, 'する') : null
     if (n && work) {
-      out.push({ type: 'verb', plain: EVENT_NOUNS[n.head], def: verbOf(EVENT_NOUNS[n.head]), reading: work, at: n.start })
+      // 「最後のキスをする」「猫のまねをする」。前の言葉が無いと、何のことか分からなくなる
+      const whole = /^(キス|口づけ|まね|真似)$/.test(n.head)
+      out.push({ type: 'verb', plain: whole ? `${n.text}をする` : EVENT_NOUNS[n.head], def: verbOf(EVENT_NOUNS[n.head]), reading: work, at: n.start })
       i = work.end
       continue
     }
@@ -376,7 +443,8 @@ const isTimeNoun = (n: Noun) => n.kind === 'time' || /^(とき|時|日|夜|朝|�
 
 export function parseStory(text: string): Parsed {
   const matches = matchMotifs(text)
-  const parsed: Parsed = { clauses: [], loose: [], sounds: [], marks: [] }
+  const parsed: Parsed = { clauses: [], loose: [], sounds: [], marks: [], missed: [], denied: [], same: [] }
+  names = findNames(text, matches)
   const ends = [...text.matchAll(/[。!！?？\n]+/g)]
   let from = 0
   let sentence = 0
@@ -388,7 +456,7 @@ export function parseStory(text: string): Parsed {
 }
 
 function readSentence(text: string, from: number, to: number, sentence: number, matches: MotifMatch[], parsed: Parsed): void {
-  const tokens = tokenize(text, from, to, matches, parsed.sounds)
+  const tokens = tokenize(text, from, to, matches, parsed.sounds, parsed.missed)
   let args: Noun[] = []
   let adverbs: { text: string; at: number }[] = []
   let marker: Marker = null
@@ -399,11 +467,15 @@ function readSentence(text: string, from: number, to: number, sentence: number, 
   const push = (t: { plain: string; def?: VerbDef; reading: Reading; at: number }, head?: Noun, own: Noun[] = args, keep: Noun[] = [], inside = false) => {
     // 「おばあちゃんの作る味噌汁」の「の」は、「が」と同じ
     const by = own[own.length - 1]
-    if (by?.kind === 'who' && by.particle === 'の' && by.end === t.at) own = [...own.slice(0, -1), { ...by, particle: 'が' }]
+    // 「父の手をにぎる」。父は手の持ち主で、にぎる人ではない
+    const holder = by?.kind === 'who' && by.particle === 'の' && by.end === t.at && /^[^を]{1,4}を/.test(t.plain) ? by : undefined
+    if (holder) own = own.slice(0, -1)
+    else if (by?.kind === 'who' && by.particle === 'の' && by.end === t.at) own = [...own.slice(0, -1), { ...by, particle: 'が' }]
     const list = topic && !inside && !own.some((a) => /^(が|は|も)$/.test(a.particle) && a.kind === 'who') && !own.includes(topic) ? [topic, ...own] : own
     parsed.clauses.push({
       plain: t.plain, def: t.def, reading: t.reading, args: list, adverbs, head, marker, sentence,
       aside: false, raw: text.slice(t.at, t.reading.end - t.reading.link.length),
+      ...(holder ? { owner: holder } : {}),
       start: Math.min(start, ...own.map((a) => a.start)), end: head ? Math.max(t.reading.end, head.end) : t.reading.end, verbAt: t.at,
     })
     args = keep
@@ -415,6 +487,7 @@ function readSentence(text: string, from: number, to: number, sentence: number, 
     if (t.type === 'mark') { marker = t.marker ?? marker; parsed.marks.push({ start: t.at, end: t.end }); if (t.marker) topic = undefined; return }
     if (t.type === 'adverb') { adverbs.push(t); return }
     if (t.type === 'break') return
+    if (t.type === 'denied') { parsed.denied.push(t.noun); return }
     if (t.type === 'noun') {
       const n = t.noun
       const prev = tokens[i - 1]
@@ -490,6 +563,17 @@ function readSentence(text: string, from: number, to: number, sentence: number, 
     lastClause.args = [...lastClause.args, args[0]]
     lastClause.end = Math.max(lastClause.end, args[0].end)
     args = []
+  }
+  // 「主人公は怪盗。」「犯人は少女で、鏡を割って逃げる」。左の呼び名と右の人は、同じ人
+  const mine = parsed.clauses.filter((c) => c.sentence === sentence)
+  const role = [...args, ...mine.flatMap((c) => c.args)].find((a) => a.kind !== 'sound' && a.particle === 'は' && ROLE.test(a.head))
+  const is = role && (mine.length === 0 ? args.find((a) => a.kind === 'who' && a !== role && a.particle === '' && a.start > role.start)
+    : mine[0].args.find((a) => a.kind === 'who' && a !== role && a.particle === 'で' && a.start > role.start))
+  if (role && is) {
+    parsed.same.push({ from: role, to: is })
+    args = args.filter((a) => a !== role)
+    for (const c of mine) c.args = c.args.filter((a) => a !== is)
+    if (!args.includes(is)) args.push(is)
   }
   parsed.loose.push(...args.filter((a) => !isTimeNoun(a)))
 }

@@ -3,6 +3,7 @@ import { parseLyrics, type ParsedLyrics } from './lyrics'
 import { MOODS, findMoods, moodById, type Mood } from './moods'
 import { matchMotifs, motifById, OUT_OF_REACH, PERSON_PREFIX, type Line, type Motif, type MotifMatch, type TimeOfDay } from './motifs'
 import { SOUND_OF, SOUND_SOURCE } from './story/lexicon'
+import { parseStory } from './story/parse'
 import type { MvIdeaInput } from './types'
 
 /**
@@ -161,7 +162,7 @@ const USE_DICTIONARY_NAME = new Set((
   '船出 航海 船旅 リハーサル レコーディング 帰省 田舎 地元 黒板 リング フェス コンサート ミラーボール 祭り お祭り 花火大会 盆踊り 部室 '
   + '優勝 着信 メッセージ 既読 電話 携帯 ドライブ ツーリング 乾杯 料理 部活 サッカー 野球 バスケ バスケットボール テニス ギャンブル カジノ '
   + '弾き語り 夜間飛行 パイロット 素顔 仮装 ゲーム 足音 子守唄 子守歌 深夜放送 旅支度 荷物 欠けた ひび割れ 魔法 まほう 呪文 おまじない '
-  + '眠れない 動物 どうぶつ 旅 芸術 冒険 街中 都会 都市'
+  + '眠れない 動物 どうぶつ 旅 芸術 冒険 街中 都市'
 ).split(' '))
 
 const GONE_BEFORE = /(飼っていた|亡くな|亡き|死ん|死別|他界|天国の|天国に|逝っ|逝き|いなくな|会えな|去っ|離れて|別れた|消えた)[^、。\n]{0,8}$/
@@ -323,6 +324,15 @@ export function freeFound(kind: 'place' | 'prop', text: string, source: FoundSou
 // 説明に書かれた指示（「最後は」「サビで」「舞台は」）
 // ---------------------------------------------------------------------------
 
+/** 「主人公は泣かない」「主人公は、いつもひとり」。人の名前ではなく、することや、ようす */
+function heroName(v: string | undefined): string | undefined {
+  // 「探偵ではなく怪盗」は、怪盗のほう
+  const name = v?.replace(/^.*?(では|じゃ)な(くて|く)、?/, '')
+  if (!name || /(ない|なかった|ません|たい|ている|ていた|です|ます)$/.test(name)) return undefined
+  if (/[ぁ-ん]/.test(name) && !matchMotifs(name).some((m) => m.motif.kind === 'who' && name.endsWith(m.word)) && parseStory(name).clauses.some((c) => !c.head)) return undefined
+  return name
+}
+
 function readTold(text: string): Extraction['told'] & { stage?: string; hero?: string } {
   const grab = (re: RegExp, max: number) => {
     const v = text.match(re)?.[1]?.trim()
@@ -337,7 +347,7 @@ function readTold(text: string): Extraction['told'] & { stage?: string; hero?: s
     opening: grab(/(?:冒頭|最初|出だし|イントロ)(?:は|で|では|に)[、,]?\s*([^。\n!！]+)/, 60),
     stage: grab(/舞台(?:は|:|：)\s*([^。、\n!！]+?)(?:です|だ|で)?(?:[。、\n!！]|$)/, 24),
     // 「主人公は橋の上でそれを読み、走り出す」は、名前ではなく、すること
-    hero: naming(/主人公(?:は|:|：)\s*([^。、\n!！]+?)(?:です|だ|で)?(?:[。、\n!！]|$)/, 24),
+    hero: heroName(naming(/主人公(?:は|:|：)\s*([^。、\n!！]+?)(?:です|だ|で)?(?:[。、\n!！]|$)/, 24)),
   }
 }
 
@@ -383,6 +393,8 @@ export function extractSong(input: MvIdeaInput): Extraction {
   const collect = (text: string, source: FoundSource, rate = 1) => {
     for (const m of matchMotifs(text)) {
       if (m.absent && m.motif.kind !== 'who') continue
+      // 「探偵ではなく怪盗」の探偵は、ちがうと言っている言葉
+      if (/^(では|じゃ)な[くい]/.test(text.slice(m.index + m.word.length))) continue
       const after = text.slice(m.index + m.word.length, m.index + m.word.length + 10)
       if (source === 'description' && m.motif.kind !== 'act' && AS_GENRE.test(after)) continue
       // 「ギターの歪み」「ドラムの鼓動」は、音のこと。画面に出す物にしない

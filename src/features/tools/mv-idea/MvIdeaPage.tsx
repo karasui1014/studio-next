@@ -8,7 +8,7 @@ import { useDraft } from '@/core/storage/draft'
 import { cn } from '@/core/ui/cn'
 import { ToolHeader, useReveal } from '../ui'
 import { castOf, copyShot, dropShot, fitToSong, sectionDrift, setShotSeconds, setShotText, splitShot, swapShot } from './lib/edit'
-import { editPlan, expandConcept, generateResult, rerollShot } from './lib/generate'
+import { UNREADABLE, editPlan, expandConcept, generateResult, rerollShot } from './lib/generate'
 import { removeNames } from './lib/names'
 import { motifLabel } from './lib/motifPick'
 import { createRun, deleteRun, latestRunOf, listRuns, loadRun, storeRun, type MvRun, type MvRunSummary } from './lib/runs'
@@ -98,15 +98,28 @@ export function MvIdeaPage() {
     setOpenSections(new Set(d ? [d.timeline[0]?.label ?? ''] : []))
   }
 
-  /** 3案を出す。ショット表まで作った企画は残し、3案だけのものは入れかえる */
-  const show = (input: MvIdeaInput, songId: string | null) => {
-    const result = generateResult(input, CONTEXT)
+  /**
+   * 作る途中でこわれても、ボタンが「押しても何も起きない」ようには見せない。
+   * 前に出した案と入力はそのまま残し、直せる言葉で知らせる。
+   */
+  const safely = <T,>(make: () => T): T | null => {
+    try { return make() } catch (e) {
+      console.error('MVアイデア: 企画を組めませんでした', e)
+      return null
+    }
+  }
+
+  /** 3案を出す。ショット表まで作った企画は残し、3案だけのものは入れかえる。出せたら true */
+  const show = (input: MvIdeaInput, songId: string | null): boolean => {
+    const result = safely(() => generateResult(input, CONTEXT))
+    if (!result) return false
     const used = result.input ?? input
     const reuse = run !== null && !run.result.detail && run.songId === songId
     const next = commit(reuse ? { ...run, input: used, result } : createRun(used, result, songId))
     setNotice(run?.result.detail ? 'さっきのショット表は、「前に作った企画」に残してあります。' : '')
     resetEditing()
     setDraft((prev) => ({ ...prev, runId: next.id, seed: used.seed, motifOff: used.motifOff ?? [], motifOn: used.motifOn ?? [] }))
+    return true
   }
 
   const start = () => {
@@ -118,7 +131,7 @@ export function MvIdeaPage() {
     const same = run !== null && !stale && run.input.seed === 0
       && sameList(run.input.motifOff, input.motifOff) && sameList(run.input.motifOn, input.motifOn)
     if (!same) {
-      show(input, draft.songId)
+      if (!show(input, draft.songId)) { setErrors([`${UNREADABLE}。書いたものは、そのまま残っています。`]); return }
       // 前に足した札は、入力を書きかえても効いたままになる。気づかないと、関係のない場所の案に見える
       const kept = (input.motifOn ?? []).map(motifLabel)
       if (kept.length > 0) setNotice(`前に足した「${kept.join('」「')}」も使っています。いらなければ、札の×で外してください。`)
@@ -130,7 +143,7 @@ export function MvIdeaPage() {
   /** 札や「別の3案」は、案を出したときの入力に対して効かせる */
   const again = (change: Partial<MvIdeaInput>) => {
     if (!run) return
-    show({ ...run.input, videoModelId: draft.videoModelId, ...change }, run.songId)
+    if (!show({ ...run.input, videoModelId: draft.videoModelId, ...change }, run.songId)) setNotice(`${UNREADABLE}。いまの3案は、そのまま残しています。`)
   }
   const motifOff = run?.input.motifOff ?? []
   const motifOn = run?.input.motifOn ?? []
@@ -142,7 +155,8 @@ export function MvIdeaPage() {
     if (!run) return
     if (!(detail && run.result.selectedConceptId === concept.id)) {
       const input = { ...run.input, videoModelId: draft.videoModelId }
-      const nextDetail = expandConcept(input, CONTEXT, concept)
+      const nextDetail = safely(() => expandConcept(input, CONTEXT, concept))
+      if (!nextDetail) { setNotice('この案のショット表は作れませんでした。別の案を選ぶか、曲の説明の書き方を変えてください。'); return }
       const result = { ...run.result, input, selectedConceptId: concept.id, detail: nextDetail }
       // 手で直したショット表を、別の案で上書きしない
       const keep = run.edited && detail !== null

@@ -649,10 +649,13 @@ function foundIn(k: SongKit): MvEvidence[] {
   ].filter((e, i, all) => all.findIndex((x) => x.id === e.id && x.label === e.label) === i)
 }
 
+/** 読み取りが途中で止まったときの知らせ。画面でも同じ言葉を使う */
+export const UNREADABLE = 'この文は読み取れませんでした。書き方を変えてください'
+
 /** 拾えなかったもの。話のほうで使えたものは、「無い」と言わない */
 function missingIn(k: SongKit): string[] {
   const s = k.story
-  if (!s) return k.ex.missing
+  if (!s) return [...(k.storyFailed ? [UNREADABLE] : []), ...k.ex.missing]
   const used = s.events.map((e) => `${e.ja}${e.where}${e.place?.ja ?? ''}${e.thing?.ja ?? ''}`).join('。') + s.cast.map((c) => c.ja).join('。')
   const unread = k.ex.unread.filter((w) => !used.includes(w))
   return [
@@ -690,13 +693,19 @@ function shownText(k: SongKit): string {
 function leftoverWords(k: SongKit, unused: string[]): string[] {
   const s = k.story
   if (!s || s.fromLyrics) return []
-  const words = (t: string): string[] => cutKanji(t).match(/[一-龯々]{2,}|[ァ-ヴー]{2,}/g) ?? []
+  // 「首飾り」を「首飾」、「落書き」を「落書」と途中で切らない。話を読んだときの名詞の切れ目を使う
+  const nouns = [...new Set(s.nouns.map((n) => n.head))].sort((a, b) => b.length - a.length)
+  const words = (t: string): string[] => {
+    const own = nouns.filter((n) => t.includes(n))
+    const plain = cutKanji(t).match(/[一-龯々]{2,}|[ァ-ヴー]{2,}/g) ?? []
+    return [...new Set([...plain.map((w) => own.find((n) => n.startsWith(w) && n.length > w.length) ?? w), ...own.filter((n) => !plain.some((w) => w.includes(n) || n.includes(w)))])]
+  }
   const said = [s.gist, ...s.events.flatMap((e) => [e.when, sentenceOf(e), e.said, e.thing?.ja ?? '', e.place?.ja ?? '', e.place?.word ?? '', ...e.cast.map((c) => c.ja), e.to?.ja ?? '']),
     ...s.cast.map((c) => c.ja), ...s.sounds, ...unused, ...foundIn(k).flatMap((f) => [f.label, f.word]), ...k.places.map((p) => p.ja), k.time.ja, k.input.genre, k.input.mood].join('\n')
   let shown: string | null = null
   const out: string[] = []
   for (const sentence of k.input.description.normalize('NFKC').split(/[。！!？?\n]+/).map((t) => t.trim()).filter(Boolean)) {
-    const lost = words(sentence).filter((w) => !NOT_SEEN.test(w) && !said.includes(w))
+    const lost = words(sentence).filter((w) => !NOT_SEEN.test(w) && !said.includes(w) && !s.settled.includes(w))
     if (lost.length === 0) continue
     // ミラーボールの光のように、場所の景色として出ている言葉もある。3案の文とカットを全部見る
     shown ??= shownText(k)
@@ -712,6 +721,7 @@ function leftoverWords(k: SongKit, unused: string[]): string[] {
 /** 読み取った話と、使えなかった部分、こちらで決めたこと */
 function storyIn(k: SongKit): Pick<MvIdeaResult, 'story' | 'unused'> {
   const s = k.story
+  if (!s && k.storyFailed) return { unused: k.input.description.normalize('NFKC').split(/[。！!？?\n]+/).map((t) => t.trim()).filter(Boolean) }
   if (!s) return { unused: leftoverIn(k.input) }
   const assumed: string[] = []
   const last = taleEnd(k)

@@ -22,6 +22,8 @@ export interface Reading {
   going: boolean
   /** 「飛ぼうとする」。まだできていない */
   trying?: boolean
+  /** 打ち消しを言い切りの形にそろえたもの。「渡せずに」「渡せなくて」→「渡せない」 */
+  nai?: string
 }
 
 /** あ・い・う・え・お段 */
@@ -64,6 +66,8 @@ function formsOf(plain: string, cls: VerbClass = classOf(plain)): Forms {
   const stem = plain.slice(0, -1)
   if (cls === 'ichidan') return { a: stem, i: stem, u: plain, e: `${stem}れ`, o: `${stem}よ`, te: `${stem}て`, ta: `${stem}た` }
   const row = ROWS[plain.slice(-1)]
+  // 「渡せずに」のような、動詞の言い切りでない文が来ても止まらない。画面が何も言わずに動かなくなるため
+  if (!row) return { a: plain, i: plain, u: plain, e: plain, o: plain, te: plain, ta: plain }
   const te = /(行|^い|てい)く$/.test(plain) ? 'って' : TE[plain.slice(-1)]
   return {
     a: stem + row[0], i: stem + row[1], u: plain, e: stem + row[3], o: stem + row[4],
@@ -131,10 +135,13 @@ export function readConjugation(text: string, at: number, plain: string, cls: Ve
     else out.push(linked(text, end, 'past'))
   }
   if (has(f.u)) out.push(linked(text, at + f.u.length, 'plain'))
-  const neg = f.a !== f.i || cls !== 'godan' ? rest.slice(f.a.length).match(/^(なかった|ないで|ない|なくて|なく|ずに|ず|ぬ)/)?.[0] : undefined
+  const neg = f.a !== f.i || cls !== 'godan' ? rest.slice(f.a.length).match(/^(なくな(って|った|る|り)|なかった|ないで|ない|なくて|なく|ずに|ず|ぬ)/)?.[0] : undefined
   if (neg && has(f.a)) {
     const end = at + f.a.length + neg.length
-    out.push(/^(ない|なかった|ぬ)$/.test(neg) ? linked(text, end, 'plain', { neg: true }) : { ...NONE, end, form: 'te', link: '', neg: true })
+    const nai = `${f.a}${neg.startsWith('なくな') ? 'なくなる' : 'ない'}`
+    // 「行かないで。」と言い切るのは、相手への頼みごと。いま起きていることではない
+    const plea = neg === 'ないで' && /^($|[。!！?？\n「」『』]|と)/.test(text.slice(end))
+    out.push(/^(ない|なかった|ぬ|なくなった|なくなる)$/.test(neg) ? linked(text, end, 'plain', { neg: true, nai }) : { ...NONE, end, form: plea ? 'wish' : 'te', link: '', neg: true, nai })
   }
   if (has(f.i)) {
     const end = at + f.i.length
@@ -143,7 +150,7 @@ export function readConjugation(text: string, at: number, plain: string, cls: Ve
       const form: VerbForm = /^(ながら|つつ)/.test(aux) ? 'while' : aux.startsWith('た') ? 'wish' : aux === 'ました' ? 'past' : 'plain'
       if (aux === 'ました' || aux === 'ます') out.push(linked(text, end + aux.length, form))
       else out.push({ ...NONE, end: end + aux.length, form, link: '', neg: aux === 'ません' })
-    } else if (/^に(行|い[くっき]|来|く|出か|向か|帰|戻|もど)/.test(text.slice(end))) out.push({ ...NONE, end: end + 1, form: 'purpose', link: 'に' })
+    } else if (/^に(行|い[くっき]|来|く|出か|向か|帰|戻|もど)|^に、?[^、。\n]{1,10}?(へ|に|まで|を)(行|向か|来|登|のぼ|走|駆|出|入|忍|戻|帰|旅|飛|乗|急|通|越|渡)/.test(text.slice(end))) out.push({ ...NONE, end: end + 1, form: 'purpose', link: 'に' })
     else if (/^($|[、。,.!！?？\s\u3000])/.test(text.slice(end)) && f.i.length >= 2) out.push({ ...NONE, end, form: 'stem', link: '' })
   }
   // 「負け続けた」「走りはじめる」「投げ合う」。もとの動詞のまま読む
@@ -164,6 +171,11 @@ export function readConjugation(text: string, at: number, plain: string, cls: Ve
     if (p) out.push({ ...p, passive: true })
     if (cls === 'godan') {
       const can = readConjugation(text, at, `${f.e}る`, 'ichidan', 1)
+      if (can) out.push(can)
+    }
+    // 「告白できずに」
+    if (cls === 'suru' && plain.length > 2) {
+      const can = readConjugation(text, at, `${plain.slice(0, -2)}できる`, 'ichidan', 1)
       if (can) out.push(can)
     }
   }

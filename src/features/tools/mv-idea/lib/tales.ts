@@ -318,16 +318,16 @@ export function asShadow(k: SongKit, e: StoryEvent, d: Device): Line {
   return { ja: `${who}の影が、${e.ja}`, en: `the shadow of ${e.cast.map((c) => c.en).join(' and ')} ${e.en}` }
 }
 
-export interface TaleBeat { line: Line; cast: CastMember[]; place: Found | null }
+export interface TaleBeat { line: Line; cast: CastMember[]; place: Found | null; /** 主語ではないが、同じ画に映る人（背負われている弟） */ also?: CastMember[] }
 
 /** 最後の場面。説明に終わりが書いてあればそれを、無ければ核のできごとのすぐあとを見せる */
 export function taleEnd(k: SongKit): TaleBeat {
   const s = story(k)
   const to = s.journey?.to ?? null
-  if (s.end) return { line: s.end, cast: s.end.cast, place: s.end.place ?? to }
+  if (s.end) return { line: s.end, cast: s.end.cast, also: s.end.also, place: s.end.place ?? to }
   if (s.journey) return { line: { ja: `${s.journey.to.short}に着いて、足を止める`, en: `arrives at ${s.journey.to.en} and stops` }, cast: s.core.cast, place: to }
   const after: StoryCut | undefined = s.core.after[0] ?? [...s.events].reverse().find((e) => e.after.length > 0 && !e.past)?.after[0]
-  if (after) return { line: after, cast: after.cast, place: s.core.place }
+  if (after) return { line: after, cast: after.cast, also: after.also, place: s.core.place }
   const trigger = s.events.find((e) => e.trigger && e.after.length > 0)?.after[0]
   if (trigger) return { line: trigger, cast: trigger.cast, place: s.core.place }
   return { line: { ja: 'ゆっくり顔を上げて、前を見る', en: 'slowly lifts the face and looks ahead' }, cast: [k.hero], place: s.core.place }
@@ -348,6 +348,6 @@ export function taleBeats(k: SongKit, d: Device, open: Line): KeyBeats {
   return {
     open, climax: s.core, end: end.line, endHasHero: end.cast.length > 0, endText: end.cast.length > 0 ? `${names(end.cast)}が、${end.line.ja}` : end.line.ja,
     ...(s.end ? { toldEnd: sentenceOf(s.end) } : {}),
-    openPlace: s.journey?.from ?? null, climaxPlace: s.core.place, endPlace: end.place, peakCast: s.core.cast, endCast: end.cast, climaxText: coreText(k),
+    openPlace: s.journey?.from ?? null, climaxPlace: s.core.place, endPlace: end.place, peakCast: s.core.cast, endCast: end.cast, endAlso: end.also, climaxText: coreText(k),
   }
 }

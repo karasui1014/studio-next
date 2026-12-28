@@ -36,6 +36,8 @@ export interface SongKit {
   listener: string
   /** 説明（または歌詞）から読み取った話。読めなければ null で、従来どおり場所と物から組む */
   story: Story | null
+  /** 話の読み取りが途中でこわれたか。黙っていると、書いた人には何が起きたか分からない */
+  storyFailed?: boolean
   /** 画面に出る人の全員。0番が主役 */
   cast: CastMember[]
 }
@@ -180,7 +182,10 @@ export function buildKit(input: MvIdeaInput): SongKit {
     return at(open.length > 0 ? open : last.filter(usable).length > 0 ? last.filter(usable) : last, n)
   }
 
-  const story = readStory({
+  let storyFailed = false
+  /** 話の読み取りで何か起きても、企画づくりまで止めない。話なしで組み、読めなかったことは画面で伝える */
+  const readSafely = (src: Parameters<typeof readStory>[0]) => { try { return readStory(src) } catch (e) { console.error('MVアイデア: 話を読み取れませんでした', e); storyFailed = true; return null } }
+  const story = readSafely({
     description: maskMeta(input.description.normalize('NFKC')),
     lyricLines: ex.lyrics.sections.flatMap((s) => s.lines.map((l) => ({ text: l.text.normalize('NFKC'), chorus: s.kind === 'chorus' }))),
     hero: ex.hero, others: ex.others, places: ex.places, props: ex.props,
@@ -205,6 +210,8 @@ export function buildKit(input: MvIdeaInput): SongKit {
   // 名前が出てきただけの場所（「文化祭の前の夜」）を、2つ目の舞台にはしない
   // 話が読めた曲には、書いていない場所を足さない
   const p2 = (staged ? null : story?.journey?.to) ?? ex.places.find((p) => p.id !== p1.id && p.score >= 0.5
+    // 「都会へ出ていく少年を見送る」。見送る人は、都会へは行かない
+    && !story?.away.some((w) => p.word === w || p.ja.includes(w))
     // 「街が見える」の街は、見えているもの。カメラを置く場所ではない
     && !story?.events.some((e) => e.thing && e.cast.length === 0 && e.thing.ja.includes(p.word)))
     ?? (story ? p1 : null) ?? fallbackFound(choose(contrastPlaces(p1, ex).filter((id) => id !== p1.id), (h >>> 3) + seed))
@@ -238,7 +245,7 @@ export function buildKit(input: MvIdeaInput): SongKit {
 
   return {
     input, ex, h, seed,
-    hero, other, p1, p2, titlePlaces: fromTitle.map((p) => p.ja), places: placesOf([p1, ...ex.places, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, cast: story?.cast ?? [hero, ...(other ? [other] : [])],
+    hero, other, p1, p2, titlePlaces: fromTitle.map((p) => p.ja), places: placesOf([p1, ...ex.places, ...(story?.events.flatMap((e) => (e.place ? [e.place] : [])) ?? [])]), story, storyFailed, cast: story?.cast ?? [hero, ...(other ? [other] : [])],
     prop, prop2, props, mood: { ...ex.moods[0], light: lightAt(ex.moods[0].light, time.id, p1) }, mood2: ex.moods[1] ?? null,
     time, timeEnd, material, excerpt: excerptOf(input.description),
     listener: input.audience.trim() || (ex.genre.id === 'kids' ? '小さな子どもと、いっしょに見る大人' : ex.moods[0].listener),

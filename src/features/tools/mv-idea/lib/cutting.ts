@@ -531,7 +531,7 @@ export function buildShotList(plan: CutPlan): MvShot[] {
     }
 
     if (slot.role === 'open') chosen = { line: beats.open, source: d.approach === 'abstract' ? 'material' : 'place', weight: 0 }
-    else if (slot.role === 'end') chosen = { line: beats.end, source: beats.endHasHero ? 'act' : 'prop', weight: 0, cast: beats.endCast, motif: tale?.end?.thing?.motifs[0] }
+    else if (slot.role === 'end') chosen = { line: beats.end, source: beats.endHasHero ? 'act' : 'prop', weight: 0, cast: beats.endCast, also: noHuman ? undefined : beats.endAlso, motif: tale?.end?.thing?.motifs[0] }
     else if (slot.role === 'peak' && (peaks === 0 || slot.blockIndex === lastChorus)) {
       // 最後のサビは、1回目と同じ見せ場にもどる。くり返すほど、その曲の絵として覚えてもらえる
       chosen = { line: beats.climax, source: 'act', weight: 0, cast: beats.peakCast, also: noHuman ? undefined : tale?.core.also, motif: tale?.core.thing?.motifs[0] }
@@ -669,7 +669,7 @@ function describe(o: Described) {
     endState: put(endPool[o.salt % endPool.length]),
     subject,
     cautions: cautionsFor(line.ja, abstract || o.singing ? '' : o.place.short),
-    refIds: refsFor(k, d, o.place, human, o.motif, o.member, o.cast && [...o.cast, ...(o.also ?? [])]),
+    refIds: refsFor(k, d, o.place, human, o.motif, o.member, o.cast && withNamed(k, line.ja, [...o.cast, ...(o.also ?? [])])),
     en: words,
   }
 }
@@ -763,6 +763,19 @@ function canSing(k: SongKit, d: Device): boolean {
   if (!['story', 'performance'].includes(d.approach)) return false
   if (NO_FACE.has(d.id) || d.id === 'traces') return false
   return k.ex.genre.vocal || k.ex.lyrics.sections.some((s) => s.lines.length > 0)
+}
+
+/**
+ * 「弟の手首をつかむ」のように、文に名前が出てくる人にも参照画像を付ける。付け忘れると、その人だけ別人になる。
+ * 手紙の相手や、もういない人のように、名前は出ても画面にいない人は、話のほうで外してある。
+ */
+function withNamed(k: SongKit, ja: string, cast: CastMember[]): CastMember[] {
+  const events = k.story?.events ?? []
+  const event = events.find((e) => e.ja === ja)
+  // できごとの文は、だれが同じ画にいるかを、話を読むときに決めてある
+  if (event || cast.length === 0) return cast
+  const more = k.cast.filter((c) => !c.gone && !cast.includes(c) && c.short.length >= 2 && ja.includes(c.short) && !new RegExp(`${c.short}(から|への|の(写真|手紙|声|名前|こと))`).test(ja))
+  return [...cast, ...more]
 }
 
 function refsFor(k: SongKit, d: Device, place: Found, human: boolean, motif: Motif | undefined, member: SongKit['other'], cast?: CastMember[]): string[] {
