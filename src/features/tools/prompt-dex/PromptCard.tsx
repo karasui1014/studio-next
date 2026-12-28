@@ -10,7 +10,7 @@ import { relatedEntries } from './lib/search'
 import { settingsLines } from './lib/settings'
 import { applySwap, type Swap, type Swapped } from './lib/swap'
 import { recallSwap, rememberSwap } from './lib/swapMemory'
-import { UNSORTED_GENRE, verificationLabel, vocalLabel, type PromptEntry } from './lib/types'
+import { UNSORTED_GENRE, verificationLabel, vocalLabel, wordLabel, type PromptEntry } from './lib/types'
 import { ActionButton, Fold, Pill, Tag } from './parts'
 import { SwapPanel } from './SwapPanel'
 
@@ -47,7 +47,7 @@ export function PromptCard({
 }) {
   const card = useRef<HTMLElement>(null)
   const check = verificationLabel(entry)
-  const tags = [entry.genre === UNSORTED_GENRE ? '' : entry.genre, vocalLabel(entry.vocal), entry.bpmNumber ? `${entry.bpmNumber} BPM` : '', entry.emotions[0]]
+  const tags = [entry.genre === UNSORTED_GENRE ? '' : entry.genre, vocalLabel(entry.vocal), entry.bpmNumber ? `${entry.bpmNumber} BPM` : '', wordLabel(entry.emotions[0] ?? '')]
 
   const toggle = () => {
     actions.onOpen(open ? null : entry.id)

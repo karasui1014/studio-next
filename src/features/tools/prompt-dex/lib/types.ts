@@ -114,9 +114,23 @@ export function bpmBandLabel(value: string): string {
   return BPM_BANDS.find((b) => b.value === value)?.label ?? value
 }
 
-export function vocalLabel(value: string): string {
-  return VOCAL_OPTIONS.find((v) => v.value === value)?.label ?? value
+/** 読み込んだファイルやほかのツールから来る、声の別の書き方 */
+const VOCAL_ALIASES: Record<string, string> = {
+  woman: 'female', women: 'female', 'female vocal': 'female', 'female vocals': 'female',
+  man: 'male', men: 'male', 'male vocal': 'male', 'male vocals': 'male',
+  duet: 'mixed', choir: 'mixed', chorus: 'mixed', 'mixed vocals': 'mixed',
+  inst: 'instrumental', 'no vocals': 'instrumental',
 }
+
+/** 声の画面での呼び名。保存してある値は変えない */
+export function vocalLabel(value: string): string {
+  const key = value.trim().toLowerCase()
+  const known = VOCAL_ALIASES[key] ?? key
+  return VOCAL_OPTIONS.find((v) => v.value === known)?.label ?? value
+}
+
+/** 札や選択肢に出す名前。気分やタグに female などが入っていても、画面では日本語で見せる */
+export const wordLabel = vocalLabel
 
 /** 生成して聴いて確かめた見本か。日付と版の両方がそろっているときだけ「確認済み」とみなす */
 export function isVerified(entry: PromptEntry): boolean {

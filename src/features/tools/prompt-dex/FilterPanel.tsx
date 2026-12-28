@@ -5,10 +5,10 @@ import { cn } from '@/core/ui/cn'
 import { inputClass } from '../ui'
 import { exampleWords, SEARCH_EXAMPLE } from './lib/examples'
 import {
-  displayTerm, facetCounts, FILTER_NAMES, parseKeyword, type CountedOption, type FacetKey,
+  asideText, displayTerm, facetCounts, FILTER_NAMES, parseKeyword, type CountedOption, type FacetKey,
 } from './lib/search'
 import {
-  bpmBandLabel, SORT_LABELS, vocalLabel, type PromptEntry, type PromptFilters, type SortKey,
+  bpmBandLabel, SORT_LABELS, wordLabel, type PromptEntry, type PromptFilters, type SortKey,
 } from './lib/types'
 import { activeFilterKeys } from './lib/urlState'
 import { ActionButton, Pill } from './parts'
@@ -26,9 +26,7 @@ const selectClass =
 
 /** 画面に出す名前。中の値（female など）は見せない */
 function valueLabel(key: string, value: string): string {
-  if (key === 'vocal') return vocalLabel(value)
-  if (key === 'bpm') return bpmBandLabel(value)
-  return value
+  return key === 'bpm' ? bpmBandLabel(value) : wordLabel(value)
 }
 
 function FacetSelect({ facet, value, options, onChange }: {
@@ -74,6 +72,9 @@ export function FilterPanel({
     [entries, filters, isFavorite],
   )
   const parsed = useMemo(() => parseKeyword(filters.keyword, entries), [filters.keyword, entries])
+
+  // 0件のときは、下の「見つかりませんでした」の欄がまとめて伝える
+  const asides = count > 0 ? asideText(parsed.asides) : []
 
   const active = activeFilterKeys(filters)
   // ★だけ・自分用だけは、上のボタンの色で分かるので札にしない
@@ -162,6 +163,12 @@ export function FilterPanel({
         {active.length > 0 && <Pill onClick={onClear}>条件をクリア</Pill>}
         {children}
       </div>
+
+      {asides.length > 0 && (
+        <ul aria-label="探し方の説明" className="mt-2 space-y-1 text-[12px] leading-relaxed text-muted-foreground">
+          {asides.map((text) => <li key={text} className="break-words">{text}</li>)}
+        </ul>
+      )}
     </section>
   )
 }

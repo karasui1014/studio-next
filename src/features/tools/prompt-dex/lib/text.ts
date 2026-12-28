@@ -16,9 +16,11 @@ export function fold(text: string): string {
 /** ハイフンの仲間。長音の「ー」は言葉の一部なので入れない */
 const HYPHENS = '\\-‐‑‒–—―−'
 
+const MARKS = new RegExp(`[\\s${HYPHENS}・·'’"“”「」『』()\\[\\]{}<>!?。、,.:;~〜/×+_]`, 'g')
+
 /** すき間・ハイフン・記号を全部取った形。日本語の言葉どうしを比べるのに使う */
 export function squash(text: string): string {
-  return fold(text).replace(new RegExp(`[\\s${HYPHENS}・·'’"“”「」『』()\\[\\]{}<>!?。、,.:;~〜/×+_]`, 'g'), '')
+  return fold(text).replace(MARKS, '')
 }
 
 /**
@@ -43,21 +45,4 @@ export function isLatin(text: string): boolean {
 /** 日本語（かな・漢字）が入っているか */
 export function hasJapanese(text: string): boolean {
   return /[ぁ-ゖァ-ヺ一-龠々]/.test(text.normalize('NFKC'))
-}
-
-/** 2文字ずつに分けて、どれくらい似ているかを0〜1で返す（打ち間違いの「もしかして」に使う） */
-export function similarity(a: string, b: string): number {
-  const pairs = (s: string) => Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2))
-  const left = pairs(a)
-  const right = pairs(b)
-  if (left.length === 0 || right.length === 0) return 0
-  const rest = [...right]
-  let hit = 0
-  for (const p of left) {
-    const at = rest.indexOf(p)
-    if (at < 0) continue
-    rest.splice(at, 1)
-    hit += 1
-  }
-  return (2 * hit) / (left.length + right.length)
 }
