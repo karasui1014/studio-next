@@ -141,7 +141,8 @@ export const VERBS: VerbDef[] = [
     alts: ['A:いつもの場所に座って、外を見る|sits in the usual spot and looks out', 'AB:並んで、同じことをして笑う|do the same thing side by side and laugh'], after: ['A:ゆっくり立ち上がり、背のびをする|slowly stands up and stretches'] }),
   verb('play', '遊ぶ 遊びまわる じゃれる じゃれ合う たわむれる かくれんぼする キャッチボールをする キャッチボールする 鬼ごっこをする 鬼ごっこする', 'plays{w: with }{o: at }', { big: true,
     alts: ['A:はずむように、走りまわる|runs around with a bounce', 'AB:追いかけ合って、笑う|chase each other, laughing'], after: ['A:息を切らして、笑う|laughs, out of breath'] }),
-  verb('give', '渡す 手渡す 贈る プレゼントする あげる 届ける 差し出す さし出す 送る 配る 配達する 分け合う 分ける わたす とどける くばる 返す 託す 残す', 'gives {o|it}{t: to }{w: with }', { rel: true,
+  verb('takehome', '連れて帰る 連れ帰る つれて帰る', 'brings {o|someone} home', { before: ['A:しゃがんで、目の高さを合わせる|crouches down to eye level'], alts: ['A:ならんで、ゆっくり歩く|walks slowly side by side'], after: ['A:となりを見て、少し笑う|looks to the side and smiles a little'] }),
+  verb('give', 'くれる 渡す 手渡す 贈る プレゼントする あげる 届ける 差し出す さし出す 送る 配る 配達する 分け合う 分ける わたす とどける くばる 返す 託す 残す', 'gives {o|it}{t: to }{w: with }', { rel: true,
     before: ['A:{o}を、両手で大事に持っている|holds {o} carefully in both hands'], alts: ['B:{o}を受け取って、顔を上げる|receives {o} and looks up', '-:手から手へ、{o}がわたる|{o} passes from hand to hand'], after: ['A:からになった手を、そっとにぎる|gently closes an empty hand'] }),
   verb('water', '水をやる 水をあげる 水やりをする 水やりする', 'waters {t|the flowers}', {
     before: ['A:じょうろに、水をためる|fills a watering can'], alts: ['-:葉っぱの上を、しずくがすべる|a drop of water slides down a leaf', 'A:しゃがんで、土の色を確かめる|crouches down and looks closely at the soil'], after: ['A:じょうろを置いて、芽をながめる|sets the watering can down and gazes at the little plant'] }),
@@ -347,6 +348,9 @@ export const VERBS: VerbDef[] = [
     before: ['A:となりの声に、耳をかたむける|listens to the voice alongside'], alts: ['-:重なる影が、同じ拍でゆれる|overlapping shadows sway to the same beat', 'A:両手を広げて、声を受けとめる|spreads both arms, taking in the voices'], after: ['A:歌い終えて、まわりを見わたす|finishes singing and looks around'] }),
   verb('gather', '集まる 集まってくる あつまる 寄ってくる', 'gathers{t: in }{w: with }', { before: ['-:いくつもの足音が、近づいてくる|many footsteps draw closer'], alts: ['-:影が、ひとつ、またひとつとふえていく|shadows join one after another'], after: ['A:まわりを見て、少しだけ笑う|looks around and smiles a little'] }),
   verb('lie', '嘘をつく うそをつく ウソをつく', 'tells a lie{t: to }', { show: '目をそらして、{p}嘘をつく|looks away and tells a lie{t: to }', before: ['A:口を開きかけて、目をふせる|starts to speak and lowers the eyes'], alts: ['A:笑顔のまま、目だけが笑っていない|keeps smiling, but not with the eyes'], after: ['A:ひとりになって、息をはく|breathes out once alone'] }),
+  verb('funnyface', '変な顔をする へんな顔をする 変顔をする おかしな顔をする', 'makes a funny face{t: at }', { alts: ['A:ほっぺたを、両手でつぶす|squishes both cheeks with the hands'], after: ['A:手をはなして、相手の顔をうかがう|lets go and waits for a reaction'] }),
+  verb('cover', '毛布をかける 毛布を掛ける 布団をかける 上着をかける', 'lays a cover gently over {t|someone}', { rel: true, before: ['A:足音をしのばせて、近づく|comes closer on quiet feet'], alts: ['A:肩まで、そっと引きあげる|pulls it gently up to the shoulders'], after: ['A:しばらく、寝顔を見ている|watches the sleeping face for a while'] }),
+  verb('loseeachother', 'はぐれる 見失う', 'loses sight of {o|the other}{w|} in the crowd', { rel: true, alts: ['A:人ごみの中で、ふり返る|turns around in the crowd', 'A:背のびをして、まわりをさがす|stands on tiptoe, searching around'], after: ['A:足を止めて、名前を呼ぶ|stops and calls out the name'] }),
   verb('mimic', 'まねをする 真似をする まねする 真似する', 'does an imitation', { alts: ['A:おおげさに、体を動かす|moves with big, playful gestures'], after: ['A:手をとめて、反応をうかがう|stops and waits for a reaction'] }),
   verb('bow', '礼をする お辞儀をする おじぎをする 頭を下げる', 'bows deeply{t: to }', { before: ['A:背すじをのばして、前を見る|straightens up and looks ahead'], alts: ['A:頭を下げたまま、しばらく動かない|stays bowed for a while'], after: ['A:ゆっくり、顔を上げる|slowly lifts the face'] }),
   verb('drunk', '酔う 酔っぱらう 酔っ払う', 'gets tipsy', { show: '{p}{v}|is a little tipsy', alts: ['A:壁に手をついて、足をとめる|puts a hand on the wall and stops'] }),
@@ -366,6 +370,7 @@ export const VERBS: VerbDef[] = [
  */
 const OWN_EN: Record<string, string> = {
   灰になる: 'turns to ash and scatters', ちりになる: 'turns to dust and scatters', 塵になる: 'turns to dust and scatters', 光になる: 'turns into light', 泡になる: 'turns into sea foam', 石になる: 'turns to stone',
+  継ぐ: 'takes over {o|the family trade}', 始める: 'starts {o|something new}', 貸す: 'lends {o|it}{t: to }', 取り残される: 'is left behind{t: on }', 取り残す: 'leaves {o|someone} behind{t: on }', 故障する: 'breaks down', 巻く: 'wraps {o|it} around the neck', 座りこむ: 'sinks down and sits{t: at }', 座り込む: 'sinks down and sits{t: at }', 間違える: 'gets {o|it} wrong', 観覧車を回す: 'turns the Ferris wheel',
   忍び込む: 'sneaks into {t|the building}{o|}', 忍びこむ: 'sneaks into {t|the building}{o|}', 疲れる: 'looks worn out{t: by }', 疲れ果てる: 'looks worn out{t: by }', 抜く: 'pulls out {o|it}', 浴びる: 'is bathed in {o|the light}',
   送り出す: 'sends {o|someone} off{t: to }', 越える: 'crosses {o|}', こえる: 'crosses {o|}', 超える: 'goes beyond {o|}', 乗り越える: 'gets over {o|it}', 飛び降りる: 'jumps down{f: from }', 足止めされる: 'is held up{t: at }', 包みこむ: 'wraps around {o|everything}', 包み込む: 'wraps around {o|everything}',
   引退する: 'bows deeply to the crowd one last time', 乾杯する: 'raises a glass{w: with }', 船を出す: 'takes the boat out', 泣き笑いする: 'laughs and cries at once', 同じ夢を見る: 'dreams the same dream',

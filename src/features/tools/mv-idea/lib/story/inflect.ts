@@ -84,7 +84,7 @@ export const attempt = (plain: string): string => `${formsOf(plain).o}うとす�
 export const negative = (plain: string): string => (plain === 'ある' ? 'ない' : `${formsOf(plain).a}ない`)
 
 /** 「て」のうしろに付いて、意味を少しだけ変える言葉 */
-const AFTER_TE = /^(は|も)?(いる|いた|いて|いない|いなかった|いく|いった|いって|いき|ゆく|ゆき|くる|きた|きて|くれる|くれた|くれて|くれ|もらう|もらった|もらい|もらって|あげる|あげた|しまう|しまった|しまい|しまって|おく|おいた|みる|みた|みて|ある|あった|来る|来た|来て|行く|行った|行って|行き|ほしい|ください|る|た)/
+const AFTER_TE = /^(は|も)?(いる|いた|いて|いない|いなかった|いく|いった|いって|いき|ゆく|ゆき|くる|きた|きて|こない|こなかった|来ない|来なかった|くれない|くれなかった|くれる|くれた|くれて|くれ|もらう|もらった|もらい|もらって|あげる|あげた|しまう|しまった|しまい|しまって|おく|おいた|みる|みた|みて|ある|あった|来る|来た|来て|行く|行った|行って|行き|ほしい|ください|る|た)/
 /** 文を次へつなぐ言葉 */
 const LINKS = /^(とき|と(?![きもい])|なら|から|ので|のに|のを|のが|のは|のも|ことを|ことが|ことに|けれども|けれど|けど|が(?=[、\s])|し(?=[、\s])|まま|たびに|たび|ほど|まで|ために|ため|ように|ような|ころ|あいだ|うちに|だろう|でしょう|です|のだ|んだ|よ(?=$|[、。\s])|ね(?=$|[、。\s])|だけ)/
 
@@ -113,6 +113,12 @@ export function readConjugation(text: string, at: number, plain: string, cls: Ve
     let form: VerbForm = 'te'
     let going = false
     let neg = false
+    // 「少女に直してもらって」。するのは少女で、されるのが主語。受け身と同じ向き
+    const got = depth === 0 ? text.slice(end).match(/^もら(?=[うっい])/) : null
+    if (got) {
+      const r = readConjugation(text, end, 'もらう', 'godan', 1)
+      if (r) out.push({ ...r, passive: true })
+    }
     for (let i = 0; i < 3; i++) {
       const aux = text.slice(end).match(AFTER_TE)
       if (!aux) break
@@ -123,10 +129,12 @@ export function readConjugation(text: string, at: number, plain: string, cls: Ve
       if (/^(い(る|た|て|ない|なかった)|る|た)$/.test(word)) going = true
       if (/ない|なかった/.test(word)) neg = true
       if (/^(ほしい|ください)$/.test(word)) { form = 'wish'; break }
-      form = word.endsWith('て') ? 'te' : /(た)$/.test(word) ? 'past' : /[きいれ]$/.test(word) ? 'stem' : 'plain'
+      form = word.endsWith('て') ? 'te' : /(た)$/.test(word) ? 'past' : word.endsWith('ない') ? 'plain' : /[きいれ]$/.test(word) ? 'stem' : 'plain'
       if (form !== 'te') break
     }
-    out.push(form === 'plain' || form === 'past' ? linked(text, end, form, { going, neg }) : { ...NONE, end, form, link: '', going, neg })
+    // 「帰ってこない」。「帰らない」とはちがう。書かれた言い方のまま持つ
+    const nai = neg && !going ? text.slice(at, end).replace(/なかった$/, 'ない') : undefined
+    out.push(form === 'plain' || form === 'past' ? linked(text, end, form, { going, neg, ...(nai ? { nai } : {}) }) : { ...NONE, end, form, link: '', going, neg })
   }
   if (has(f.ta)) {
     const end = at + f.ta.length
