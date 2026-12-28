@@ -60,3 +60,24 @@ describe('効き目の確認(compareStyles)', () => {
     expect(by('piano', '').missing).toEqual(['piano'])
   })
 })
+
+describe('打ち消し', () => {
+  it('「無し」と「有り」が逆になったら、残ったことにしない', () => {
+    for (const [mine, theirs] of [['no drums, soft piano', 'drums, soft piano'], ['drums, soft piano', 'soft piano, no drums']]) {
+      const r = by(mine, theirs)
+      expect(r.kept.map((k) => k.written)).toEqual(['soft piano'])
+      expect([...r.partial, ...r.added], mine).toEqual([])
+      expect(r.missing).toHaveLength(1)
+      expect(r.opposite).toEqual([{ written: r.missing[0], shown: r.missing[0] === 'drums' ? 'no drums' : 'drums' }])
+      expect(r.identical).toBe(false)
+    }
+  })
+
+  it('打ち消し方の言い方が違うだけなら、残ったとみなす', () => {
+    const r = by('no drums', 'without drums')
+    expect(r.kept).toHaveLength(1)
+    expect(r.opposite).toEqual([])
+    // 違う音の話は、反対とは言わない
+    expect(by('soft piano', 'no loud drums').opposite).toEqual([])
+  })
+})

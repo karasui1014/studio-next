@@ -2,6 +2,12 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 import { cn } from '@/core/ui/cn'
 
+/**
+ * 選んだものの文字の色。ダークでは藍色の文字が地に沈んで読みにくいので、白に近い文字にする
+ * （選んだことは枠と地の色で分かる）。琥珀は元の色で十分読めるので、そのまま。
+ */
+const ON_TEXT = 'text-primary [.dark:not(.theme-amber)_&]:text-foreground'
+
 /** この工房の中だけで使う、小さな部品 */
 
 export function ActionButton({ className, tone = 'plain', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -30,7 +36,7 @@ export function Pill({ on = false, className, ...props }: ButtonHTMLAttributes<H
       {...props}
       className={cn(
         'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors disabled:opacity-40',
-        on ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40',
+        on ? `border-primary bg-primary/10 ${ON_TEXT}` : 'border-border hover:border-primary/40',
         className,
       )}
     />
@@ -42,7 +48,7 @@ export function Tag({ children, strong = false }: { children: ReactNode; strong?
     <span
       className={cn(
         'rounded px-1.5 py-0.5 text-[11px]',
-        strong ? 'bg-primary/10 font-semibold text-primary' : 'bg-muted text-muted-foreground',
+        strong ? `bg-primary/10 font-semibold ${ON_TEXT}` : 'bg-muted text-foreground/75',
       )}
     >
       {children}

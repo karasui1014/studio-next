@@ -1,5 +1,7 @@
 import { hasJapanese } from './text'
-import { readBpm } from './userEntries'
+import { fitTips } from './advice'
+import { has, INSTRUMENTS, type Instrument } from './instruments'
+import { readBpm } from './readStyle'
 import { bpmToBand, vocalLabel, type PromptEntry } from './types'
 
 /**
@@ -34,54 +36,6 @@ export interface Swapped {
 
 export const BPM_MIN = 40
 export const BPM_MAX = 220
-
-// ---------- 楽器 ----------
-
-interface Instrument {
-  key: string
-  label: string
-  /** 文の中で、この楽器を指す言い方（飾りの言葉ごと） */
-  find: RegExp
-  /** 置き換えたときに書く言葉 */
-  en: string
-  /** 「piano riff」のように、後ろに言葉が続くときの形 */
-  short: string
-  /** 入れ替え元として出さないもの */
-  targetOnly?: boolean
-}
-
-const words = (mods: string, noun: string) => new RegExp(`\\b(?:(?:${mods})[ ,-]+)*(?:${noun})\\b`, 'gi')
-
-/** 楽器の種類が変わると意味が通らなくなる飾りの言葉。やわらかい・速いなど、どの楽器にも使える言葉は残す */
-const GUITAR_MODS =
-  'jangly,? bright|electric|acoustic|clean|distorted|crunchy|jangly|jangling|fingerpicked|strummed|steel-string|12-string|nylon|palm-muted|' +
-  'muted|double-tracked|wah-wah|wah|filtered|funk|reverb-drenched|reverb|chorus|heavy|single'
-
-const INSTRUMENTS: Instrument[] = [
-  { key: 'epiano', label: 'エレピ', find: /\b(?:electric piano|rhodes(?: piano)?)\b/gi, en: 'electric piano', short: 'electric piano' },
-  { key: 'piano', label: 'ピアノ', find: /(?<!electric )(?<!rhodes )\b(?:(?:grand|felt|honky-tonk|upright) )?piano\b/gi, en: 'grand piano', short: 'piano' },
-  { key: 'guitar', label: 'ギター', find: words(GUITAR_MODS, 'guitars?|power chords'), en: 'electric guitar', short: 'guitar', targetOnly: false },
-  { key: 'agtr', label: 'アコースティックギター', find: /\bacoustic guitars?\b/gi, en: 'acoustic guitar', short: 'acoustic guitar', targetOnly: true },
-  { key: 'strings', label: 'ストリングス', find: /(?<!low )\b(?:(?:orchestral|staccato|disco|pizzicato) )?strings\b/gi, en: 'strings', short: 'string' },
-  { key: 'synth', label: 'シンセ', find: /\b(?:(?:supersaw|saw|plucky|glitchy|analog|arpeggiated|layered|sparkling|square) )*(?:synths?|synthesizers?)\b(?! bass| pads?|[ -]?pop|wave)/gi, en: 'synth', short: 'synth' },
-  { key: 'brass', label: 'ブラス', find: /\b(?:(?:retro|punchy) )?(?:brass(?: section| hits| stabs)?|horns)\b/gi, en: 'brass section', short: 'brass' },
-  { key: 'sax', label: 'サックス', find: /\b(?:live )?(?:saxophone|sax)\b/gi, en: 'saxophone', short: 'saxophone' },
-  { key: 'trumpet', label: 'トランペット', find: /\b(?:muted )?trumpet\b/gi, en: 'trumpet', short: 'trumpet' },
-  { key: 'violin', label: 'バイオリン', find: /\bviolin\b/gi, en: 'solo violin', short: 'violin' },
-  { key: 'flute', label: 'フルート', find: /(?<!shakuhachi )(?<!shinobue )\bflute\b/gi, en: 'flute', short: 'flute' },
-  { key: 'shamisen', label: '三味線', find: /\bshamisen\b/gi, en: 'shamisen', short: 'shamisen' },
-  { key: 'koto', label: '琴', find: /\bkoto\b/gi, en: 'koto', short: 'koto' },
-  { key: 'shakuhachi', label: '尺八', find: /\bshakuhachi(?: flute)?\b/gi, en: 'shakuhachi flute', short: 'shakuhachi' },
-  { key: 'organ', label: 'オルガン', find: /\b(?:(?:hammond|spooky) )?organ\b/gi, en: 'organ', short: 'organ' },
-  { key: 'musicbox', label: 'オルゴール', find: /\bmusic box\b/gi, en: 'music box', short: 'music box' },
-  { key: 'accordion', label: 'アコーディオン', find: /\baccordion\b/gi, en: 'accordion', short: 'accordion' },
-  { key: 'harmonica', label: 'ハーモニカ', find: /\bharmonica\b/gi, en: 'harmonica', short: 'harmonica' },
-  { key: 'ukulele', label: 'ウクレレ', find: /\bukulele\b/gi, en: 'ukulele', short: 'ukulele' },
-  { key: 'marimba', label: 'マリンバ', find: /\bmarimba\b/gi, en: 'marimba', short: 'marimba' },
-  { key: 'banjo', label: 'バンジョー', find: /\bbanjo\b/gi, en: 'banjo', short: 'banjo' },
-]
-
-const has = (re: RegExp, text: string) => new RegExp(re.source, 'i').test(text)
 
 /** 札の「エレキギター」などは、本文では同じ guitar。見本の呼び名に合わせて出す */
 function sourceLabel(instrument: Instrument, entry: PromptEntry): string {
@@ -121,21 +75,59 @@ export function swapTargets(entry: PromptEntry): { key: string; label: string }[
 /** 後ろに続くと、楽器の名前を短い形にしたほうが自然な言葉 */
 const FOLLOWERS =
   'riffs?|arpeggios?|loops?|melody|melodies|melodic|hook|chords?|solo|leads?|licks?|lines?|accents|texture|groove|rhythm|stabs?|' +
-  'hits?|swells?|duel|noise|layer|samples|bubble|skank|theme|only|enters|returns|alone|fades?|joins|ballad'
+  'hits?|swells?|duel|noise|notes?|layer|samples|bubble|skank|theme|ballad|fanfare|ending|riser'
 
+/** 楽器が主語になる動き。[Pre-Chorus: strings rise] の rise など */
+const VERBS = [
+  'answer', 'appear', 'build', 'carry', 'climb', 'crash', 'cut', 'dance', 'dissolve', 'drift', 'drop', 'enter', 'fade', 'fill', 'float',
+  'hold', 'join', 'keep', 'laugh', 'open', 'play', 'pulse', 'return', 'ride', 'ring', 'rise', 'roll', 'shimmer', 'sit', 'slow', 'soar', 'speed', 'start',
+  'sweep', 'swell', 'tiptoe', 'wander', 'weave',
+]
+const withS = (verb: string) => (/[^aeiou]y$/.test(verb) ? `${verb.slice(0, -1)}ies` : /(?:sh|ch|s|x)$/.test(verb) ? `${verb}es` : `${verb}s`)
+const PLAIN = new Map(VERBS.map((v) => [withS(v), v]))
+const THEN_VERB = new RegExp(`^((?: \\w+ly| that)? )(${[...VERBS, ...PLAIN.keys()].join('|')})\\b(?!-)`)
+
+/** 置き換えた所の目印。動詞や a を前後に合わせたあと、必ず外す */
+const [ONE, MANY, END] = ['\uE001', '\uE002', '\uE003']
+
+/**
+ * 楽器の名前を置き換える。
+ * 「strings rise」を「grand piano rise」のままにしないよう、すぐ後ろの動詞と、前の a / an も合わせて直す。
+ */
 function replaceInstrument(text: string, from: Instrument, to: Instrument): string {
-  return text.replace(from.find, (match, ...rest) => {
+  const plural = (word: string) => /s$/i.test(word) && !/^(?:brass|rhodes)$/i.test(word)
+  const marked = text.replace(from.find, (match, ...rest) => {
     const offset = rest.find((v): v is number => typeof v === 'number')!
     const after = text.slice(offset + match.length)
     const shortForm = new RegExp(`^ (?:${FOLLOWERS})\\b`, 'i').test(after)
-    const word = shortForm ? to.short : to.en
+      // [Outro: piano fade] のように、ひと言だけの動きは「〜の消えかた」という名詞なので短い形
+      || (!plural(match) && /^ (?:fades?|enters|returns|joins|only|alone)\b/.test(after) && to.key !== 'strings')
+    let word = shortForm ? to.short : to.en
     // 「solo piano」を「solo solo violin」にしない
-    if (word.startsWith('solo ') && /\bsolo $/i.test(text.slice(0, offset))) return word.slice(5)
+    if (word.startsWith('solo ') && /\bsolo $/i.test(text.slice(0, offset))) word = word.slice(5)
     // [Guitar Solo] のような見出しは、頭を大文字のままにする
-    if (/^[A-Z]/.test(match) && !/^(?:Rhodes|Hammond)/.test(match)) return capitalize(word)
-    if (/^(?:Rhodes|Hammond)/.test(match) && /(?:^|[.\n[] ?)$/.test(text.slice(0, offset))) return capitalize(word)
-    return word
+    const properName = /^(?:Rhodes|Hammond)/.test(match)
+    if (/^[A-Z]/.test(match) && (!properName || /(?:^|[.\n[] ?)$/.test(text.slice(0, offset)))) word = capitalize(word)
+    if (shortForm) return word
+    return `${plural(match) ? MANY : ONE}${word}${END}`
   })
+  const toMany = plural(to.en)
+  return marked
+    .replace(new RegExp(`([${ONE}${MANY}])([^${END}]*)${END}([^${ONE}${MANY}]*)`, 'g'), (_m, kind: string, word: string, after: string, at: number) => {
+      // 「piano and strings enter」のように並んでいるときは、主語が2つなので動詞はそのまま
+      const listed = /\band (?:an? |the )?(?:\w+ )?$/.test(marked.slice(0, at))
+      const agreed = after.replace(THEN_VERB, (whole, gap: string, verb: string) => {
+        if (kind === MANY && !toMany && !listed && !PLAIN.has(verb)) return `${gap}${withS(verb)}`
+        if (kind === ONE && toMany && PLAIN.has(verb)) return `${gap}${PLAIN.get(verb)}`
+        return whole
+      })
+      return `${toMany ? MANY : ONE}${word}${END}${agreed}`
+    })
+    // 「a strings」とは言わないので、a を外す
+    .replace(new RegExp(`\\b([Aa])n? ((?:[\\w-]+,? ){0,2})${MANY}`, 'g'), (_m, a: string, mods: string) =>
+      (a === 'A' ? `${capitalize(mods)}${mods ? '' : MANY + END}` : mods))
+    .replace(new RegExp(`${MANY}${END}([a-z])`, 'g'), (_m, c: string) => c.toUpperCase())
+    .replace(new RegExp(`[${ONE}${MANY}${END}]`, 'g'), '')
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -193,22 +185,24 @@ function swapBpm(entry: PromptEntry, bpm: number, notes: string[]): PromptEntry 
     prompt = list.join(', ')
   }
 
+  const styleLong = entry.styleLong && fixArticle(withNumber(entry.styleLong))
   const gap = BAND_ORDER.indexOf(to) - BAND_ORDER.indexOf(from ?? to)
-  const text = `${prompt}\n${entry.styleLong ?? ''}\n${entry.lyricTemplate ?? ''}`
-  const leftover = (re: RegExp) => [...new Set([...text.matchAll(re)].map((m) => m[0].toLowerCase()))].slice(0, 4)
+  const text = `${prompt}\n${styleLong ?? ''}\n${entry.lyricTemplate ?? ''}`
+  const leftover = (re: RegExp) => [...new Set([...text.matchAll(re)].map((m) => m[0].toLowerCase()))].slice(0, 5)
+  // 速さの数字だけ変えても、勢いを表す言葉はそのまま残る。どれを消すかは好みなので、名前を挙げて任せる
   if (gap <= -2) {
-    const fast = leftover(/\b(?:blazing fast|double-time|high[- ]energy|racing|rapid(?:-fire)?|fast)\b/gi)
+    const fast = leftover(/\b(?:blazing fast|double-time|high[- ]energy|energetic|driving|racing|frantic|rapid(?:-fire)?|fast|upbeat)\b/gi)
     if (fast.length) notes.push(`速い曲向けの言葉（${fast.join('、')}）が残っています。遅くしたのに落ち着かないときは、自分用に保存してから消してください。`)
   }
   if (gap >= 2) {
-    const slow = leftover(/\b(?:half-time|unhurried|laid-back|slowly|slow|gentle|calm)\b/gi).filter((w) => w !== 'gentle')
+    const slow = leftover(/\b(?:half-time|unhurried|laid-back|slowly|slow|mid-tempo|calm|sleepy|ballad)\b/gi)
     if (slow.length) notes.push(`ゆっくりした曲向けの言葉（${slow.join('、')}）が残っています。速くしたのに勢いが出ないときは、自分用に保存してから消してください。`)
   }
 
   return {
     ...entry,
     prompt,
-    styleLong: entry.styleLong && fixArticle(withNumber(entry.styleLong)),
+    styleLong,
     exclude: dropFrom(entry.exclude, to === 'slow' || to === 'mid' ? /^slow (?:tempo|ballad|build)$/i : /^fast (?:tempo|drums)$/i),
     bpm: to,
     bpmNumber: bpm,
@@ -230,14 +224,29 @@ const VOCAL_WORD =
 /** vocal chops のような「声を使った音」は、歌い手のことではない */
 const SINGER = /\b(?:(?:lead|group|backing) )?(?:vocals?|voice|singer|vocalist|rapper|rap flow|rap)\b(?!\s+(?:chops?|pieces|ad-libs|hook|harmon)|-)/i
 
-function setGender(text: string, gender: 'female' | 'male', sentence: boolean): string {
-  const [boy, girl] = gender === 'male' ? ['boy', 'girl'] : ['girl', 'boy']
-  const pairs: [RegExp, string][] = gender === 'male'
-    ? [[/\bfemale\b/g, 'male'], [/\bsoprano\b/g, 'tenor'], [/\bshe\b/g, 'he']]
-    : [[/\bmale\b/g, 'female'], [/\btenor\b/g, 'soprano'], [/\bhe\b/g, 'she']]
-  let next = text.replace(new RegExp(`\\b${girl} group\\b`, 'g'), `${boy} group`)
-  for (const [re, word] of pairs) next = next.replace(re, word)
-  if (new RegExp(`\\b${gender}\\b|\\b${boy} group\\b`).test(next)) return next
+type Gender = 'female' | 'male'
+
+/** 男女で形の変わる言葉。[女性, 男性] */
+const GENDER_WORDS: [string, string][] = [
+  ['girl group', 'boy group'], ['female', 'male'], ['soprano', 'tenor'], ['woman', 'man'], ['women', 'men'], ['she', 'he'],
+  ['her voice', 'his voice'],
+]
+
+/** 声の性別を表す言葉だけを入れ替える。書いていないものは足さない（歌詞の骨組みにも使う） */
+export function swapGenderWords(text: string, gender: Gender): string {
+  let next = text.replace(/\b(?:male and female|female and male)(?: duet)?\b/gi, gender)
+  for (const [girl, boy] of GENDER_WORDS) {
+    const [from, to] = gender === 'male' ? [girl, boy] : [boy, girl]
+    // tenor sax のような、楽器の名前は変えない
+    next = next.replace(new RegExp(`\\b${from}\\b(?! sax)`, 'gi'), (m) => (/^[A-Z]/.test(m) ? capitalize(to) : to))
+  }
+  return next
+}
+
+/** スタイルの文を、その性別の声にする。性別が書いていなければ書き足す */
+export function setGender(text: string, gender: Gender, sentence = isSentence(text)): string {
+  const next = swapGenderWords(text, gender)
+  if (new RegExp(`\\b${gender}\\b|\\b${gender === 'male' ? 'boy' : 'girl'} group\\b`, 'i').test(next)) return next
   // 声の性別が書いていない見本（文章版に多い）には、歌い手の言葉の前に書き足す
   if (SINGER.test(next)) return next.replace(SINGER, (m) => `${gender} ${m}`)
   return sentence ? `${next.trimEnd()} ${capitalize(gender)} lead vocal.` : `${next}, ${gender} vocals`
@@ -246,13 +255,13 @@ function setGender(text: string, gender: 'female' | 'male', sentence: boolean): 
 function toDuet(text: string, sentence: boolean): string {
   if (sentence) {
     const plain = text
-      .replace(/\b(?:fe)?male /g, '')
+      .replace(/\b(?:fe)?male /gi, '')
       .replace(/\b(?:girl|boy) group\b/g, 'mixed group')
       .replace(/\bhe never shouts\b/g, 'they never shout')
     return `${fixArticle(plain).trimEnd()} Male and female singers trade lines and sing together in the chorus.`
   }
   let first = true
-  const next = text.replace(/\b(?:fe)?male\b( (?:lead |group )?)?(vocals?\b(?! chops))?/g, (_m, mid = '', noun?: string) => {
+  const next = text.replace(/\b(?:fe)?male\b( (?:lead |group )?)?(vocals?\b(?! chops))?/gi, (_m, mid = '', noun?: string) => {
     if (!first) return `${mid}${noun ?? ''}`.trim()
     first = false
     if (!noun) return `male and female${mid}`
@@ -364,6 +373,9 @@ function swapVoice(entry: PromptEntry, voice: SwapVoice, notes: string[]): Promp
     ...entry,
     prompt: setGender(entry.prompt, voice, false),
     styleLong: entry.styleLong && setGender(entry.styleLong, voice, true),
+    // 骨組みの soaring soprano などが残ると、スタイルと打ち消し合う
+    lyricTemplate: entry.lyricTemplate && swapGenderWords(entry.lyricTemplate, voice),
+    exclude: dropFrom(entry.exclude, new RegExp(`^${voice} (?:vocals?|voices?)$`, 'i')),
     vocal: mixed ? 'mixed' : voice,
     settings: mixed ? settings : { ...settings, vocalGender: voice },
   }
@@ -392,7 +404,7 @@ function swapInstrument(entry: PromptEntry, fromKey: string | null, toKey: strin
   const label = to.key === 'guitar' ? 'エレキギター' : to.label
 
   if (!from) {
-    const melody = `${capitalize(to.en)} carries the main melody.`
+    const melody = `${capitalize(to.en)} ${to.key === 'strings' ? 'carry' : 'carries'} the main melody.`
     const list = chunks(entry.prompt)
     // 飾りより前、ジャンル・雰囲気・BPM の後ろに入れる
     const at = Math.min(list.length, Math.max(1, list.findIndex((c) => /BPM/.test(c)) + 1))
@@ -449,6 +461,7 @@ export function applySwap(entry: PromptEntry, swap: Swap): Swapped {
     next = swapBpm(next, Math.round(swap.bpm), notes)
     changes.push(`${Math.round(swap.bpm)} BPM`)
   }
+  if (changes.length > 0) next = { ...next, ...fitTips(next, entry) }
   return { entry: next, changes, notes }
 }
 

@@ -7,7 +7,7 @@ import { recordActivity } from '@/core/storage/activity'
 import { useDraft } from '@/core/storage/draft'
 import { useSongs, type Song } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
-import { CheckedAt, ToolHeader, useReveal } from '../ui'
+import { CheckedAt, CopyButton, ToolHeader, useReveal } from '../ui'
 import { CompareView } from './CompareView'
 import { EntryEditor } from './EntryEditor'
 import { FilterPanel } from './FilterPanel'
@@ -16,10 +16,11 @@ import { STORAGE_KEYS } from './lib/deps'
 import { promptDexRepository as repository } from './lib/repository'
 import { filterAndSort } from './lib/search'
 import { describeSwap } from './lib/swap'
+import { rememberSwap } from './lib/swapMemory'
 import { COMMON_TIPS } from './lib/tips'
 import { createEmptyFilters, type PromptEntry, type PromptFilters } from './lib/types'
 import {
-  applyForm, createEntryForm, entryFromForm, formFromEntry, formFromSample, type EntryForm,
+  applyForm, changeForm, createEntryForm, entryFromForm, formFromEntry, formFromSample, readForm, type EntryForm,
 } from './lib/userEntries'
 import { ActionButton, Fold, Pill } from './parts'
 import { PromptCard, type CardActions } from './PromptCard'
@@ -43,12 +44,14 @@ interface Draft {
   editingId: string | null
   /** 写した元の id。気分や設定を引き継ぐために持つ */
   baseId: string | null
+  /** 「声」の欄を自分で選んだか。選んだあとは、スタイルの文に合わせて勝手に変えない */
+  voicePicked: boolean
   written: string
   shown: string
 }
 
 const createDraft = (): Draft => ({
-  form: createEntryForm(), start: createEntryForm(), editingId: null, baseId: null, written: '', shown: '',
+  form: createEntryForm(), start: createEntryForm(), editingId: null, baseId: null, voicePicked: false, written: '', shown: '',
 })
 
 /** これから開く入力欄 */
@@ -76,6 +79,7 @@ export function PromptDexPage() {
   const { state, update, songId } = useDexState()
   const { filters, sort, view } = state
   const [entries, setEntries] = useState<PromptEntry[]>(load)
+  const [unreadable, setUnreadable] = useState<string[]>(() => repository.getUnreadable())
   const [favorites, setFavorites] = useState<string[]>(() => repository.getFavorites())
   const { value: draft, setValue: setDraft } = useDraft('prompt-dex', createDraft)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -91,14 +95,16 @@ export function PromptDexPage() {
   const { songs } = useSongs()
   const song = songs.find((s) => s.id === songId) ?? null
 
-  const form = useMemo(() => ({ ...createEntryForm(), ...draft.form }), [draft.form])
-  const touched = JSON.stringify(form) !== JSON.stringify({ ...createEntryForm(), ...draft.start })
+  const form = useMemo(() => readForm(draft.form), [draft.form])
+  const start = useMemo(() => readForm(draft.start), [draft.start])
+  const touched = JSON.stringify(form) !== JSON.stringify(start)
 
   // 別のタブやデータ管理の画面で中身が変わったら、読み直す
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== null && e.key !== STORAGE_KEYS.promptDexUser && e.key !== STORAGE_KEYS.promptDexFavorites) return
       setEntries(load())
+      setUnreadable(repository.getUnreadable())
       setFavorites(repository.getFavorites())
     }
     window.addEventListener('storage', onStorage)
@@ -158,7 +164,7 @@ export function PromptDexPage() {
 
   const openEditor = (target: Target) => {
     setAsking(null)
-    setDraft((prev) => ({ ...prev, ...target, start: target.form }))
+    setDraft((prev) => ({ ...prev, ...target, start: target.form, voicePicked: false }))
     setEditorOpen(true)
     update({ view: 'find' })
     revealEditor()
@@ -188,7 +194,7 @@ export function PromptDexPage() {
   }
 
   const clearEditor = () => {
-    setDraft((prev) => ({ ...prev, form: createEntryForm(), start: createEntryForm(), editingId: null, baseId: null }))
+    setDraft((prev) => ({ ...prev, form: createEntryForm(), start: createEntryForm(), editingId: null, baseId: null, voicePicked: false }))
     setEditorOpen(false)
     setAsking(null)
   }
@@ -230,7 +236,10 @@ export function PromptDexPage() {
     },
     onSaveSwap: (entry, swapped) => {
       const saved = entryFromForm({ ...formFromEntry(swapped.entry), ...describeSwap(entry, swapped) }, swapped.entry)
-      if (store(saved, '自分用に保存しました。題名やメモは「編集する」で直せます。')) show(saved.id)
+      if (!store(saved, '自分用に保存しました。題名やメモは「編集する」で直せます。')) return
+      // 保存できたら、もとの見本は差し替える前の姿に戻しておく
+      rememberSwap(entry.id, {})
+      show(saved.id)
     },
     onCompare: (style) => {
       setDraft((prev) => ({ ...prev, written: style }))
@@ -277,6 +286,8 @@ export function PromptDexPage() {
         </div>
       ) : (
         <div className="mt-3">
+          {unreadable.length > 0 && <UnreadableNotice texts={unreadable} />}
+
           {song && (
             <SongBand song={song} entries={entries} onSearch={(keyword) => changeFilters({ ...createEmptyFilters(), keyword })} />
           )}
@@ -340,7 +351,10 @@ export function PromptDexPage() {
                 editing={draft.editingId !== null}
                 touched={touched}
                 genres={genres}
-                onChange={(patch) => setDraft((prev) => ({ ...prev, form: { ...form, ...prev.form, ...patch } }))}
+                onChange={(patch) => setDraft((prev) => {
+                  const voicePicked = prev.voicePicked || patch.vocal !== undefined
+                  return { ...prev, voicePicked, form: changeForm(readForm(prev.form), patch, readForm(prev.start), voicePicked) }
+                })}
                 onSave={saveEditor}
                 onClose={() => (touched ? setEditorOpen(false) : clearEditor())}
                 onDiscard={clearEditor}
@@ -413,6 +427,59 @@ export function PromptDexPage() {
           </button>
         </div>
       )}
+    </div>
+  )
+}
+
+/** 知らせを閉じたときの、控えの数。次に別のデータが壊れたら、また知らせる */
+const SEEN_KEY = 'studio-next:prompt-dex:unreadable-seen'
+
+function readSeen(): number {
+  try {
+    return Number(localStorage.getItem(SEEN_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * 自分用の保存データが壊れていて読めなかったとき。
+ * 黙って「自分用（0）」と出すと、消えたように見える。消していないことと、取り出し方を伝える。
+ */
+function UnreadableNotice({ texts }: { texts: string[] }) {
+  const [seen, setSeen] = useState(readSeen)
+  const text = texts.join('\n\n')
+  if (texts.length <= seen) return null
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'プロンプト工房_読めなかった自分用データ.txt'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const close = () => {
+    try {
+      localStorage.setItem(SEEN_KEY, String(texts.length))
+    } catch {
+      /* 覚えられなければ、次に開いたときにまた出る */
+    }
+    setSeen(texts.length)
+  }
+
+  return (
+    <div role="alert" className="mb-2.5 rounded-xl border border-destructive/60 bg-card p-3.5 text-[13px] leading-relaxed">
+      <p className="font-bold">前に貯めた自分用のデータを、読めませんでした</p>
+      <p className="mt-1">
+        データの形が壊れているようです。消してはいません。中身は文字のまま取り出せるので、ファイルに残しておくと安心です。
+        新しい自分用は、このまま足せます。
+      </p>
+      <div className="mt-2 flex flex-wrap items-start gap-2">
+        <ActionButton tone="primary" onClick={download}>ファイルに書き出す</ActionButton>
+        <CopyButton text={text} label="中身をコピー" />
+        <ActionButton onClick={close}>この知らせを閉じる</ActionButton>
+      </div>
     </div>
   )
 }

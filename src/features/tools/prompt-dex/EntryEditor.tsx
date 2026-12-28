@@ -3,8 +3,13 @@ import { useState } from 'react'
 import { SUNO_LIMITS } from '@/core/facts/suno'
 import { Field, inputClass } from '../ui'
 import { VOCAL_OPTIONS, vocalLabel } from './lib/types'
-import { readBpm, readVocal, validateForm, type EntryForm } from './lib/userEntries'
+import { readBpm, readVocal } from './lib/readStyle'
+import { setGender, swapGenderWords } from './lib/swap'
+import { validateForm, voiceGaps, type EntryForm } from './lib/userEntries'
 import { ActionButton, Fold } from './parts'
+
+/** 「女性の声」「男性の声」「歌なし」。札の「女性ボーカル」より、文の中で読みやすい言い方 */
+const VOICE_WORDS: Record<string, string> = { female: '女性の声', male: '男性の声', instrumental: '歌なし' }
 
 const textClass = `${inputClass} text-[16px] sm:text-[14px]`
 
@@ -29,6 +34,8 @@ export function EntryEditor({
   const errors = tried ? validateForm(form) : {}
   const read = [form.vocal ? '' : vocalLabel(readVocal(form.prompt)), readBpm(form.prompt) ? `${readBpm(form.prompt)} BPM` : '']
     .filter(Boolean)
+  const gaps = voiceGaps(form)
+  const chosen = form.vocal || readVocal(form.prompt)
   const long = form.prompt.length > SUNO_LIMITS.style || form.styleLong.length > SUNO_LIMITS.style
 
   const area = (key: 'prompt' | 'styleLong' | 'exclude' | 'lyricTemplate' | 'memo', rows: number, placeholder?: string) => (
@@ -82,6 +89,17 @@ export function EntryEditor({
         </Field>
       </div>
 
+      {gaps.prompt && (
+        <div role="status" className="rounded-lg bg-muted p-3 text-[12.5px] leading-relaxed">
+          <p>
+            {`スタイルには「${VOICE_WORDS[gaps.prompt]}」と書いてありますが、「声」の欄は「${VOICE_WORDS[form.vocal]}」です。このままだと、Suno に入れる設定が食い違います。`}
+          </p>
+          <ActionButton className="mt-2 bg-card" onClick={() => onChange({ vocal: gaps.prompt })}>
+            {`「声」を${VOICE_WORDS[gaps.prompt]}にする`}
+          </ActionButton>
+        </div>
+      )}
+
       <Field label="メモ" hint="聴いた感想や、使った曲など">{area('memo', 2)}</Field>
 
       <Fold title="文章で書く版・入れたくない音・歌詞の骨組み" open={more}>
@@ -91,6 +109,25 @@ export function EntryEditor({
           <Field label="歌詞の骨組み" hint="[Verse] などの区切り">{area('lyricTemplate', 6)}</Field>
         </div>
       </Fold>
+
+      {gaps.others.length > 0 && (
+        <div role="status" className="rounded-lg bg-muted p-3 text-[12.5px] leading-relaxed">
+          <p>
+            {`${gaps.others.map((k) => (k === 'styleLong' ? '「文章で書く版」' : '「歌詞の骨組み」')).join('と')}には、「${VOICE_WORDS[chosen]}」と合わない言葉が残っています。使うなら、こちらも直してください。`}
+          </p>
+          {(chosen === 'female' || chosen === 'male') && readVocal(form.styleLong) !== 'instrumental' && (
+            <ActionButton
+              className="mt-2 bg-card"
+              onClick={() => onChange({
+                styleLong: gaps.others.includes('styleLong') ? setGender(form.styleLong, chosen) : form.styleLong,
+                lyricTemplate: swapGenderWords(form.lyricTemplate, chosen),
+              })}
+            >
+              {`まとめて${VOICE_WORDS[chosen]}に直す`}
+            </ActionButton>
+          )}
+        </div>
+      )}
 
       {long && (
         <p className="text-[12px] text-amber-600 dark:text-amber-400">

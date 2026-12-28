@@ -95,7 +95,15 @@ export function CompareView({
                   ))}
                 </Group>
                 <Group title="見当たらない" count={result.missing.length}>
-                  {result.missing.map((m) => <li key={m} className="font-semibold">{m}</li>)}
+                  {result.missing.map((m) => {
+                    const other = result.opposite.find((o) => o.written === m)
+                    return (
+                      <li key={m}>
+                        <span className="font-semibold">{m}</span>
+                        {other && <Sub>{`曲ページ：${other.shown}。反対の意味になっています`}</Sub>}
+                      </li>
+                    )
+                  })}
                 </Group>
                 <Group title="Suno が足した" count={result.added.length}>
                   {result.added.map((m) => <li key={m} className="font-semibold">{m}</li>)}

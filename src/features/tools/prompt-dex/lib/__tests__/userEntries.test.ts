@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BUILTIN_PROMPTS } from '../data'
 import { STORAGE_KEYS } from '../deps'
+import { readBpm, readVocal } from '../readStyle'
 import { promptDexRepository as repo } from '../repository'
 import { applySwap, describeSwap } from '../swap'
 import {
-  applyForm, createEntryForm, entryFromForm, formFromEntry, formFromSample, isFormEmpty, readBpm, readVocal, validateForm,
+  applyForm, changeForm, createEntryForm, entryFromForm, formFromEntry, formFromSample, isFormEmpty, readForm, validateForm, voiceGaps,
 } from '../userEntries'
 
 const NOW = new Date('2026-12-28T03:00:00Z')
@@ -52,9 +53,66 @@ describe('入力から自分用プロンプトを作る', () => {
     expect(saved.prompt).toBe(swapped.entry.prompt)
   })
 
+  it('写しただけなら、助言は1つも減らない', () => {
+    for (const e of BUILTIN_PROMPTS) {
+      expect(entryFromForm(formFromSample(e), e, NOW), e.id)
+        .toMatchObject({ successPoints: e.successPoints, failurePoints: e.failurePoints, adjustments: e.adjustments })
+    }
+  })
+
   it('空の入力かどうかが分かる', () => {
     expect(isFormEmpty(createEntryForm())).toBe(true)
     expect(isFormEmpty({ ...createEntryForm(), memo: 'a' })).toBe(false)
+  })
+})
+
+describe('スタイルを書き直したときの声', () => {
+  const sample = BUILTIN_PROMPTS.find((e) => e.id === 'bp-citypop')!
+  const start = formFromSample(sample)
+  const type = (texts: string[], from = start, picked = false) =>
+    texts.reduce((form, prompt) => changeForm(form, { prompt }, start, picked), from)
+
+  it('female を male に直すと、声の欄と Vocal Gender も男性になる', () => {
+    // 1文字ずつ消して打つ途中では、いったんどちらの声でもなくなる
+    const form = type(['female', 'emale', 'male'].map((w) => sample.prompt.replace('female', w)))
+    expect(form.vocal).toBe('male')
+    const saved = entryFromForm(form, sample, NOW)
+    expect(saved).toMatchObject({ vocal: 'male', settings: { vocalGender: 'male' } })
+    expect(voiceGaps(form)).toEqual({ others: ['styleLong'] })
+    // 直したあとで元に戻せば、声も戻る
+    expect(type([sample.prompt], form).vocal).toBe('female')
+  })
+
+  it('保存してある自分用を直すときも同じ', () => {
+    const old = { ...entryFromForm(form({ vocal: 'female' }), undefined, NOW), id: 'u-old' }
+    const open = formFromEntry(old)
+    expect(applyForm(old, changeForm(open, { prompt: 'city pop, 104 BPM, soft male vocal' }, open, false), NOW).vocal).toBe('male')
+  })
+
+  it('自分で選んだ声は勝手に変えず、食い違いを知らせる', () => {
+    const picked = changeForm(start, { vocal: 'female' }, start, true)
+    const form = type([sample.prompt.replace('female', 'male')], picked, true)
+    expect(form.vocal).toBe('female')
+    expect(voiceGaps(form).prompt).toBe('male')
+  })
+
+  it('声と関係ない直しでは、何も変えず、何も言わない', () => {
+    for (const e of BUILTIN_PROMPTS) {
+      const open = formFromSample(e)
+      const next = changeForm(open, { prompt: `${e.prompt}, tight groove` }, open, false)
+      expect(next.vocal, e.id).toBe(open.vocal)
+      expect(voiceGaps(next), e.id).toEqual({ others: [] })
+    }
+  })
+})
+
+describe('書きかけを読み戻す', () => {
+  it('文字でない欄は空にし、残りは生かす', () => {
+    const broken = readForm({ title: 5, prompt: null, memo: '残す', vocal: 'robot', extra: 1 })
+    expect(broken).toEqual({ ...createEntryForm(), memo: '残す' })
+    for (const x of [null, undefined, 'x', 3, []]) expect(readForm(x)).toEqual(createEntryForm())
+    const full = formFromSample(BUILTIN_PROMPTS[0])
+    expect(readForm(full)).toEqual(full)
   })
 })
 
@@ -112,6 +170,34 @@ describe('保存', () => {
     expect(repo.putUserEntry(entryFromForm(form(), undefined, NOW))).toBe(true)
     expect(repo.getUserEntries()).toHaveLength(1)
     expect([...store.values()]).toContain('{こわれ')
+  })
+
+  it('2回壊れても、前の控えは消えない。読めなかったことが分かる', () => {
+    expect(repo.getUnreadable()).toEqual([])
+    store.set(KEY, '{1回目')
+    expect(repo.getUnreadable()).toEqual(['{1回目'])
+    repo.putUserEntry(entryFromForm(form(), undefined, NOW))
+    store.set(KEY, '{2回目')
+    repo.putUserEntry(entryFromForm(form(), undefined, NOW))
+    store.set(KEY, '{2回目')
+    repo.putUserEntry(entryFromForm(form(), undefined, NOW))
+    expect(repo.getUnreadable()).toEqual(['{1回目', '{2回目'])
+    expect(repo.getUserEntries()).toHaveLength(1)
+  })
+
+  it('同じ id が2つあっても、消して元に戻したとき、もう片方は消えない', () => {
+    const item = (title: string, over = {}) => ({ id: 'same', title, prompt: 'lo-fi', ...over })
+    store.set(KEY, JSON.stringify([item('A'), item('B'), item('C', { id: 'same~2' }), item('組み込み扱い', { id: 'bp-citypop', source: 'builtin' })]))
+    const all = repo.getUserEntries()
+    expect(new Set(all.map((e) => e.id)).size).toBe(4)
+    expect(all.every((e) => e.source !== 'builtin' && e.id !== 'bp-citypop')).toBe(true)
+    const titles = () => repo.getUserEntries().map((e) => e.title).sort()
+    for (const e of all) {
+      repo.removeUserEntry(e.id)
+      expect(titles()).not.toContain(e.title)
+      repo.putUserEntry(e)
+      expect(titles(), e.title).toEqual(['A', 'B', 'C', '組み込み扱い'])
+    }
   })
 
   it('保存できなかったら false を返し、前の中身は残る', () => {

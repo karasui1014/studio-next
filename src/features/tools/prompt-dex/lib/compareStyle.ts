@@ -30,6 +30,8 @@ export interface StyleComparison {
   partial: PartialPhrase[]
   /** 見当たらない句 */
   missing: string[]
+  /** 見当たらない句のうち、「無し」と「有り」が逆になって出ているもの */
+  opposite: { written: string; shown: string }[]
   /** Suno が足した句 */
   added: string[]
   /** 書いた文が、そのままの並びで残っている */
@@ -80,10 +82,22 @@ function stem(word: string): string {
 
 interface Token { raw: string; key: string }
 
+/** 打ち消しの言葉。「no drums」の drums は、「drums」とは反対の意味になる */
+const NEGATIVE = new Set(['no', 'without', 'non', 'zero'])
+const NOT = '!'
+const flip = (key: string) => (key.startsWith(NOT) ? key.slice(1) : NOT + key)
+
+const wordsOf = (text: string): string[] =>
+  (normalizeText(text).match(/[a-z0-9#'&]+|[ぁ-ゖァ-ヺー一-龠々]+/g) ?? []).filter((w) => !SKIP.has(w))
+
 function tokensOf(phrase: string): Token[] {
-  return (normalizeText(phrase).match(/[a-z0-9#'&]+|[ぁ-ゖァ-ヺー一-龠々]+/g) ?? [])
-    .filter((w) => !SKIP.has(w))
-    .map((raw) => ({ raw, key: stem(raw) }))
+  const words = wordsOf(phrase)
+  // 打ち消しは、句の終わりまでかかるとみなす。言葉そのものに印を付けて、有り・無しを取り違えないようにする
+  const at = words.findIndex((w) => NEGATIVE.has(w))
+  if (at < 0 || at === words.length - 1) return words.map((raw) => ({ raw, key: stem(raw) }))
+  return words
+    .map((raw, i) => (i > at ? { raw: `no ${raw}`, key: NOT + stem(raw) } : { raw, key: stem(raw) }))
+    .filter((_, i) => i !== at)
 }
 
 /** 句に分ける。カンマ・改行・読点・文の切れ目・and／with で切る */
@@ -132,6 +146,15 @@ const splitHits = (tokens: Token[], hit: boolean[]) => ({
   missing: tokens.filter((_, i) => !hit[i]).map((t) => t.raw),
 })
 
+/** 片方で「無し」と書いてある言葉が、もう片方では全部「有り」になっている */
+function isOpposite(a: Token[], b: Token[]): boolean {
+  const denied = (x: Token[], y: Token[]) => {
+    const no = x.filter((t) => t.key.startsWith(NOT))
+    return no.length > 0 && no.every((t) => y.some((o) => o.key === flip(t.key)))
+  }
+  return denied(a, b) || denied(b, a)
+}
+
 /** 言葉そのものは同じ種類でも、それだけでは「残った」と言えないもの */
 const WEAK = new Set(['bpm', 'music', 'song', 'style', 'sound', 'production', 'mix', 'feel', 'vibe', 'pop', 'track', 'tempo'])
 
@@ -144,8 +167,8 @@ export function compareStyles(written: string, shown: string): StyleComparison {
     return { text, tokens, keys: keySet(tokens), used: false }
   })
   const result: StyleComparison = {
-    kept: [], partial: [], missing: [], added: [],
-    identical: tokensOf(written).map((t) => t.raw).join(' ') === tokensOf(shown).map((t) => t.raw).join(' '),
+    kept: [], partial: [], missing: [], opposite: [], added: [],
+    identical: wordsOf(written).join(' ') === wordsOf(shown).join(' '),
     languageGap: mine.length > 0 && theirs.length > 0 && hasJapanese(written) !== hasJapanese(shown),
   }
 
@@ -217,6 +240,12 @@ export function compareStyles(written: string, shown: string): StyleComparison {
       })
     } else {
       result.missing.push(phrase)
+      // 「no drums」と書いて「drums」が出ている（またはその逆）なら、ただ無いのとは違うので知らせる
+      const against = theirs.find((s) => isOpposite(tokens, s.tokens))
+      if (against) {
+        against.used = true
+        result.opposite.push({ written: phrase, shown: against.text })
+      }
     }
   }
 

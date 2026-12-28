@@ -167,7 +167,7 @@ export const JPOP_PROMPTS: PromptEntry[] = [
       '海の開放感を足すなら sparkling synth を steel drums に変える',
     ],
     tags: ['夏', 'サビ映え', 'バンド', '季節'],
-    keywords: ['青春', '海', '花火', '放課後', '夏休み', '夕暮れ', '学校', '部活', 'サマー'],
+    keywords: ['青春', '海', '花火', '放課後', '夏休み', '夏の恋', '夕暮れ', '学校', '部活', 'サマー'],
   }),
   revised('bp-shorts-hook', {
     title: 'Shorts向けフック先行ポップ',

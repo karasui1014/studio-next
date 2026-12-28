@@ -5,7 +5,7 @@ import {
   PROMPT_DEX_SCHEMA_VERSION,
   type PromptEntry,
 } from './types'
-import { dropEntry, fillFromPrompt, putEntry } from './userEntries'
+import { dropEntry, fillFromPrompt, putEntry, separateIds } from './userEntries'
 
 /**
  * データ取得層の抽象。
@@ -19,6 +19,8 @@ export interface PromptDexRepository {
   /** 足す・書き換える。保存できたら true。できなかったら false（画面で必ず知らせる） */
   putUserEntry(entry: PromptEntry): boolean
   removeUserEntry(id: string): boolean
+  /** 壊れていて読めなかった自分用のデータ（そのままの文字）。無ければ空 */
+  getUnreadable(): string[]
   getFavorites(): string[]
   saveFavorites(ids: string[]): boolean
 }
@@ -32,14 +34,30 @@ export function migrateFavoriteIds(ids: string[]): string[] {
   return [...new Set(ids.map((id) => (Object.hasOwn(LEGACY_ID_MAP, id) ? LEGACY_ID_MAP[id] : id)))]
 }
 
-/** 壊れていて読めなかった保存データの控え */
+/** 壊れていて読めなかった保存データの控え。2つ目からは後ろに「:2」「:3」が付く */
 const BROKEN_KEY = `${STORAGE_KEYS.promptDexUser}:unreadable`
 
-function parseOrNull(text: string): unknown {
+/** 自分用の保存データを読む。読めない形なら null */
+function parseList(text: string | null): unknown[] | null {
+  if (!text) return []
   try {
-    return JSON.parse(text)
+    const parsed: unknown = JSON.parse(text)
+    // 見本や引っ越し前の id と重なる自分用も、別のものとして扱う
+    return Array.isArray(parsed)
+      ? separateIds(parsed, [...BUILTIN_PROMPTS.map((e) => e.id), ...Object.keys(LEGACY_ID_MAP)])
+      : null
   } catch {
     return null
+  }
+}
+
+/** 控えの保存先を、古い順に並べる */
+function brokenKeys(storage: Storage): string[] {
+  const keys: string[] = []
+  for (let n = 1; ; n += 1) {
+    const key = n === 1 ? BROKEN_KEY : `${BROKEN_KEY}:${n}`
+    if (storage.getItem(key) === null) return keys
+    keys.push(key)
   }
 }
 
@@ -51,14 +69,11 @@ class LocalPromptDexRepository implements PromptDexRepository {
   getUserEntries(): PromptEntry[] {
     if (typeof window === 'undefined') return []
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEYS.promptDexUser)
-      if (!raw) return []
-      const parsed = JSON.parse(raw)
-      if (!Array.isArray(parsed)) return []
-      return parsed
+      return (parseList(window.localStorage.getItem(STORAGE_KEYS.promptDexUser)) ?? [])
         .map((e) => normalizeEntry(e, 'user'))
         .filter((e): e is PromptEntry => e !== null)
-        .map(fillFromPrompt)
+        // ここにあるものは、出どころが何と書いてあっても自分用。見本に混ざって、直せも消せもしなくなるのを防ぐ
+        .map((e) => fillFromPrompt(e.source === 'builtin' ? { ...e, source: 'user' } : e))
     } catch {
       return []
     }
@@ -80,17 +95,30 @@ class LocalPromptDexRepository implements PromptDexRepository {
     try {
       const storage = window.localStorage
       const text = storage.getItem(STORAGE_KEYS.promptDexUser)
-      let raw: unknown[] = []
-      if (text) {
-        const parsed = parseOrNull(text)
-        if (Array.isArray(parsed)) raw = parsed
-        // 読めない中身は、捨てずに別の場所へ写してから新しく始める
-        else storage.setItem(BROKEN_KEY, text)
+      const raw = parseList(text)
+      // 読めない中身は、捨てずに別の場所へ写してから新しく始める。前の控えは上書きしない
+      if (raw === null && text) {
+        const keys = brokenKeys(storage)
+        if (!keys.some((key) => storage.getItem(key) === text)) {
+          storage.setItem(keys.length === 0 ? BROKEN_KEY : `${BROKEN_KEY}:${keys.length + 1}`, text)
+        }
       }
-      storage.setItem(STORAGE_KEYS.promptDexUser, JSON.stringify(change(raw)))
+      storage.setItem(STORAGE_KEYS.promptDexUser, JSON.stringify(change(raw ?? [])))
       return true
     } catch {
       return false
+    }
+  }
+
+  getUnreadable(): string[] {
+    if (typeof window === 'undefined') return []
+    try {
+      const storage = window.localStorage
+      const now = storage.getItem(STORAGE_KEYS.promptDexUser)
+      const kept = brokenKeys(storage).map((key) => storage.getItem(key)!)
+      return [...new Set([...kept, ...(now && parseList(now) === null ? [now] : [])])]
+    } catch {
+      return []
     }
   }
 

@@ -60,8 +60,18 @@ export interface SearchTerm {
   bpm?: number
 }
 
+/**
+ * 入力した言葉1つぶん。
+ * 「楽しい曲」がそのまま説明文に入っている見本（whole）と、「楽しい」に分けて当たる見本（words）の、両方を出す。
+ */
+interface WordGroup {
+  whole?: SearchTerm
+  words: SearchTerm[]
+}
+
 export interface ParsedKeyword {
   terms: SearchTerm[]
+  groups: WordGroup[]
   /** 文のような入力から、知っている言葉だけを拾ったとき true（画面で「この言葉で探しました」と伝える） */
   picked: boolean
 }
@@ -124,13 +134,24 @@ function vocabularyOf(entries: PromptEntry[]): string[] {
   const known = vocabularies.get(entries)
   if (known) return known
   const words = entries.flatMap((e) => [
-    e.genre, e.subgenre, e.era, ...e.emotions, ...e.uses, ...e.instruments, ...e.tags, ...(e.keywords ?? []),
+    vocalLabel(e.vocal), bpmBandLabel(e.bpm), e.genre, e.subgenre, e.era, ...e.emotions, ...e.uses, ...e.instruments, ...e.tags, ...(e.keywords ?? []),
   ])
   const list = [...new Set([...words.map(squash), ...SYNONYM_WORDS])]
     .filter((w) => w && !FILLER.has(w) && (w.length > 1 || /[一-龠]/.test(w)))
     .sort((a, b) => b.length - a.length)
   vocabularies.set(entries, list)
   return list
+}
+
+/**
+ * それだけで探す言葉として決まっているか（画面に見えている札と、言い換え表の言葉）。
+ * 画面に出さない言い換え（keywords）は数えない。「夜の街」と書いた見本が1件あるだけで、「夜」の見本を隠さないため。
+ */
+function isKnownWord(token: string, entries: PromptEntry[]): boolean {
+  if (synonymsOf(token).length > 0) return true
+  const key = squash(token)
+  return entries.some((e) =>
+    [vocalLabel(e.vocal), e.genre, e.subgenre, e.era, ...e.emotions, ...e.uses, ...e.instruments, ...e.tags].some((w) => squash(w) === key))
 }
 
 /** 「疾走感のあるロック」のような続け書きから、知っている言葉を長い順に拾う */
@@ -142,6 +163,11 @@ function pickWords(token: string, vocabulary: string[]): string[] {
     const rest = text.slice(at)
     const word = vocabulary.find((w) => {
       if (!rest.startsWith(w)) return false
+      // 「青春」から「春」、「失恋」から「恋」を拾わない
+      if (falseFriendsOf(w).some((wrong) => {
+        const inside = wrong.indexOf(w)
+        return inside >= 0 && text.startsWith(wrong, at - inside)
+      })) return false
       // 英語の言葉は、途中から・途中までを拾わない
       if (!isLatin(w)) return true
       return !/[a-z0-9]/.test(text[at - 1] ?? '') && !/[a-z0-9]/.test(rest[w.length] ?? '')
@@ -172,28 +198,39 @@ function tokenize(keyword: string): string[] {
   return out
 }
 
+/** 探す言葉の後ろに付く、手がかりにならない言葉。「バイクの曲」→「バイク」 */
+const TAIL = /(?:っぽい|みたいな|向けの|系の|風の|の|な)?(?:曲|歌|ソング|音楽|うた|BGM|感じ)$/i
+
 export function parseKeyword(keyword: string, entries: PromptEntry[] = BUILTIN_PROMPTS): ParsedKeyword {
   const tokens = tokenize(keyword)
   const meaningful = tokens.filter((t) => !FILLER.has(squash(t)))
-  const terms: SearchTerm[] = []
+  const vocabulary = vocabularyOf(entries)
+  const hits = (term: SearchTerm) => entries.some((e) => termScore(e, term) > 0)
+  const groups: WordGroup[] = []
   let picked = false
   for (const token of meaningful.length > 0 ? meaningful : tokens) {
-    const term = toTerm(token)
-    if (entries.some((e) => termScore(e, term) > 0)) {
-      terms.push(term)
+    const whole = toTerm(token)
+    const found = hits(whole)
+    // 見本の札や言い換え表にある言葉と、英語だけの言葉は、分けずにそのまま探す
+    if (found && (!hasJapanese(token) || isKnownWord(token, entries))) {
+      groups.push({ words: [whole] })
       continue
     }
-    // そのままでは1件も無いときだけ、知っている言葉に分けてみる
-    const words = pickWords(token, vocabularyOf(entries))
-      .map(toTerm)
-      .filter((t) => entries.some((e) => termScore(e, t) > 0))
-    if (words.length === 0) terms.push(term)
+    // 説明文にそのまま入っている見本があっても、そこで止めない。
+    // 以前は「楽しい曲」と書いた見本が1件あるだけで、「楽しい」の見本が全部消えていた
+    let words = pickWords(token, vocabulary.filter((w) => w !== squash(token))).map(toTerm).filter(hits)
+    if (words.length === 0) {
+      const stem = token.replace(TAIL, '')
+      const term = stem && stem !== token && !FILLER.has(squash(stem)) ? toTerm(stem) : null
+      if (term && hits(term)) words = [term]
+    }
+    if (words.length === 0) groups.push({ words: [whole] })
     else {
       picked = true
-      terms.push(...words)
+      groups.push({ ...(found ? { whole } : {}), words })
     }
   }
-  return { terms, picked }
+  return { terms: groups.flatMap((g) => g.words), groups, picked }
 }
 
 /** 拾った言葉は内部の形（カタカナ）なので、画面にはもとの入力にある書き方で出す */
@@ -209,13 +246,19 @@ export function displayTerm(term: SearchTerm, keyword: string): string {
   return term.label
 }
 
+/** 入力した並びのまま入っている見本を、分けて当たった見本より上に出すための点 */
+const WHOLE_BONUS = 20
+
 /** 全部の言葉が当たったときの合計点。1つでも外れたら 0 */
-function keywordScore(entry: PromptEntry, terms: SearchTerm[]): number {
+function keywordScore(entry: PromptEntry, groups: WordGroup[]): number {
   let total = 0
-  for (const term of terms) {
-    const score = termScore(entry, term)
-    if (score === 0) return 0
-    total += score
+  for (const { whole, words } of groups) {
+    const scores = words.map((term) => termScore(entry, term))
+    const split = scores.every((n) => n > 0) ? scores.reduce((a, n) => a + n, 0) : 0
+    const asIs = whole ? termScore(entry, whole) : 0
+    const best = Math.max(split, asIs > 0 ? asIs + WHOLE_BONUS : 0)
+    if (best === 0) return 0
+    total += best
   }
   return total
 }
@@ -239,8 +282,8 @@ export function matchesFilters(
   if (filters.service && !entry.services.includes(filters.service)) return false
   if (filters.tag && !entry.tags.includes(filters.tag)) return false
   if (filters.keyword.trim()) {
-    const { terms } = parsed ?? parseKeyword(filters.keyword)
-    if (terms.length > 0 && keywordScore(entry, terms) === 0) return false
+    const { groups } = parsed ?? parseKeyword(filters.keyword)
+    if (groups.length > 0 && keywordScore(entry, groups) === 0) return false
   }
   return true
 }
@@ -292,7 +335,7 @@ export function filterAndSort(
     sort,
   )
   if (!parsed || sort !== 'recommended') return sorted
-  const score = new Map(sorted.map((e) => [e, keywordScore(e, parsed.terms)]))
+  const score = new Map(sorted.map((e) => [e, keywordScore(e, parsed.groups)]))
   return sorted.sort((a, b) => score.get(b)! - score.get(a)!)
 }
 

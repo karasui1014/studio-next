@@ -31,7 +31,39 @@ describe('思いついた言葉で見つかる', () => {
     for (const [first, ...rest] of same) for (const w of rest) expect(ids(w), `${first} / ${w}`).toEqual(ids(first))
   })
 
+  it('後ろに「曲」を付けても、付けないときより減らない', () => {
+    for (const w of ['楽しい', '明るい', '静かな', '元気な', '踊れる', '切ない', 'かっこいい', '泣ける', '女性ボーカル', 'ピアノの', '合唱', 'ノリノリの']) {
+      const plain = ids(w)
+      for (const tail of ['曲', '歌']) expect(ids(w + tail), w + tail).toEqual(expect.arrayContaining(plain))
+    }
+    // 書いたとおりの言葉が入っている見本は、上に出す
+    expect(ids('楽しい曲')[0]).toBe('bp-halloween-swing')
+    expect(find('夜の街').length).toBeGreaterThan(1)
+  })
+
+  it('合唱曲で、卒業の合唱ポップが出る', () => {
+    expect(ids('合唱曲')).toContain('bp-graduation')
+    expect(ids('卒業式で歌う合唱曲')).toEqual(['bp-graduation'])
+  })
+
+  it('声の感じや、ふだんの言葉でも見つかる', () => {
+    const words = [
+      'かすれた声', 'ハスキー', '渋い声', '低い声', '透き通った声', 'シャウト', '高音', '希望', 'ノリノリ', '目覚まし', 'ランニング',
+      '入学式', 'ハモリ', '自然', '夏のラブソング', '夏の恋',
+    ]
+    for (const w of words) expect(find(w).length, w).toBeGreaterThan(0)
+    expect(ids('かすれた声')).toContain('bp-emo-rock')
+    expect(ids('夏の恋')).toContain('bp-summer-jpop')
+    // 見本が無いものは、あるふりをしないで近い分野を出す
+    for (const w of ['英語', 'アカペラ', '歌ってみた']) {
+      expect(find(w), w).toHaveLength(0)
+      expect(adviseZero(BUILTIN_PROMPTS, filters({ keyword: w }), NONE).genres.length, w).toBeGreaterThan(0)
+    }
+  })
+
   it('別の言葉の一部には当てない', () => {
+    expect(ids('恋')).not.toEqual(ids('失恋'))
+    expect(parseKeyword('青春の曲').terms.map((t) => t.label)).toEqual([parseKeyword('青春').terms[0].label])
     expect(ids('春')).not.toContain('bp-summer-jpop') // 青春
     expect(ids('ラップ')).not.toContain('bp-fusion-phonk') // トラップ
     expect(ids('rap')).not.toContain('bp-jpop-piano-dance') // rapid

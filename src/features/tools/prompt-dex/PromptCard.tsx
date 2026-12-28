@@ -9,6 +9,7 @@ import { markChanges } from './lib/marks'
 import { relatedEntries } from './lib/search'
 import { settingsLines } from './lib/settings'
 import { applySwap, type Swap, type Swapped } from './lib/swap'
+import { recallSwap, rememberSwap } from './lib/swapMemory'
 import { UNSORTED_GENRE, verificationLabel, vocalLabel, type PromptEntry } from './lib/types'
 import { ActionButton, Fold, Pill, Tag } from './parts'
 import { SwapPanel } from './SwapPanel'
@@ -145,9 +146,16 @@ function Detail({ entry, entries, songId, actions }: {
   songId: string | null
   actions: CardActions
 }) {
-  const [swap, setSwap] = useState<Swap>({})
+  const [swap, setSwap] = useState<Swap>(() => recallSwap(entry.id))
+  // 前の差し替えが残っているときは、何を変えたかが見えるように開いておく
+  const [swapOpen] = useState(() => Object.keys(swap).length > 0)
   const [wanted, setWanted] = useState<'tags' | 'text'>('tags')
   const [deleting, setDeleting] = useState(false)
+
+  const changeSwap = (next: Swap) => {
+    setSwap(next)
+    rememberSwap(entry.id, next)
+  }
 
   const swapped = useMemo(() => applySwap(entry, swap), [entry, swap])
   const now = swapped.entry
@@ -168,12 +176,12 @@ function Detail({ entry, entries, songId, actions }: {
   return (
     <div className="mt-3 grid items-start gap-4 border-t border-border pt-3 text-[12.5px] leading-relaxed lg:grid-cols-2 lg:gap-5">
       <div className="min-w-0 space-y-4">
-        <Fold title="BPM・声・楽器を変える">
+        <Fold title="BPM・声・楽器を変える" open={swapOpen}>
           <SwapPanel
             entry={entry}
             swap={swap}
             swapped={swapped}
-            onChange={setSwap}
+            onChange={changeSwap}
             onSave={() => actions.onSaveSwap(entry, swapped)}
           />
         </Fold>
