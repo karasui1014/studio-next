@@ -39,7 +39,7 @@ export function lookupEnglish(word: string): EnglishEntry | null {
   const hit = TABLE.get(w)
   if (hit) return hit
   // singin' → singing、dancin' → dancing
-  if (/in'$/.test(w)) return TABLE.get(`${w.slice(0, -1)}g`) ?? null
+  if (w.endsWith("in'")) return TABLE.get(`${w.slice(0, -1)}g`) ?? null
   // friend's・love's のような 's は音節を増やさない（語の終わりが s・z の音のときを除く）
   if (/[^sxz]'s$/.test(w)) {
     const base = TABLE.get(w.slice(0, -2))

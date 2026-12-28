@@ -33,6 +33,8 @@ const SUFFIXES: Record<string, string> = {
   達: 'たち', 様: 'さま', 等: 'ら', 的: 'てき', 者: 'しゃ', 性: 'せい', 化: 'か', 感: 'かん', 線: 'せん', 式: 'しき', 用: 'よう', 内: 'ない', 論: 'ろん', 機: 'き', 語: 'ご', 団: 'だん', 隊: 'たい', 軍: 'ぐん', 員: 'いん', 士: 'し',
   師: 'し', 界: 'かい', 症: 'しょう', 集: 'しゅう', 版: 'ばん', 館: 'かん', 室: 'しつ', 園: 'えん', 屋: 'や', 側: 'がわ', 際: 'ぎわ', 頃: 'ごろ', 中: 'ちゅう', 力: 'りょく', 沿: 'ぞ', 越: 'ご', 色: 'いろ', 前: 'まえ', 後: 'ご', 間: 'かん', 号: 'ごう', 型: 'がた', 級: 'きゅう', 権: 'けん', 祭: 'さい', 場: 'じょう', 駅: 'えき', 券: 'けん', 圏: 'けん', 帯: 'たい', 度: 'ど', 型的: 'けいてき',
 }
+/** 語の後ろに付くと濁るもの（線路沿い、ガラス越し、仕様通り、枠組み） */
+const VOICED_SUFFIXES: Record<string, string> = { 沿い: 'ぞい', 越し: 'ごし', 通り: 'どおり', 組み: 'ぐみ', 張り: 'ばり', 構え: 'がまえ', 造り: 'づくり' }
 /** 「〜じゅう」と読む中（そのほかは ちゅう） */
 const WHOLE = /(世界|日本|一日|一晩|一年|街|町|国|家|体|身体|学校|部屋|夜|年|村|島|島々|世間|会場|クラス)$/
 
@@ -151,14 +153,17 @@ function contextReading(text: string, at: number, surface: string, fallback: str
     case '間':
       return /^も?(な|無)く/.test(rest) ? 'ま' : fallback
     case '後':
-      return /^ろ/.test(rest) ? 'うし' : fallback
+      return rest.startsWith('ろ') ? 'うし' : fallback
     case '怒り':
       // 名詞なら いかり、「怒りたい」「怒ります」は おこり
       return /^(?:た|ます|ません|ました|だ[しす]|なが|そう|すぎ)/.test(rest) ? 'おこり' : fallback
+    case '組':
+      // 3年B組・赤組
+      return /[A-Za-z]/.test(prev) || (prev !== '' && isKanji(prev)) ? 'ぐみ' : fallback
     case '入り':
       return prev !== '' && isKanji(prev) ? 'いり' : fallback
     case '辺':
-      return /^り/.test(rest) ? 'あた' : fallback
+      return rest.startsWith('り') ? 'あた' : fallback
     default:
       return fallback
   }
@@ -210,42 +215,43 @@ export function createReader(dictionary: Dictionary): Reader {
     const prev = at > 0 ? text[at - 1] : ''
     const prevKanji = prev !== '' && isKanji(prev)
 
+    // --- 利用者が直した読み（数字や英字も直せるように、いちばん先に見る） ---
+    for (let length = Math.min(longestKey, text.length - at); length >= 1; length -= 1) {
+      const surface = text.slice(at, at + length)
+      const own = overrides[surface]
+      if (own === undefined) continue
+      const after = text[at + length] ?? ''
+      // 英単語や数の途中だけを置きかえない（I を直しても Is は変えない）
+      const last = surface[length - 1]
+      if ((isLatin(ch) && isLatin(prev)) || (isLatin(last) && isLatin(after)) || (isDigit(ch) && isDigit(prev)) || (isDigit(last) && isDigit(after))) continue
+      // 1字の見出しで、熟語の一部を切り取らない（「今」を直しても「今日」は変えない）
+      const joined = length === 1 && isKanji(surface) && (prevKanji || isKanji(after))
+      edges.push({ end: at + length, cost: joined ? 11.9 : isLatin(ch) || isDigit(ch) ? 0.5 : 5, reading: toHiragana(own), source: 'user', kind: isLatin(ch) ? 'english' : isDigit(ch) ? 'number' : 'word' })
+    }
+
     // --- 英字・数字・記号 ---
     if (isLatin(ch) || (ch === "'" && /^'(?:cause|til)\b/i.test(text.slice(at)))) {
       let end = at + 1
       while (end < text.length && (isLatin(text[end]) || (text[end] === "'" && (isLatin(text[end + 1] ?? '') || text[end - 1] === 'n')))) end += 1
       const word = text.slice(at, end)
-      const own = overrides[word]
-      if (own !== undefined) return [{ end, cost: 1, reading: toHiragana(own), source: 'user', kind: 'english' }]
       // R&B・D&D のような略語
       const amp = /^[A-Z]&[A-Z](?![A-Za-z])/.exec(text.slice(at))
-      if (amp) return [{ end: at + 3, cost: 1, reading: `${LETTERS[amp[0][0]]}あんど${LETTERS[amp[0][2]]}`, source: 'rule', kind: 'acronym' }]
+      if (amp) return [...edges, { end: at + 3, cost: 1, reading: `${LETTERS[amp[0][0]]}あんど${LETTERS[amp[0][2]]}`, source: 'rule', kind: 'acronym' }]
       // No.1 は なんばーわん
       const no = /^No\.\s?(\d+)/i.exec(text.slice(at))
-      if (no) return [{ end: at + no[0].length, cost: 1, reading: `なんばー${no[1] === '1' ? 'わん' : readInteger(no[1])}`, source: 'rule', kind: 'number' }]
+      if (no) return [...edges, { end: at + no[0].length, cost: 1, reading: `なんばー${no[1] === '1' ? 'わん' : readInteger(no[1])}`, source: 'rule', kind: 'number' }]
       // 「Aメロ」「プランB」のように日本語とくっついた1文字は字の名前、「a girl」「I love」は英単語
       const touches = isKana(prev) || isKanji(prev) || isKana(text[end] ?? '') || isKanji(text[end] ?? '')
       const alone = word.length === 1 && (touches || (!/[A-Za-z]\s*$/.test(text.slice(0, at)) && !/^\s*[A-Za-z]/.test(text.slice(end))))
       if (alone && LETTERS[word.toUpperCase()]) {
         const reading = LETTERS[word.toUpperCase()]
-        return [{ end, cost: 1, reading, source: 'rule', kind: 'acronym' }]
+        return [...edges, { end, cost: 1, reading, source: 'rule', kind: 'acronym' }]
       }
       const read = readEnglish(word)
-      return [{ end, cost: 1, reading: read.reading, source: read.known ? (read.kind === 'acronym' ? 'rule' : 'dict') : 'guess', kind: read.kind, mora: read.mora }]
+      return [...edges, { end, cost: 1, reading: read.reading, source: read.known ? (read.kind === 'acronym' ? 'rule' : 'dict') : 'guess', kind: read.kind, mora: read.mora }]
     }
-    if (isDigit(ch)) return numberEdges(text, at)
-    if (!isKana(ch) && !isKanji(ch)) return [{ end: at + 1, cost: 0, reading: '', source: 'rule', kind: 'symbol', mora: 0 }]
-
-    // --- 利用者が直した読み ---
-    for (let length = Math.min(longestKey, text.length - at); length >= 1; length -= 1) {
-      const surface = text.slice(at, at + length)
-      const own = overrides[surface]
-      if (own !== undefined) {
-        // 1字の見出しで、熟語の一部を切り取ってしまわないようにする（「今」を直しても「今日」は変えない）
-        const joined = isKanji(surface) && length === 1 && (prevKanji || isKanji(text[at + 1] ?? ''))
-        edges.push({ end: at + length, cost: joined ? 11.9 : 5, reading: toHiragana(own), source: 'user', kind: 'word' })
-      }
-    }
+    if (isDigit(ch)) return [...edges, ...numberEdges(text, at)]
+    if (!isKana(ch) && !isKanji(ch)) return [...edges, { end: at + 1, cost: 0, reading: '', source: 'rule', kind: 'symbol', mora: 0 }]
 
     // --- 辞書 ---
     for (let length = Math.min(dictionary.longest, text.length - at); length >= 1; length -= 1) {
@@ -261,7 +267,9 @@ export function createReader(dictionary: Dictionary): Reader {
           edges.push({ end, cost: 10, reading: contextReading(text, at, surface, word), source: 'dict', kind: 'word' })
         } else {
           const touching = prevKanji || isKanji(text[end] ?? '')
-          edges.push({ end, cost: touching ? (FREE.has(surface) ? 12 : 20) : 10, reading: contextReading(text, at, surface, word), source: 'dict', kind: 'word' })
+          // 「現れる」を 現（うつつ）＋れる と読まないように、すぐ後ろが る・れ の1字は「推定」に回す
+          const conjugated = isKanji(ch) && 'るれ'.includes(text[end] ?? ' ')
+          edges.push({ end, cost: conjugated ? 30 : touching ? (FREE.has(surface) ? 12 : 20) : 10, reading: contextReading(text, at, surface, word), source: 'dict', kind: 'word' })
         }
       }
       const entries = verbs.get(surface)
@@ -271,7 +279,9 @@ export function createReader(dictionary: Dictionary): Reader {
           const hit = verbEdge(text, end, entry, godanExists)
           if (!hit) continue
           const own = overrides[`${entry.stem}〜`]
-          edges.push({ end, cost: hit.cost, reading: own !== undefined ? toHiragana(own) : hit.reading, source: own !== undefined ? 'user' : 'dict', kind: 'verb', verb: entry })
+          // 「臭い」は 臭う（におい）より、形容詞の くさい を先に
+          const adjectiveFirst = entry.cls === 'う' && text[end] === 'い' && !'たまなつ'.includes(text[end + 1] ?? '　') && entries.some((v) => v.cls === 'い')
+          edges.push({ end, cost: hit.cost + (adjectiveFirst ? 1 : 0), reading: own !== undefined ? toHiragana(own) : hit.reading, source: own !== undefined ? 'user' : 'dict', kind: 'verb', verb: entry })
         }
       }
     }
@@ -314,13 +324,14 @@ export function createReader(dictionary: Dictionary): Reader {
     edges.push(...numberEdges(text, at))
     if (prevKanji || (prev !== '' && isKatakana(prev))) {
       // 「線路沿い」「ガラス越し」のように、語の後ろに付くと濁る
-      const joined = text.startsWith('沿い', at) ? 'ぞい' : text.startsWith('越し', at) ? 'ごし' : ''
+      const joined = VOICED_SUFFIXES[text.slice(at, at + 2)]
       if (joined) edges.push({ end: at + 2, cost: 8, reading: joined, source: 'dict', kind: 'word' })
     }
     const suffix = SUFFIXES[ch]
     if (suffix && prevKanji) {
       const reading = ch === '中' && WHOLE.test(text.slice(0, at)) ? 'じゅう' : suffix
-      edges.push({ end: at + 1, cost: 9, reading, source: 'dict', kind: 'word' })
+      const own = overrides[ch]
+      edges.push({ end: at + 1, cost: 9, reading: own === undefined ? reading : toHiragana(own), source: own === undefined ? 'dict' : 'user', kind: 'word' })
     }
     if (text[at + 1] === '々') {
       // 山々＝やまやま、国々＝くにぐに。辞書に無いくり返しは、訓を重ねて2つ目を濁らせる
@@ -332,12 +343,16 @@ export function createReader(dictionary: Dictionary): Reader {
     let run = at
     while (run < text.length && isKanji(text[run]) && text[run] !== '々') run += 1
     for (let end = at + 2; end <= run; end += 1) {
-      const parts = [...text.slice(at, end)].map(singleOn)
-      edges.push({ end, cost: 22 + 5 * (end - at), reading: joinOn(parts), source: 'guess', kind: 'word', mora: guessMora(parts, joinOn(parts)) })
+      const parts = Array.from(text.slice(at, end), singleOn)
+      // 「高鳴る」は 高＋鳴る。後ろの字が動詞として読めるなら、まとめて音読みにしない
+      const splitsVerb = end === run && isHiragana(text[end] ?? '') && (verbs.get(text[end - 1]) ?? []).some((v) => verbEdge(text, end, v, false))
+      edges.push({ end, cost: 22 + 5 * (end - at) + (splitsVerb ? 8 : 0), reading: joinOn(parts), source: 'guess', kind: 'word', mora: guessMora(parts, joinOn(parts)) })
     }
     const okuri = isHiragana(text[at + 1] ?? '')
     const single = prevKanji && !okuri ? singleOn(ch) : singleKun(ch)
-    edges.push({ end: at + 1, cost: 27, reading: single, source: 'guess', kind: okuri ? 'verb' : 'word', mora: guessMora([single], single) })
+    const own = okuri ? overrides[`${ch}〜`] : undefined
+    if (own !== undefined) edges.push({ end: at + 1, cost: 27, reading: toHiragana(own), source: 'user', kind: 'verb' })
+    else edges.push({ end: at + 1, cost: 27, reading: single, source: 'guess', kind: okuri ? 'verb' : 'word', mora: guessMora([single], single) })
     return edges
   }
 
@@ -402,8 +417,8 @@ export function createReader(dictionary: Dictionary): Reader {
   /** いちばん安い切り方を選ぶ。同じなら、先に見つけたほう（辞書で上にある読み）を取る */
   function bestPath(text: string, overrides: ReadingOverrides): { at: number; edge: Edge }[] {
     const longestKey = Math.max(0, ...Object.keys(overrides).map((k) => k.length))
-    const cost = new Array<number>(text.length + 1).fill(Infinity)
-    const from = new Array<{ at: number; edge: Edge } | null>(text.length + 1).fill(null)
+    const cost = Array.from({ length: text.length + 1 }, () => Infinity)
+    const from = Array.from<unknown, { at: number; edge: Edge } | null>({ length: text.length + 1 }, () => null)
     cost[0] = 0
     for (let at = 0; at < text.length; at += 1) {
       if (cost[at] === Infinity) continue
@@ -578,5 +593,5 @@ export function overrideFor(token: ReadToken, reading: string): { key: string; r
       return { key: `${token.stem.surface}〜`, reading: wanted.slice(0, wanted.length - tail.length) }
     }
   }
-  return { key: normalizeChars(token.surface), reading: wanted }
+  return { key: normalizeChars(token.surface).split('\u0000').join(''), reading: wanted }
 }

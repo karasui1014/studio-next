@@ -120,9 +120,9 @@ function joinNumber(number: string, counter: string, euphony: Euphony): string {
     return number + counter
   }
   if (euphony === 'p' && number.endsWith('よん')) return number + toP(counter)
-  if (/いち$/.test(number)) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
-  if (/はち$/.test(number)) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
-  if (/じゅう$/.test(number)) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
+  if (number.endsWith('いち')) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
+  if (number.endsWith('はち')) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
+  if (number.endsWith('じゅう')) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
   if (/(ろく|ひゃく|びゃく|ぴゃく)$/.test(number) && (k || h)) return `${number.slice(0, -1)}っ${h ? toP(counter) : counter}`
   return number + counter
 }

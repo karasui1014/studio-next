@@ -50,7 +50,7 @@ function describe(token: ReadToken): Omit<MisreadItem, 'line' | 'token' | 'surfa
     // 同じ字でも別の動詞なら、この表の候補は当てはまらない（行う＝おこなう は い／ゆ ではない）
     const applies = hit?.candidates.some((c) => c.reading === token.stem?.reading)
     // 「行った」は「いった」、「通る」は「とおる」しか無い
-    const fixed = /^行っ/.test(token.surface) || /^通(?!っ)/.test(token.surface)
+    const fixed = token.surface.startsWith('行っ') || /^通(?!っ)/.test(token.surface)
     if (hit && applies && !fixed) {
       const tail = token.reading.slice(token.stem.reading.length)
       return { reason: 'ambiguous', candidates: hit.candidates.map((c) => ({ ...c, reading: c.reading + tail })), note: hit.note, seldom: hit.seldom }
