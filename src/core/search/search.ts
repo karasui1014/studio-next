@@ -32,6 +32,8 @@ export interface SearchDoc {
   url?: string
   /** 行き先ではなく、その場でコピーするもの */
   copy?: string
+  /** 頼みごととして読めたときだけ出すもの（普通の検索では出さない） */
+  hidden?: boolean
 }
 
 export interface SearchHit {
@@ -84,12 +86,44 @@ export function searchTerms(query: string): string[] {
   return fold(query).split(/\s+/).filter(Boolean)
 }
 
-function contains(haystack: string, term: string): boolean {
-  if (variants(term).some((v) => haystack.includes(v))) return true
+/**
+ * 当たり方。
+ * - whole … 言葉の頭から当たっている
+ * - inner … 長いカタカナ語の途中（「バロック」の中のロック、「スラップ」の中のラップ）。関係が薄いことが多いので後ろに並べる
+ */
+type Fit = 'whole' | 'inner'
+
+const LATIN = /^[a-z0-9]/
+const KATAKANA = /^[ァ-ヶー]+$/
+
+/**
+ * 言葉が見つかった場所。text は大文字を残したまま渡す。
+ * 英語は、単語の途中（Studio の中の Udio）を当たりにしない。ChatGPT の GPT のような、大文字の切れ目は単語の頭とみなす。
+ */
+function locate(text: string, term: string): { at: number; fit: Fit } | null {
+  const low = text.toLowerCase()
+  let inner = -1
+  for (const v of variants(term)) {
+    for (let at = low.indexOf(v); at >= 0; at = low.indexOf(v, at + 1)) {
+      const before = at > 0 ? text[at - 1] : ''
+      if (LATIN.test(v)) {
+        const start = !/[A-Za-z]/.test(before) || (/[a-z]/.test(before) && /[A-Z]/.test(text[at])) || !/[a-z]/.test(v[0])
+        if (start) return { at, fit: 'whole' }
+      } else if (KATAKANA.test(v) && /[ァ-ヶー]/.test(before)) {
+        if (inner < 0) inner = at
+      } else return { at, fit: 'whole' }
+    }
+  }
+  if (inner >= 0) return { at: inner, fit: 'inner' }
   // ひらがなにそろえて探すのは3文字から。
   // 2文字だと「スノ」が「〜ますので」に当たるような、関係のない結果だらけになる
-  return term.length >= 3 && toHiragana(haystack).includes(toHiragana(term))
+  if (term.length < 3 || LATIN.test(term)) return null
+  const at = toHiragana(low).indexOf(toHiragana(term))
+  return at < 0 ? null : { at, fit: 'whole' }
 }
+
+/** 全角を半角にそろえる。大文字は、言葉の切れ目を見るために残す */
+const even = (text: string): string => text.normalize('NFKC')
 
 /**
  * 言葉が全部ふくまれるか。1つずつの一覧を絞り込む画面（ニュースなど）でも、
@@ -97,35 +131,36 @@ function contains(haystack: string, term: string): boolean {
  * 比べ方が画面ごとに違うと、「102件をすべて見る」の先が1件になる。
  */
 export function matchesQuery(texts: string[], query: string): boolean {
-  const all = fold(texts.join('\n'))
-  return searchTerms(query).every((t) => contains(all, t))
+  const all = even(texts.join('\n'))
+  return searchTerms(query).every((t) => locate(all, t) !== null)
 }
 
 /** 見つかった所の前後を切り出す */
 function excerpt(text: string, term: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  const low = flat.toLowerCase()
-  const at = Math.max(0, ...variants(term).map((v) => low.indexOf(v)))
-  const start = Math.max(0, at - 14)
+  const flat = even(text).replace(/\s+/g, ' ').trim()
+  const start = Math.max(0, (locate(flat, term)?.at ?? 0) - 14)
   const cut = flat.slice(start, start + 70)
   return `${start > 0 ? '…' : ''}${cut}${start + 70 < flat.length ? '…' : ''}`
 }
 
 function match(doc: SearchDoc, terms: string[]): { hit: SearchHit; rank: number } | null {
-  const title = fold(doc.title)
-  const keywords = fold(doc.keywords ?? '')
-  const fields = doc.fields.map((f) => fold(f.text))
-  const everything = [title, keywords, ...fields].join('\n')
-  if (!terms.every((t) => contains(everything, t))) return null
+  const title = even(doc.title)
+  const fields = doc.fields.map((f) => even(f.text))
+  const everything = [title, even(doc.keywords ?? ''), ...fields].join('\n')
+  const found = terms.map((t) => locate(everything, t))
+  if (found.some((f) => f === null)) return null
+  const far = found.some((f) => f?.fit === 'inner') ? 10 : 0
 
   // 題名に全部あれば題名の一致。無ければ、題名に無い言葉が見つかった所を見せる
-  const missing = terms.find((t) => !contains(title, t))
-  if (missing === undefined) return { hit: { doc }, rank: title.startsWith(terms[0]) ? 0 : 1 }
-  const i = fields.findIndex((f) => contains(f, missing))
-  if (i < 0) return { hit: { doc }, rank: 2 }
+  const missing = terms.find((t) => locate(title, t) === null)
+  if (missing === undefined) return { hit: { doc }, rank: far + (title.toLowerCase().startsWith(terms[0]) ? 0 : 1) }
+  const places = fields.map((f) => locate(f, missing))
+  const whole = places.findIndex((f) => f?.fit === 'whole')
+  const i = whole >= 0 ? whole : places.findIndex((f) => f !== null)
+  if (i < 0) return { hit: { doc }, rank: far + 2 }
   return {
     hit: { doc, snippet: { label: doc.fields[i].label, text: excerpt(doc.fields[i].text, missing) } },
-    rank: 3,
+    rank: far + 3,
   }
 }
 
@@ -136,7 +171,7 @@ export function search(docs: SearchDoc[], query: string, limit = 5): SearchResul
 
   return GROUP_ORDER.map((group) => {
     const found = docs
-      .filter((d) => d.group === group)
+      .filter((d) => d.group === group && !d.hidden)
       .map((d) => match(d, terms))
       .filter((m): m is NonNullable<typeof m> => m !== null)
       // 同じ強さなら、もとの順（新しい順）のまま
@@ -145,10 +180,93 @@ export function search(docs: SearchDoc[], query: string, limit = 5): SearchResul
   }).filter((r) => r.total > 0)
 }
 
+// ---------------- 文で書かれたとき ----------------
+
+/** これだけでは探す手がかりにならない言葉 */
+const FILLER = new Set([
+  '曲', '歌', '音楽', '音', '方法', '方', '感', '系', '風', '用', '的', '事', '物', '人', '今', '何', '時', '一番', '自分', '最近', '他', '別', '気', '日',
+  'ai', 'bgm', 'bpm', '間違', 'やり方', '使い方', '感じ', 'ツール', 'サイト', 'アプリ', 'バージョン',
+])
+const PARTICLE = /^[はがをにでとのもへやかなみだっ]$/
+const HIRAGANA_STOP = /(する|した|して|したい|たい|ください|ほしい|できる|できない|みたいな|みたい|ような|ように|という|って|ついて|どうやって|どう|すれば|どこ|だけど|けれど|なので|とき|ため|っぽい|そんな|こんな|です|ます|でした|ました|ません|ない|ないで|まで|から|だけ|とか|なんか|ちょっと|もっと|とても|すごく|かな|よね|なる|やつ|もの|こと|おすすめ)/
+
+/**
+ * 文から、探す手がかりになる言葉を取り出す（「灯台の曲はどこ？」→ 灯台）。
+ * 「聞こえる」「下げたい」のような動きの言葉は、関係のない文にいくらでも出てくるので、手がかりにしない。
+ */
+export function clueWords(query: string): string[] {
+  const runs = fold(query).match(/[0-9]+[ァ-ヶー]+|[a-z0-9][a-z0-9.+&#-]*|[ァ-ヶー]+|[一-龠々〆]{2,}|[一-龠々〆][ぁ-ゖ]?|[ぁ-ゖー]+/g) ?? []
+  const words = runs.map((w) => {
+    if (/^[ぁ-ゖー]+$/.test(w)) return w.length >= 3 && !HIRAGANA_STOP.test(w) ? w : ''
+    if (!/^[一-龠々〆][ぁ-ゖ]$/.test(w)) return w
+    // 「夜の」は 夜。「寂し」「灯り」は、送りがなごと残す。動きの言葉は使わない
+    if (PARTICLE.test(w[1])) return w[0]
+    return /[しりい]$/.test(w) ? w : ''
+  })
+  return [...new Set(words)].filter((w) => w && !FILLER.has(w) && (w.length > 1 || /[一-龠]/.test(w))).slice(0, 6)
+}
+
+export interface Looked {
+  results: SearchResult[]
+  /** 文のままでは見つからず、この言葉で探しなおしたとき。画面で必ず伝える */
+  clues: string[] | null
+  /** 手がかりの言葉のうち、どこにも無くて使わなかったもの */
+  unused: string[]
+}
+
+/**
+ * まず書いたとおりに探す。1件も無いときだけ、文を手がかりの言葉に分けて探しなおす。
+ * - intents … 頼みごととして読めた行き先（app/searchIntents.ts）。画面の結果の先頭に足す
+ * - music … 「結婚式で流す曲」のような、曲の頼み方として読めたとき。探しなおしに、ニュースを混ぜない
+ */
+export function lookUp(docs: SearchDoc[], query: string, intents: string[] = [], { limit = 5, music = false } = {}): Looked {
+  const results = search(docs, query, limit)
+  const goals = intents.map((id) => docs.find((d) => d.id === id)).filter((d): d is SearchDoc => d !== undefined)
+  const asIs: Looked = { results: goals.length > 0 ? withGoals(results, goals, limit) : results, clues: null, unused: [] }
+  if (results.length > 0) return asIs
+
+  const words = clueWords(query)
+  if (words.length === 0 || (words.length === 1 && words[0] === fold(query).trim())) return asIs
+  // 1文字の漢字（目・声・夜）は、ニュースや図鑑だと「目標」「音声」に当たって関係のない話ばかりになる。作品の中だけで探す
+  const vague = words.every((w) => /^[一-龠々〆][ぁ-ゖ]?$/.test(w))
+  // 行き先が読めているとき（「灯台の曲はどこ」）は、自分の曲だけを足す
+  const pool = docs.filter((d) => (goals.length > 0 ? d.group === 'song' : vague ? d.group === 'song' || d.group === 'prompt' : !music || d.group !== 'news'))
+  const count = (w: string) => search(pool, w, 1).reduce((sum, r) => sum + r.total, 0)
+  const known = words.map((word) => ({ word, total: count(word) })).filter((w) => w.total > 0)
+  if (known.length === 0) return asIs
+
+  // 全部そろう所が無ければ、いちばん珍しい言葉（＝言いたいことに近い言葉）だけで探す
+  let clues = known.map((w) => w.word)
+  let again = search(pool, clues.join(' '), limit)
+  if (again.length === 0) {
+    clues = [known.reduce((a, b) => (b.total < a.total ? b : a)).word]
+    again = search(pool, clues[0], limit)
+  }
+  return { results: goals.length > 0 ? withGoals(again, goals, limit) : again, clues, unused: words.filter((w) => !clues.includes(w)) }
+}
+
+/** 頼みごとの行き先を、画面・ツールの先頭に足す。題名がそのまま当たったものは、その前に残す */
+function withGoals(results: SearchResult[], goals: SearchDoc[], limit: number): SearchResult[] {
+  const before = results.find((r) => r.group === 'screen')
+  const named = before?.hits.filter((h) => !h.snippet && goals.every((g) => g.id !== h.doc.id)) ?? []
+  const total = goals.length + (before ? before.total - before.hits.filter((h) => goals.some((g) => g.id === h.doc.id)).length : 0)
+  const screen: SearchResult = {
+    group: 'screen', hits: [...goals.map((doc) => ({ doc })), ...named].slice(0, Math.max(limit, goals.length)), total,
+  }
+  return GROUP_ORDER.flatMap((g) => (g === 'screen' ? [screen] : results.filter((r) => r.group === g)))
+}
+
 /** 強調表示のために、文を「当たった所」と「それ以外」に分ける */
 export function highlight(text: string, query: string): { text: string; on: boolean }[] {
   const words = [...new Set(searchTerms(query).flatMap(variants))].sort((a, b) => b.length - a.length)
   if (words.length === 0) return [{ text, on: false }]
   const pattern = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi')
-  return text.split(pattern).filter(Boolean).map((part) => ({ text: part, on: words.includes(part.toLowerCase()) }))
+  let done = ''
+  return text.split(pattern).filter(Boolean).map((part) => {
+    const at = done.length
+    done += part
+    // 英語の単語の途中（Studio の中の Udio）は、探した言葉ではないので光らせない
+    const on = words.includes(part.toLowerCase()) && (locate(text.slice(Math.max(0, at - 1), at + part.length), part.toLowerCase()) !== null)
+    return { text: part, on }
+  })
 }

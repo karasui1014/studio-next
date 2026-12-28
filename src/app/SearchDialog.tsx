@@ -1,17 +1,19 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ExternalLink, Search, X } from 'lucide-react'
+import { ExternalLink, Info, Search, Sparkles, X } from 'lucide-react'
 
 import { loadHome, loadNews } from '@/core/content/load'
 import type { HomeContent, NewsItem } from '@/core/content/types'
-import { GROUP_LABEL, highlight, search, type SearchHit, type SearchResult } from '@/core/search/search'
+import { GROUP_LABEL, highlight, lookUp, type SearchHit, type SearchResult } from '@/core/search/search'
 import { recordActivity } from '@/core/storage/activity'
 import { readOwnPrompts } from '@/core/storage/backup'
 import { byRecent, readSongs } from '@/core/storage/songs'
 import { CopyButton } from '@/features/tools/ui'
 
+import { loadDexCounter } from './dexCount'
 import { NAV_GROUPS } from './navigation'
 import { buildSearchDocs } from './searchDocs'
+import { intentsOf } from './searchIntents'
 
 const HIT = 'data-search-hit'
 
@@ -39,7 +41,7 @@ function Hit({ hit, query, onDone }: { hit: SearchHit; query: string; onDone: ()
         </span>
       )}
       {doc.sub && !(snippet && doc.group === 'guide') && (
-        <span className="mt-0.5 line-clamp-1 block text-[11.5px] text-muted-foreground">{doc.sub}</span>
+        <span className={`mt-0.5 block text-[11.5px] text-muted-foreground ${doc.hidden ? 'leading-relaxed' : 'line-clamp-1'}`}>{doc.sub}</span>
       )}
     </span>
   )
@@ -56,6 +58,15 @@ function Hit({ hit, query, onDone }: { hit: SearchHit; query: string; onDone: ()
   }
   if (doc.to) {
     return <Link to={doc.to} onClick={onDone} className={className} {...{ [HIT]: '' }}>{body}</Link>
+  }
+  // 行き先が無く、やり方だけを知らせるもの
+  if (!doc.url) {
+    return (
+      <div className="flex items-start gap-2.5 rounded-lg px-3 py-2">
+        <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        {body}
+      </div>
+    )
   }
   return (
     <a
@@ -127,6 +138,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   const [home, setHome] = useState<HomeContent | null>(null)
   const [news, setNews] = useState<NewsItem[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [countSamples, setCountSamples] = useState<((query: string) => number) | null>(null)
 
   useEffect(() => {
     const dialog = ref.current
@@ -142,6 +154,8 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
     let alive = true
     loadHome().then((d) => alive && setHome(d)).catch(() => alive && setFailed(true))
     loadNews().then((d) => alive && setNews(d.items)).catch(() => alive && setFailed(true))
+    // 読み込めなくても、ほかの検索はそのまま使える
+    loadDexCounter().then((f) => alive && setCountSamples(() => f)).catch(() => {})
     return () => { alive = false }
   }, [])
 
@@ -154,7 +168,14 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
     () => buildSearchDocs({ songs, ownPrompts, home, news: news ?? [] }),
     [songs, ownPrompts, home, news],
   )
-  const results = useMemo(() => search(docs, deferred), [docs, deferred])
+  const intents = useMemo(() => intentsOf(deferred), [deferred])
+  const samples = useMemo(() => (countSamples && intents.length === 0 ? countSamples(deferred) : 0), [countSamples, intents, deferred])
+  const { results, clues, unused } = useMemo(
+    () => lookUp(docs, deferred, intents, { music: samples > 0 }),
+    [docs, deferred, intents, samples],
+  )
+  // 言葉を取り出して探したときは、光らせる所も「すべて見る」の先も、その言葉に合わせる
+  const words = clues ? clues.join(' ') : deferred
   const loading = !failed && (home === null || news === null)
 
   /** 上下の矢印で結果を移る */
@@ -209,7 +230,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
           {query.trim() === '' ? (
             <div className="px-3 py-3">
               <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-                歌詞の一節でも、「バックアップ」「料金」のような言葉でも探せます。
+                歌詞の一節でも、「曲が消えた」「料金」のような、困りごとややりたいことでも探せます。
                 探した言葉が外に送られることはありません。
               </p>
               {NAV_GROUPS.map((g, i) => (
@@ -234,7 +255,24 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
             </div>
           ) : (
             <>
-              <Results results={results} query={deferred} onDone={onClose} />
+              {clues && (
+                <p className="px-3 pt-2.5 text-[12px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                  文のままでは見つからなかったので、「{clues.join('」「')}」で探しました。
+                  {unused.length > 0 && `「${unused.join('」「')}」は使っていません。`}
+                </p>
+              )}
+              <Results results={results} query={words} onDone={onClose} />
+              {samples > 0 && (
+                <Link
+                  to={`/prompts?q=${encodeURIComponent(deferred.trim())}`}
+                  onClick={onClose}
+                  className="mx-1.5 my-1.5 flex min-h-[48px] items-center gap-2.5 rounded-lg border border-border px-3 py-2 text-[13px] font-semibold leading-snug outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/40"
+                  {...{ [HIT]: '' }}
+                >
+                  <Sparkles aria-hidden className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">プロンプト工房に、近い見本が{samples}件あります →</span>
+                </Link>
+              )}
               <div aria-live="polite">
                 {loading && <p className="px-3 py-3 text-[12.5px] text-muted-foreground">ニュースと図鑑を読み込んでいます…</p>}
                 {failed && (
@@ -242,11 +280,12 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
                     ニュースか図鑑を読み込めませんでした。電波の良い所で開き直してください。
                   </p>
                 )}
-                {!loading && results.length === 0 && query === deferred && (
+                {!loading && results.length === 0 && samples === 0 && query === deferred && (
                   <div className="px-3 py-10 text-center">
                     <p className="text-[13.5px] font-semibold [overflow-wrap:anywhere]">「{query.trim()}」は見つかりませんでした</p>
                     <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
                       短い言葉にするか、ひらがな・英語など別の書き方でお試しください。
+                      「曲が消えた」「歌詞をチェックしたい」のような、やりたいことでも探せます。
                     </p>
                   </div>
                 )}

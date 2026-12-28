@@ -17,7 +17,7 @@ const SCREEN_HINT: Record<string, { sub: string; keywords: string }> = {
   '/storyboard': { sub: 'MVのカット割りを考える', keywords: '絵コンテ mv ショット 動画' },
   '/tools': { sub: '制作ツールの一覧', keywords: '道具 外部ツール' },
   '/secretary': { sub: '名前・見た目・話し方を決める', keywords: 'アシスタント 設定 話し方 レベル' },
-  '/data': { sub: '書き出し・読み込み', keywords: 'バックアップ 保存 復元 機種変更 引っ越し 移行 エクスポート インポート 消えた' },
+  '/data': { sub: '書き出して控える・戻す・別の端末へ移す', keywords: '書き出し 読み込み バックアップ 保存 復元 機種変更 引っ越し 移行 エクスポート インポート 消えた' },
   '/plans': { sub: 'プランとライセンスキー', keywords: '料金 値段 キー メンバーシップ 有料 無料 マイ 加入 解約' },
 }
 
@@ -116,5 +116,11 @@ export function buildSearchDocs({
     url: n.url,
   }))
 
-  return [...songDocs, ...screens, ...tools, ...external, ...prompts, ...guide, ...newsDocs]
+  // 画面ではなく、右上のボタンでできること。場所が思い出せない人のために、行き方だけを出す
+  const tips: SearchDoc[] = [{
+    id: 'tip:theme', group: 'screen', title: '画面の色を変える', hidden: true, fields: [],
+    sub: '右上の太陽・月・炎のボタンで、ライト・ダーク・琥珀から選べます',
+  }]
+
+  return [...songDocs, ...screens, ...tips, ...tools, ...external, ...prompts, ...guide, ...newsDocs]
 }
