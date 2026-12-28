@@ -1,3 +1,4 @@
+import { hasJapanese } from './text'
 import { readBpm } from './userEntries'
 import { bpmToBand, vocalLabel, type PromptEntry } from './types'
 
@@ -62,7 +63,7 @@ const INSTRUMENTS: Instrument[] = [
   { key: 'guitar', label: 'ギター', find: words(GUITAR_MODS, 'guitars?|power chords'), en: 'electric guitar', short: 'guitar', targetOnly: false },
   { key: 'agtr', label: 'アコースティックギター', find: /\bacoustic guitars?\b/gi, en: 'acoustic guitar', short: 'acoustic guitar', targetOnly: true },
   { key: 'strings', label: 'ストリングス', find: /(?<!low )\b(?:(?:orchestral|staccato|disco|pizzicato) )?strings\b/gi, en: 'strings', short: 'string' },
-  { key: 'synth', label: 'シンセ', find: /\b(?:(?:supersaw|saw|plucky|glitchy|analog|arpeggiated|layered|sparkling|square) )*(?:synths?|synthesizers?)\b(?! bass| pads?)/gi, en: 'synth', short: 'synth' },
+  { key: 'synth', label: 'シンセ', find: /\b(?:(?:supersaw|saw|plucky|glitchy|analog|arpeggiated|layered|sparkling|square) )*(?:synths?|synthesizers?)\b(?! bass| pads?|[ -]?pop|wave)/gi, en: 'synth', short: 'synth' },
   { key: 'brass', label: 'ブラス', find: /\b(?:(?:retro|punchy) )?(?:brass(?: section| hits| stabs)?|horns)\b/gi, en: 'brass section', short: 'brass' },
   { key: 'sax', label: 'サックス', find: /\b(?:live )?(?:saxophone|sax)\b/gi, en: 'saxophone', short: 'saxophone' },
   { key: 'trumpet', label: 'トランペット', find: /\b(?:muted )?trumpet\b/gi, en: 'trumpet', short: 'trumpet' },
@@ -88,8 +89,17 @@ function sourceLabel(instrument: Instrument, entry: PromptEntry): string {
   return entry.instruments.find((n) => n.includes('ギター')) ?? instrument.label
 }
 
+/** 日本語で書いた自分用のスタイル。英語の言葉を手がかりに直すので、声と楽器は替えられない */
+export function isJapaneseStyle(entry: PromptEntry): boolean {
+  return hasJapanese(entry.prompt)
+}
+
+/** カンマ区切りでなく、文で書いたスタイル。後ろに言葉を足すときは、文の形で足す */
+const isSentence = (text: string) => /\.\s*$|\.\s+[A-Z]/.test(text)
+
 /** 入れ替えられる、いまの楽器。本文に出てくる順（＝主役に近い順） */
 export function swapSources(entry: PromptEntry): { key: string; label: string }[] {
+  if (isJapaneseStyle(entry)) return []
   const at = (i: Instrument) => entry.prompt.search(new RegExp(i.find.source, 'i'))
   return INSTRUMENTS
     .filter((i) => !i.targetOnly && at(i) >= 0)
@@ -99,6 +109,7 @@ export function swapSources(entry: PromptEntry): { key: string; label: string }[
 
 /** 替え先に選べる楽器。もう本文に入っているものは出さない */
 export function swapTargets(entry: PromptEntry): { key: string; label: string }[] {
+  if (isJapaneseStyle(entry)) return []
   return INSTRUMENTS
     .filter((i) => {
       if (i.key === 'guitar') return !has(/\b(?:electric|distorted|clean|jangly|palm-muted) guitars?|power chords/, entry.prompt)
@@ -163,13 +174,17 @@ function swapBpm(entry: PromptEntry, bpm: number, notes: string[]): PromptEntry 
   const moved = from !== to
   const withNumber = (text: string) =>
     text
-      .replace(new RegExp(`\\b(?:(${TEMPO}) )?\\d{2,3}(?:\\.\\d+)? BPM\\b`, 'gi'), (_, word?: string) =>
+      .replace(new RegExp(`(?:\\b(${TEMPO}) )?(?<![\\d.])\\d{2,3}(?:\\.\\d+)? ?BPM(?![a-z])`, 'gi'), (_, word?: string) =>
         `${word ? `${moved ? TEMPO_WORD[to] : word} ` : ''}${bpm} BPM`)
+      // 自分で書いたものには「BPM 128」「BPM：128」の順もある
+      .replace(/\bBPM( ?[:：=]? ?)\d{2,3}(?!\d)/gi, (_, gap: string) => `BPM${gap}${bpm}`)
       // 文章版の書き出し「A fast …」も、速さが変われば言い換える
       .replace(new RegExp(`^(An?) (?:${TEMPO})\\b`), (head) => (moved ? `A ${TEMPO_WORD[to]}` : head))
 
   let prompt = withNumber(entry.prompt)
-  if (!/\d BPM/.test(prompt)) {
+  if (!/\d ?BPM|BPM ?[:：=]? ?\d/i.test(prompt) && isSentence(prompt)) {
+    prompt = `${prompt.trimEnd()} Around ${bpm} BPM.`
+  } else if (!/\d ?BPM|BPM ?[:：=]? ?\d/i.test(prompt)) {
     // 数字の無い見本には、速さの言葉の所か、先頭のジャンルのすぐ後ろへ書き足す
     const list = chunks(prompt)
     const at = list.findIndex((c) => new RegExp(`^(?:warm |very )?(?:${TEMPO})$`, 'i').test(c))
@@ -356,7 +371,9 @@ function swapVoice(entry: PromptEntry, voice: SwapVoice, notes: string[]): Promp
 
 /** いまの声から替えられるもの。替えても文が変わらないものは出さない */
 export function swapVoices(entry: PromptEntry): SwapVoice[] {
-  const all: SwapVoice[] = ['female', 'male', 'duet', 'instrumental']
+  if (isJapaneseStyle(entry)) return []
+  // 文で書いたものは、歌の部分だけをきれいに抜けないので、男女の入れ替えだけにする
+  const all: SwapVoice[] = isSentence(entry.prompt) ? ['female', 'male'] : ['female', 'male', 'duet', 'instrumental']
   return all.filter((v) => {
     if (v === entry.vocal) return false
     if (v === 'duet' && /\bmale and female\b/.test(entry.prompt)) return false
@@ -375,14 +392,15 @@ function swapInstrument(entry: PromptEntry, fromKey: string | null, toKey: strin
   const label = to.key === 'guitar' ? 'エレキギター' : to.label
 
   if (!from) {
+    const melody = `${capitalize(to.en)} carries the main melody.`
     const list = chunks(entry.prompt)
     // 飾りより前、ジャンル・雰囲気・BPM の後ろに入れる
     const at = Math.min(list.length, Math.max(1, list.findIndex((c) => /BPM/.test(c)) + 1))
     list.splice(at, 0, `prominent ${to.en}`)
     return {
       ...entry,
-      prompt: joinChunks(list),
-      styleLong: entry.styleLong && `${entry.styleLong.trimEnd()} ${capitalize(to.en)} carries the main melody.`,
+      prompt: isSentence(entry.prompt) ? `${entry.prompt.trimEnd()} ${melody}` : joinChunks(list),
+      styleLong: entry.styleLong && `${entry.styleLong.trimEnd()} ${melody}`,
       exclude,
       instruments: [label, ...entry.instruments],
     }

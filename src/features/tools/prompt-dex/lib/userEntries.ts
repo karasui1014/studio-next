@@ -145,6 +145,16 @@ function tidy(entry: PromptEntry): PromptEntry {
   return Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined)) as unknown as PromptEntry
 }
 
+/** 8月までに貯めたものには、BPM の数字や声が入っていないことがある。本文に書いてあれば読んで補う */
+export function fillFromPrompt(entry: PromptEntry): PromptEntry {
+  const bpmNumber = entry.bpmNumber ?? readBpm(entry.prompt)
+  return {
+    ...entry,
+    ...(bpmNumber === undefined ? {} : { bpmNumber, bpm: bpmToBand(bpmNumber) ?? entry.bpm }),
+    vocal: entry.vocal || readVocal(entry.prompt),
+  }
+}
+
 /** 見本を写して、直せる入力欄にする */
 export function formFromSample(entry: PromptEntry): EntryForm {
   return { ...formFromEntry(entry), title: `${entry.title}（自分用）` }

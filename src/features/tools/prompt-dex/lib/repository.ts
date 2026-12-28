@@ -5,7 +5,7 @@ import {
   PROMPT_DEX_SCHEMA_VERSION,
   type PromptEntry,
 } from './types'
-import { dropEntry, putEntry } from './userEntries'
+import { dropEntry, fillFromPrompt, putEntry } from './userEntries'
 
 /**
  * データ取得層の抽象。
@@ -58,6 +58,7 @@ class LocalPromptDexRepository implements PromptDexRepository {
       return parsed
         .map((e) => normalizeEntry(e, 'user'))
         .filter((e): e is PromptEntry => e !== null)
+        .map(fillFromPrompt)
     } catch {
       return []
     }

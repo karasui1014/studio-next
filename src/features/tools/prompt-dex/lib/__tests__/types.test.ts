@@ -80,7 +80,9 @@ describe('復元・インポート(normalizeEntry / parseImport)', () => {
     const e = normalizeEntry({ id: 'x', title: 't', prompt: 'p' }, 'imported')
     expect(e).not.toBeNull()
     expect(e!.emotions).toEqual([])
-    expect(e!.bpm).toBe('mid')
+    // 書いていない速さと声は、決めつけずに空のままにする（「女性ボーカル」などと画面に出てしまうため）
+    expect(e!.bpm).toBe('')
+    expect(e!.vocal).toBe('')
     expect(e!.source).toBe('imported')
   })
 

@@ -35,7 +35,7 @@ function docOf(entry: PromptEntry): Field[] {
   const known = docs.get(entry)
   if (known) return known
   const doc = [
-    field(7, [entry.genre]),
+    field(8, [entry.genre]),
     field(6, [entry.subgenre]),
     field(5, [entry.title]),
     field(4, [

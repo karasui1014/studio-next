@@ -1,251 +1,446 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Copy, Search, Star } from 'lucide-react'
+import { ArrowLeft, Plus, SquareArrowOutUpRight, X } from 'lucide-react'
 
+import { SUNO_CHECKED_AT, SUNO_MODELS, SUNO_SOURCES } from '@/core/facts/suno'
 import { recordActivity } from '@/core/storage/activity'
+import { useDraft } from '@/core/storage/draft'
+import { useSongs, type Song } from '@/core/storage/songs'
 import { cn } from '@/core/ui/cn'
-import { inputClass, ToolHeader } from '../ui'
-import { promptDexRepository } from './lib/repository'
-import { collectOptions, filterAndSort } from './lib/search'
+import { CheckedAt, ToolHeader, useReveal } from '../ui'
+import { CompareView } from './CompareView'
+import { EntryEditor } from './EntryEditor'
+import { FilterPanel } from './FilterPanel'
+import { LEGACY_ID_MAP } from './lib/data'
+import { STORAGE_KEYS } from './lib/deps'
+import { promptDexRepository as repository } from './lib/repository'
+import { filterAndSort } from './lib/search'
+import { describeSwap } from './lib/swap'
+import { COMMON_TIPS } from './lib/tips'
+import { createEmptyFilters, type PromptEntry, type PromptFilters } from './lib/types'
 import {
-  createEmptyFilters, SORT_LABELS, VOCAL_OPTIONS,
-  type PromptEntry, type PromptFilters, type SortKey,
-} from './lib/types'
+  applyForm, createEntryForm, entryFromForm, formFromEntry, formFromSample, type EntryForm,
+} from './lib/userEntries'
+import { ActionButton, Fold, Pill } from './parts'
+import { PromptCard, type CardActions } from './PromptCard'
+import { useDexState } from './useDexState'
+import { ZeroResult } from './ZeroResult'
 
-/** 絞り込みのひとつ分（選択肢が無いときは出さない） */
-function Select({
-  label, value, options, onChange,
-}: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
-  if (options.length === 0) return null
-  return (
-    <label className="min-w-0">
-      <span className="block text-[11px] font-semibold text-muted-foreground">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="mt-0.5 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-[12.5px] outline-none focus:border-primary"
-      >
-        <option value="">すべて</option>
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </label>
-  )
+const STYLE_PROMPT_URL = 'https://karasui1014.github.io/lofi-detective-website/style-prompt-koubou/'
+
+/** 一度に並べる数。全部出すとスマホで長くなりすぎる */
+const PAGE = 12
+
+const SAVE_FAILED =
+  '保存できませんでした。端末の空きが足りないか、プライベートブラウズ（履歴を残さない開き方）になっているかもしれません。大事な文は、コピーしてほかの場所に残してください。'
+
+/** 書きかけ。別の画面へ移っても残す */
+interface Draft {
+  form: EntryForm
+  /** 開いたときの中身。変わったかどうかを見分けるために持つ */
+  start: EntryForm
+  /** 直している自分用の id。新しく作るときは null */
+  editingId: string | null
+  /** 写した元の id。気分や設定を引き継ぐために持つ */
+  baseId: string | null
+  written: string
+  shown: string
 }
+
+const createDraft = (): Draft => ({
+  form: createEntryForm(), start: createEntryForm(), editingId: null, baseId: null, written: '', shown: '',
+})
+
+/** これから開く入力欄 */
+interface Target {
+  form: EntryForm
+  editingId: string | null
+  baseId: string | null
+}
+
+interface Notice {
+  text: string
+  failed?: boolean
+  undo?: () => void
+}
+
+const load = () => [...repository.getUserEntries(), ...repository.getBuiltins()]
+const resolveId = (id: string | null) => (id && Object.hasOwn(LEGACY_ID_MAP, id) ? LEGACY_ID_MAP[id] : id)
 
 /**
  * プロンプト工房。
- * 使えたプロンプトを探して、コピーして、★で貯めておく場所。
- * データは端末内（localStorage）にのみ保存され、外部へは送らない。
+ * いまの Suno で使える見本を探し、直し、自分のプロンプトと一緒に貯めておく場所。
+ * データは端末の中（localStorage）にだけ保存し、外部へは送らない。
  */
 export function PromptDexPage() {
-  const [entries, setEntries] = useState<PromptEntry[]>([])
-  const [favorites, setFavorites] = useState<string[]>([])
-  const [filters, setFilters] = useState<PromptFilters>(createEmptyFilters)
-  const [sort, setSort] = useState<SortKey>('recommended')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const { state, update, songId } = useDexState()
+  const { filters, sort, view } = state
+  const [entries, setEntries] = useState<PromptEntry[]>(load)
+  const [favorites, setFavorites] = useState<string[]>(() => repository.getFavorites())
+  const { value: draft, setValue: setDraft } = useDraft('prompt-dex', createDraft)
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [asking, setAsking] = useState<Target | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [limit, setLimit] = useState(PAGE)
+  /** 探した結果とは別に、先頭へ出す1枚（リンクで来たとき・保存した直後・近いプロンプトへ移ったとき） */
+  const [pinnedId, setPinnedId] = useState(() => resolveId(state.openId))
+  /** このカードまで画面を動かす */
+  const [goTo, setGoTo] = useState<string | null>(() => resolveId(state.openId))
+  const { ref: editorRef, reveal: revealEditor } = useReveal<HTMLHeadingElement>()
 
+  const { songs } = useSongs()
+  const song = songs.find((s) => s.id === songId) ?? null
+
+  const form = useMemo(() => ({ ...createEntryForm(), ...draft.form }), [draft.form])
+  const touched = JSON.stringify(form) !== JSON.stringify({ ...createEntryForm(), ...draft.start })
+
+  // 別のタブやデータ管理の画面で中身が変わったら、読み直す
   useEffect(() => {
-    setEntries([...promptDexRepository.getBuiltins(), ...promptDexRepository.getUserEntries()])
-    setFavorites(promptDexRepository.getFavorites())
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== STORAGE_KEYS.promptDexUser && e.key !== STORAGE_KEYS.promptDexFavorites) return
+      setEntries(load())
+      setFavorites(repository.getFavorites())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
 
-  const options = useMemo(() => collectOptions(entries), [entries])
-  const isFavorite = (id: string) => favorites.includes(id)
+  useEffect(() => {
+    if (!goTo || view !== 'find') return
+    const card = document.getElementById(`prompt-${goTo}`)
+    card?.scrollIntoView({ block: 'start' })
+    card?.focus({ preventScroll: true })
+    setGoTo(null)
+  }, [goTo, view])
 
+  // うまくいった知らせは、しばらくしたら消す。失敗の知らせは、閉じるまで残す
+  useEffect(() => {
+    if (!notice || notice.failed) return
+    const timer = setTimeout(() => setNotice(null), 8000)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  const isFavorite = useCallback((id: string) => favorites.includes(id), [favorites])
+  const openId = resolveId(state.openId)
   const visible = useMemo(
-    () => filterAndSort(entries, filters, sort, isFavorite),
-    // favorites は isFavorite 経由で使うので依存に入れる
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entries, filters, sort, favorites],
+    () => filterAndSort(entries, filters, sort, isFavorite), [entries, filters, sort, isFavorite],
   )
+  const opened = openId === null ? undefined : entries.find((e) => e.id === openId)
+  // 開いている1枚は、条件に合わなくても、まだ並べていない所にあっても、必ず見えるようにする
+  const pinned = opened && (openId === pinnedId || !visible.slice(0, limit).includes(opened)) ? opened : undefined
+  const list = pinned ? [pinned, ...visible.filter((e) => e !== pinned)] : visible
+  const genres = useMemo(() => [...new Set(repository.getBuiltins().map((e) => e.genre))], [])
 
-  const set = <K extends keyof PromptFilters>(key: K, value: PromptFilters[K]) =>
-    setFilters((prev) => ({ ...prev, [key]: value }))
-
-  const toggleFavorite = (entry: PromptEntry) => {
-    const next = isFavorite(entry.id)
-      ? favorites.filter((id) => id !== entry.id)
-      : [entry.id, ...favorites]
-    setFavorites(next)
-    promptDexRepository.saveFavorites(next)
+  const changeFilters = (next: PromptFilters) => {
+    setPinnedId(null)
+    setLimit(PAGE)
+    update({ filters: next, openId: null })
   }
 
-  const copy = (entry: PromptEntry) => {
-    navigator.clipboard?.writeText(entry.prompt)
-    recordActivity({ id: entry.id, kind: 'prompt', label: entry.title, to: '/prompts', url: null })
+  /** この1枚を先頭に出して開き、そこまで動く */
+  const show = (id: string) => {
+    setPinnedId(id)
+    setGoTo(id)
+    update({ openId: id, view: 'find' })
+  }
+
+  const store = (entry: PromptEntry, message: string): boolean => {
+    if (!repository.putUserEntry(entry)) {
+      setNotice({ text: SAVE_FAILED, failed: true })
+      return false
+    }
+    setEntries(load())
+    setNotice({ text: message })
+    return true
+  }
+
+  // ---------- 入力欄 ----------
+
+  const openEditor = (target: Target) => {
+    setAsking(null)
+    setDraft((prev) => ({ ...prev, ...target, start: target.form }))
+    setEditorOpen(true)
+    update({ view: 'find' })
+    revealEditor()
+  }
+
+  /** 書きかけがあるときは、消してよいかを先に聞く */
+  const startEditor = (target: Target) => {
+    if (!touched) {
+      openEditor(target)
+      return
+    }
+    // 同じものの続きなら聞かない。Suno から写した文のように、元が無いものは毎回べつのものとして扱う
+    const from = target.editingId ?? target.baseId
+    if (from !== null && from === (draft.editingId ?? draft.baseId)) setEditorOpen(true)
+    else setAsking(target)
+    update({ view: 'find' })
+    revealEditor()
+  }
+
+  const startNew = () => {
+    if (!touched) {
+      openEditor({ form: createEntryForm(), editingId: null, baseId: null })
+      return
+    }
+    setEditorOpen(true)
+    revealEditor()
+  }
+
+  const clearEditor = () => {
+    setDraft((prev) => ({ ...prev, form: createEntryForm(), start: createEntryForm(), editingId: null, baseId: null }))
+    setEditorOpen(false)
+    setAsking(null)
+  }
+
+  const saveEditor = () => {
+    const current = entries.find((e) => e.id === draft.editingId && e.source !== 'builtin')
+    const base = entries.find((e) => e.id === draft.baseId)
+    const entry = current ? applyForm(current, form) : entryFromForm(form, base)
+    if (!store(entry, current ? '変更を保存しました。' : '自分用に保存しました。')) return
+    clearEditor()
+    show(entry.id)
+  }
+
+  // ---------- カードの操作 ----------
+
+  const actions: CardActions = {
+    onOpen: (id) => { update({ openId: id }); if (id) setGoTo(id) },
+    onJump: show,
+    onToggleFavorite: (entry) => {
+      // 別のタブで付けた★を消さないよう、保存の直前に読み直す
+      const now = repository.getFavorites()
+      const next = now.includes(entry.id) ? now.filter((id) => id !== entry.id) : [entry.id, ...now]
+      if (repository.saveFavorites(next)) setFavorites(next)
+      else setNotice({ text: SAVE_FAILED, failed: true })
+    },
+    onEdit: (entry) => startEditor({ form: formFromEntry(entry), editingId: entry.id, baseId: null }),
+    onCopyToEdit: (entry) => startEditor({ form: formFromSample(entry), editingId: null, baseId: entry.id }),
+    onDelete: (entry) => {
+      if (!repository.removeUserEntry(entry.id)) {
+        setNotice({ text: '削除できませんでした。もう一度お試しください。', failed: true })
+        return
+      }
+      setEntries(load())
+      update({ openId: null })
+      setNotice({
+        text: `「${entry.title}」を削除しました。`,
+        undo: () => { if (store(entry, '元に戻しました。')) show(entry.id) },
+      })
+    },
+    onSaveSwap: (entry, swapped) => {
+      const saved = entryFromForm({ ...formFromEntry(swapped.entry), ...describeSwap(entry, swapped) }, swapped.entry)
+      if (store(saved, '自分用に保存しました。題名やメモは「編集する」で直せます。')) show(saved.id)
+    },
+    onCompare: (style) => {
+      setDraft((prev) => ({ ...prev, written: style }))
+      update({ view: 'check' })
+      window.scrollTo({ top: 0 })
+    },
   }
 
   return (
     <div className="animate-fade-in pb-6">
       <ToolHeader
         title="プロンプト工房"
-        description="使えるプロンプトを探して、コピーして、★で貯めておけます。"
+        description={`いまの Suno（${SUNO_MODELS.latest}）向けの見本を、思いついた言葉で探せます。直したものや、自分で書いたものも貯められます。`}
       />
+      <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
+        ここは見本から選ぶ場所です。言葉を選んで組み立てるなら{' '}
+        <a
+          href={STYLE_PROMPT_URL}
+          target="_blank"
+          rel="noopener noreferrer external"
+          referrerPolicy="no-referrer"
+          onClick={() => recordActivity({ id: 'style-prompt', kind: 'tool', label: 'スタイルプロンプト工房', to: null, url: STYLE_PROMPT_URL })}
+          className="font-semibold text-primary underline underline-offset-2"
+        >
+          スタイルプロンプト工房（無料）
+          <SquareArrowOutUpRight className="ml-0.5 inline h-3 w-3" />
+        </a>
+        {' '}へ。
+      </p>
 
-      {/* 検索と絞り込み */}
-      <div className="mt-4 rounded-xl border border-border bg-card p-3.5">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={filters.keyword}
-            onChange={(e) => set('keyword', e.target.value)}
-            placeholder="キーワードで探す（例: lo-fi、夜、女性ボーカル）"
-            className={cn(inputClass, 'pl-9')}
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="やること">
+        <Pill on={view === 'find'} aria-pressed={view === 'find'} onClick={() => update({ view: 'find' })}>さがす・貯める</Pill>
+        <Pill on={view === 'check'} aria-pressed={view === 'check'} onClick={() => update({ view: 'check' })}>効き目を見る</Pill>
+      </div>
+
+      {view === 'check' ? (
+        <div className="mt-3">
+          <CompareView
+            written={draft.written}
+            shown={draft.shown}
+            onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            onKeep={(style) => startEditor({ form: { ...createEntryForm(), prompt: style.trim() }, editingId: null, baseId: null })}
           />
         </div>
+      ) : (
+        <div className="mt-3">
+          {song && (
+            <SongBand song={song} entries={entries} onSearch={(keyword) => changeFilters({ ...createEmptyFilters(), keyword })} />
+          )}
 
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-          <Select label="ジャンル" value={filters.genre} options={options.genres} onChange={(v) => set('genre', v)} />
-          <Select label="感情" value={filters.emotion} options={options.emotions} onChange={(v) => set('emotion', v)} />
-          <Select label="用途" value={filters.use} options={options.uses} onChange={(v) => set('use', v)} />
-          <label className="min-w-0">
-            <span className="block text-[11px] font-semibold text-muted-foreground">ボーカル</span>
-            <select
-              value={filters.vocal}
-              onChange={(e) => set('vocal', e.target.value)}
-              className="mt-0.5 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-[12.5px] outline-none focus:border-primary"
-            >
-              <option value="">すべて</option>
-              {VOCAL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </label>
-          <label className="min-w-0">
-            <span className="block text-[11px] font-semibold text-muted-foreground">並び順</span>
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as SortKey)}
-              className="mt-0.5 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-[12.5px] outline-none focus:border-primary"
-            >
-              {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
-                <option key={k} value={k}>{SORT_LABELS[k]}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => set('favoritesOnly', !filters.favoritesOnly)}
-            aria-pressed={filters.favoritesOnly}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold',
-              filters.favoritesOnly
-                ? 'border-premium bg-premium/15 text-premium'
-                : 'border-border text-muted-foreground',
+          <FilterPanel
+            entries={entries}
+            filters={filters}
+            sort={sort}
+            count={visible.length}
+            isFavorite={isFavorite}
+            onChange={(patch) => changeFilters({ ...filters, ...patch })}
+            onSort={(next) => { setPinnedId(null); update({ sort: next }) }}
+            onClear={() => { changeFilters(createEmptyFilters()); update({ sort: 'recommended' }) }}
+          >
+            {!editorOpen && (
+              <ActionButton onClick={startNew}>
+                <Plus className="h-4 w-4" />
+                {touched ? '書きかけの続きを書く' : '自分用を足す'}
+              </ActionButton>
             )}
-          >
-            <Star className={cn('h-3.5 w-3.5', filters.favoritesOnly && 'fill-premium')} />
-            ★だけ表示
-          </button>
-          <button
-            type="button"
-            onClick={() => { setFilters(createEmptyFilters()); setSort('recommended') }}
-            className="rounded-full border border-border px-3 py-1 text-[12px] font-semibold text-muted-foreground"
-          >
-            条件をクリア
-          </button>
-          <span className="ml-auto text-[12px] text-muted-foreground">{visible.length}件</span>
-        </div>
-      </div>
+          </FilterPanel>
 
-      {/* 一覧 */}
-      <div className="mt-4 grid gap-2.5 lg:grid-cols-2 2xl:grid-cols-3">
-        {visible.map((e) => {
-          const open = openId === e.id
-          return (
-            <div key={e.id} className="flex flex-col rounded-xl border border-border bg-card p-3.5">
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] font-bold leading-snug">{e.title}</p>
-                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
-                    {e.description}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleFavorite(e)}
-                  aria-pressed={isFavorite(e.id)}
-                  aria-label={isFavorite(e.id) ? 'お気に入りから外す' : 'お気に入りに入れる'}
-                  className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent"
-                >
-                  <Star className={cn('h-4 w-4', isFavorite(e.id) && 'fill-premium text-premium')} />
-                </button>
-              </div>
-
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {[e.genre, ...e.emotions.slice(0, 2), e.vocal].filter(Boolean).map((t) => (
-                  <span key={t} className="rounded bg-muted px-1.5 py-px text-[10.5px] text-muted-foreground">
-                    {t}
-                  </span>
+          <div className="mt-2.5">
+            <Fold title="Suno への貼り方と、どの見本にも使えるコツ">
+              <dl className="space-y-2.5">
+                {COMMON_TIPS.map((t) => (
+                  <div key={t.title}>
+                    <dt className="font-semibold">{t.title}</dt>
+                    <dd className="text-muted-foreground">{t.body}</dd>
+                  </div>
                 ))}
-                {e.beginnerFriendly && (
-                  <span className="rounded bg-primary/12 px-1.5 py-px text-[10.5px] font-semibold text-primary">
-                    はじめてでも使いやすい
-                  </span>
-                )}
+              </dl>
+              <CheckedAt date={SUNO_CHECKED_AT} sourceUrl={SUNO_SOURCES.releaseNotes} className="mt-3 block" />
+            </Fold>
+          </div>
+
+          {/* 見出しは閉じていても置いておく。離れたカードから開いたときに、ここへ画面を動かすため */}
+          <h2
+            ref={editorRef}
+            tabIndex={-1}
+            className={editorOpen || asking ? 'mt-4 scroll-mt-20 text-[15px] font-bold outline-none' : 'sr-only'}
+          >
+            {draft.editingId ? '自分のプロンプトを直す' : '自分のプロンプトを足す'}
+          </h2>
+          {asking && (
+            <div role="alert" className="mt-2 rounded-xl border border-border bg-card p-3.5 text-[13px] leading-relaxed">
+              <p className="break-words">
+                {`書きかけの「${form.title.trim() || '題名なし'}」があります。新しく開くと、この書きかけは消えます。`}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <ActionButton tone="primary" onClick={() => { setAsking(null); setEditorOpen(true) }}>書きかけを続ける</ActionButton>
+                <ActionButton onClick={() => openEditor(asking)}>書きかけを消して、新しく開く</ActionButton>
               </div>
-
-              <code className="mt-2.5 block break-all rounded-lg bg-muted px-2.5 py-2 font-mono text-[11.5px] leading-relaxed">
-                {e.prompt}
-              </code>
-
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                <button type="button" onClick={() => copy(e)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-[12.5px] font-semibold">
-                  <Copy className="h-3.5 w-3.5" />
-                  コピー
-                </button>
-                <button type="button" onClick={() => setOpenId(open ? null : e.id)}
-                  className="rounded-lg px-2 py-1.5 text-[12.5px] font-semibold text-muted-foreground">
-                  {open ? '閉じる' : '使い方を見る'}
-                </button>
-              </div>
-
-              {open && (
-                <div className="mt-2.5 space-y-2 border-t border-border pt-2.5 text-[12px] leading-relaxed">
-                  {e.successPoints.length > 0 && (
-                    <div>
-                      <p className="font-semibold">うまくいきやすい点</p>
-                      <ul className="mt-0.5 text-muted-foreground">
-                        {e.successPoints.map((s) => <li key={s}>・{s}</li>)}
-                      </ul>
-                    </div>
-                  )}
-                  {e.failurePoints.length > 0 && (
-                    <div>
-                      <p className="font-semibold">つまずきやすい点</p>
-                      <ul className="mt-0.5 text-muted-foreground">
-                        {e.failurePoints.map((s) => <li key={s}>・{s}</li>)}
-                      </ul>
-                    </div>
-                  )}
-                  {e.adjustments.length > 0 && (
-                    <div>
-                      <p className="font-semibold">調整のしかた</p>
-                      <ul className="mt-0.5 text-muted-foreground">
-                        {e.adjustments.map((s) => <li key={s}>・{s}</li>)}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
-          )
-        })}
-      </div>
+          )}
+          {editorOpen && !asking && (
+            <div className="mt-2 rounded-xl border border-primary/50 bg-card p-3.5">
+              <EntryEditor
+                key={`${draft.editingId}-${draft.baseId}`}
+                form={form}
+                editing={draft.editingId !== null}
+                touched={touched}
+                genres={genres}
+                onChange={(patch) => setDraft((prev) => ({ ...prev, form: { ...form, ...prev.form, ...patch } }))}
+                onSave={saveEditor}
+                onClose={() => (touched ? setEditorOpen(false) : clearEditor())}
+                onDiscard={clearEditor}
+              />
+            </div>
+          )}
 
-      {visible.length === 0 && (
-        <p className="py-14 text-center text-sm text-muted-foreground">
-          条件に合うプロンプトがありませんでした。
-        </p>
+          {openId !== null && !opened && (
+            <p role="status" className="mt-3 rounded-xl border border-border bg-card p-3.5 text-[13px]">
+              開こうとしたプロンプトが見つかりませんでした。削除したか、別の端末で作ったものかもしれません。
+            </p>
+          )}
+
+          {list.length > 0 && (
+            <div className="mt-4 grid grid-flow-row-dense items-start gap-2.5 lg:grid-cols-2 2xl:grid-cols-3">
+              {list.slice(0, limit).map((e) => (
+                <PromptCard
+                  key={`${e.source}-${e.id}`}
+                  entry={e}
+                  entries={entries}
+                  open={openId === e.id}
+                  favorite={isFavorite(e.id)}
+                  songId={songId}
+                  actions={actions}
+                />
+              ))}
+            </div>
+          )}
+          {list.length > limit && (
+            <ActionButton className="mt-3 w-full bg-card" onClick={() => setLimit(limit + PAGE * 2)}>
+              {`もっと見る（あと${list.length - limit}件）`}
+            </ActionButton>
+          )}
+          {visible.length === 0 && (
+            <ZeroResult
+              entries={entries}
+              filters={filters}
+              isFavorite={isFavorite}
+              onChange={(patch) => changeFilters({ ...filters, ...patch })}
+              onReplace={changeFilters}
+              onAdd={startNew}
+            />
+          )}
+        </div>
       )}
 
-      <Link to="/tools" className="mt-6 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
+      <Link to="/tools" className="mt-6 inline-flex min-h-[44px] items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
         <ArrowLeft className="h-3.5 w-3.5" />
         制作ツールへ戻る
       </Link>
+
+      {notice && (
+        <div
+          role={notice.failed ? 'alert' : 'status'}
+          className={cn(
+            'fixed inset-x-4 bottom-20 z-30 flex items-center gap-2 rounded-xl border bg-card py-2 pl-3.5 pr-1.5 text-[13px] leading-relaxed shadow-lg',
+            'lg:bottom-4 lg:left-auto lg:right-4 lg:max-w-md',
+            notice.failed ? 'border-destructive/60' : 'border-border',
+          )}
+        >
+          <span className="min-w-0 flex-1 break-words">{notice.text}</span>
+          {notice.undo && <ActionButton onClick={notice.undo}>元に戻す</ActionButton>}
+          <button
+            type="button"
+            aria-label="知らせを閉じる"
+            onClick={() => setNotice(null)}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 曲の画面から来たとき。曲に書いてあるジャンルや雰囲気で、すぐ探せるようにする */
+function SongBand({ song, entries, onSearch }: { song: Song; entries: PromptEntry[]; onSearch: (keyword: string) => void }) {
+  const words = [...new Set([`${song.genre} ${song.mood}`.trim(), song.genre.trim(), song.mood.trim()])].filter(Boolean)
+  const hits = words
+    .map((word) => ({
+      word,
+      count: filterAndSort(entries, { ...createEmptyFilters(), keyword: word }, 'recommended', () => false).length,
+    }))
+    .filter((h) => h.count > 0)
+  const title = song.title.trim() || '無題の曲'
+
+  return (
+    <div className="mb-2.5 rounded-xl border border-border bg-muted/50 p-3.5 text-[13px] leading-relaxed">
+      <p className="break-words">
+        {`「${title}」に使うプロンプトを探しています。選んだら「くわしく」から曲に保存できます。`}{' '}
+        <Link to={`/songs/${song.id}`} className="underline underline-offset-2">曲に戻る</Link>
+      </p>
+      {hits.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {hits.map((h) => (
+            <Pill key={h.word} className="bg-card" onClick={() => onSearch(h.word)}>{`${h.word}で探す（${h.count}件）`}</Pill>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

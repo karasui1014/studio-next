@@ -291,8 +291,8 @@ export function normalizeEntry(raw: unknown, fallbackSource: PromptSource): Prom
     genre: typeof r.genre === 'string' ? r.genre : '',
     subgenre: typeof r.subgenre === 'string' ? r.subgenre : '',
     emotions: asStringArray(r.emotions),
-    bpm: typeof r.bpm === 'string' ? r.bpm : 'mid',
-    vocal: typeof r.vocal === 'string' ? r.vocal : 'female',
+    bpm: typeof r.bpm === 'string' ? r.bpm : '',
+    vocal: typeof r.vocal === 'string' ? r.vocal : '',
     instruments: asStringArray(r.instruments),
     era: typeof r.era === 'string' ? r.era : '',
     uses: asStringArray(r.uses),
@@ -304,7 +304,7 @@ export function normalizeEntry(raw: unknown, fallbackSource: PromptSource): Prom
     tags: asStringArray(r.tags),
     version: typeof r.version === 'string' ? r.version : 'v1',
     createdAt: typeof r.createdAt === 'string' ? r.createdAt : now,
-    updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : now,
+    updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : typeof r.createdAt === 'string' ? r.createdAt : now,
     source: validSources.includes(r.source as PromptSource)
       ? (r.source as PromptSource)
       : fallbackSource,

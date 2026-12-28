@@ -4,25 +4,24 @@ import { SUNO_LIMITS } from '@/core/facts/suno'
 import { BUILTIN_PROMPTS } from '../data'
 import { applySwap, describeSwap, swapSources, swapTargets, swapVoices, type Swap } from '../swap'
 import { bpmToBand, type PromptEntry } from '../types'
+import { createEntryForm, entryFromForm, fillFromPrompt } from '../userEntries'
 
 const get = (id: string) => BUILTIN_PROMPTS.find((e) => e.id === id)!
 const styles = (e: PromptEntry) => `${e.prompt}\n${e.styleLong ?? ''}`
 
-/** 文として壊れていないか。どの見本を、どう替えても通ること */
-function expectClean(e: PromptEntry, label: string) {
-  for (const text of [e.prompt, e.styleLong, e.exclude, e.lyricTemplate]) {
-    if (text === undefined) continue
-    expect(text.trim(), label).not.toBe('')
-    expect(text, label).not.toMatch(/undefined|null|, ,|,,| {2}|\( |^,|,$/)
-    // a と an の食い違い
-    expect(text, label).not.toMatch(/\ba (?:electric|acoustic|organ|upbeat|energetic|intimate|instrumental)\b/i)
-    expect(text, label).not.toMatch(/\ban (?:grand|slow|fast|mid|guitar|piano|brass|strings?|synth|flute|solo)\b/i)
-    // 同じ言葉が続けて並んでいない
-    expect(text, label).not.toMatch(/\b([a-z]{4,}) \1\b/i)
-  }
-  expect(e.prompt.length, label).toBeLessThanOrEqual(SUNO_LIMITS.style)
-  expect((e.styleLong ?? '').length, label).toBeLessThanOrEqual(SUNO_LIMITS.style)
-  for (const line of (e.lyricTemplate ?? '').split('\n').filter(Boolean)) expect(line, label).toMatch(/^\[[^[\]]+\]$/)
+/** 文として壊れている所を並べる。何千通りも調べるので、expect は最後に1回だけ呼ぶ（1つずつ呼ぶと時間切れになることがある） */
+function problems(e: PromptEntry): string[] {
+  const found: string[] = []
+  const texts = [e.prompt, e.styleLong, e.exclude, e.lyricTemplate].filter((t): t is string => t !== undefined)
+  const wrong: [string, RegExp][] = [
+    ['空・つなぎの崩れ', /^\s*$|undefined|null|, ,|,,| {2}|\( |^,|,$/],
+    ['a と an', /\ba (?:electric|acoustic|organ|upbeat|energetic|intimate|instrumental)\b|\ban (?:grand|slow|fast|mid|guitar|piano|brass|strings?|synth|flute|solo)\b/i],
+    ['同じ言葉が続く', /\b([a-z]{4,}) \1\b/i],
+  ]
+  for (const text of texts) for (const [name, re] of wrong) if (re.test(text)) found.push(`${name}：${text}`)
+  for (const text of [e.prompt, e.styleLong ?? '']) if (text.length > SUNO_LIMITS.style) found.push(`長すぎる：${text.length}字`)
+  for (const line of (e.lyricTemplate ?? '').split('\n')) if (line && !/^\[[^[\]]+\]$/.test(line)) found.push(`骨組み：${line}`)
+  return found
 }
 
 describe('BPM の差し替え', () => {
@@ -95,9 +94,39 @@ describe('楽器の入れ替え', () => {
   })
 })
 
+describe('自分で書いたもの', () => {
+  const own = (prompt: string) => fillFromPrompt(entryFromForm({ ...createEntryForm(), title: '自分の', prompt }))
+  const bpm = (prompt: string, n = 90) => applySwap(own(prompt), { bpm: n }).entry.prompt
+
+  it('BPM の書き方が違っても、数字が二重にならない', () => {
+    expect(bpm('rock, 170bpm, raw vocals')).toBe('rock, 90 BPM, raw vocals')
+    expect(bpm('rock, BPM 170')).toBe('rock, BPM 90')
+    expect(bpm('BPM：170、切ない曲')).toBe('BPM：90、切ない曲')
+    expect(bpm('切ないピアノ、70BPM')).toBe('切ないピアノ、90 BPM')
+    expect(bpm('piano')).toBe('piano, 90 BPM')
+  })
+
+  it('文で書いたものには、文の形で足す', () => {
+    const text = 'A dreamy synth pop song with airy vocals.'
+    expect(bpm(text)).toBe(`${text} Around 90 BPM.`)
+    expect(swapVoices(own(text))).toEqual(['female', 'male'])
+    expect(applySwap(own(text), { voice: 'male' }).entry.prompt).toBe('A dreamy synth pop song with airy male vocals.')
+    // synth pop はジャンルの名前。シンセという楽器とは数えない
+    expect(swapSources(own(text))).toEqual([])
+    expect(applySwap(own(text), { instrument: { from: null, to: 'violin' } }).entry.prompt).toBe(`${text} Solo violin carries the main melody.`)
+  })
+
+  it('日本語で書いたものは、声と楽器を替えられない（食い違う言葉を足さないため）', () => {
+    const e = own('切ないピアノバラード、女性ボーカル')
+    expect([...swapVoices(e), ...swapSources(e), ...swapTargets(e)]).toEqual([])
+    expect(applySwap(e, { voice: 'male' }).entry).toBe(e)
+  })
+})
+
 describe('全部の見本で壊れない', () => {
   it('どの見本を、どう替えても、文が崩れず・もとの見本は変わらない', () => {
     const before = JSON.stringify(BUILTIN_PROMPTS)
+    const found: string[] = []
     for (const e of BUILTIN_PROMPTS) {
       const swaps: Swap[] = [60, 95, 120, 170].map((bpm) => ({ bpm }))
       for (const voice of swapVoices(e)) swaps.push({ voice }, { voice, bpm: 100 })
@@ -106,18 +135,18 @@ describe('全部の見本で壊れない', () => {
         for (const from of swapSources(e)) swaps.push({ instrument: { from: from.key, to: to.key } })
       }
       for (const swap of swaps) {
-        const label = `${e.id} ${JSON.stringify(swap)}`
         const { entry, changes } = applySwap(e, swap)
-        if (changes.length === 0) expect(entry, label).toBe(e)
-        else expect(entry.prompt, label).not.toBe(e.prompt)
-        expectClean(entry, label)
+        const bad = problems(entry)
+        if (changes.length === 0 ? entry !== e : entry.prompt === e.prompt) bad.push('変えた・変えないが、知らせと合わない')
         if (swap.bpm && swap.bpm !== e.bpmNumber) {
-          expect(entry.bpm, label).toBe(bpmToBand(swap.bpm))
+          if (entry.bpm !== bpmToBand(swap.bpm)) bad.push('速さの区分が違う')
           const numbers = [...styles(entry).matchAll(/(\d+) BPM/g)].map((m) => Number(m[1]))
-          expect([...new Set(numbers)], label).toEqual([swap.bpm])
+          if (numbers.length === 0 || numbers.some((n) => n !== swap.bpm)) bad.push(`BPM が残っている：${numbers.join()}`)
         }
+        found.push(...bad.map((x) => `${e.id} ${JSON.stringify(swap)} ${x}`))
       }
     }
+    expect(found).toEqual([])
     expect(JSON.stringify(BUILTIN_PROMPTS)).toBe(before)
   })
 

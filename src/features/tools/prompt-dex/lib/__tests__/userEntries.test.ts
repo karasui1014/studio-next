@@ -101,6 +101,12 @@ describe('保存', () => {
     expect(raw[1]).toEqual(strange)
   })
 
+  it('声や BPM が入っていない古いデータは、本文から読める分だけ補う', () => {
+    store.set(KEY, JSON.stringify([{ id: 'a', title: 'A', prompt: 'lo-fi, 80 BPM' }, { id: 'b', title: 'B', prompt: 'soft male vocal' }]))
+    expect(repo.getUserEntries()[0]).toMatchObject({ bpmNumber: 80, bpm: 'mid', vocal: '' })
+    expect(repo.getUserEntries()[1]).toMatchObject({ bpm: '', vocal: 'male' })
+  })
+
   it('壊れた保存データは、控えを取ってから新しく始める', () => {
     store.set(KEY, '{こわれ')
     expect(repo.putUserEntry(entryFromForm(form(), undefined, NOW))).toBe(true)
