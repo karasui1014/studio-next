@@ -472,9 +472,9 @@ function UnreadableNotice({ texts }: { texts: string[] }) {
     <div role="alert" className="mb-2.5 rounded-xl border border-destructive/60 bg-card p-3.5 text-[13px] leading-relaxed">
       <p className="font-bold">前に貯めた自分用のデータを、読めませんでした</p>
       <p className="mt-1">
-        データの形が壊れているようです。消してはいません。中身は文字のまま取り出せるので、ファイルに残しておくと安心です。
-        新しい自分用は、このまま足せます。
+        データの形が壊れているようです。消してはいません。中身は文字のまま取り出せるので、ファイルに書き出しておくと安心です。
       </p>
+      <p>新しい自分用は、このまま足せます。</p>
       <div className="mt-2 flex flex-wrap items-start gap-2">
         <ActionButton tone="primary" onClick={download}>ファイルに書き出す</ActionButton>
         <CopyButton text={text} label="中身をコピー" />
