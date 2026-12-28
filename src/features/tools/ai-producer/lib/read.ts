@@ -1,224 +1,25 @@
+import { EMPTY_FLOW, mergeFlows, readFlow, type Flow } from './flow'
 import {
-  EXTRA_GENRES, GENRES, INSTRUMENTS, INSTRUMENT_WORDS, MOODS, OTHER_MOOD_WORDS, SCENES, SINGERS,
-  STOP_WORDS, VOICE_QUALITIES, genreById,
-  type Scene, type SingerId,
-} from './vocab'
+  GENRE_BY_WORD, GENRE_EN, INSTRUMENT_EN, JAPANESE, MOOD_BY_WORD, MOOD_EN, NOT_VOCAL, OTHER_MOOD_EN, PLACE_JA, VOICE_EN,
+  affirmed, blank, clauseAround, guardFor, inPlace, negationLength, normalize, scanJapanese, takeWords,
+  type GenreHit, type MoodHit,
+} from './scan'
+import { readTempo, TEMPO_EN, type TempoRead } from './tempo'
+import { FEELS, SCENES, VOICE_QUALITIES, genreById, type Scene, type SingerId } from './vocab'
+import { aboutVoice, EITHER_VOICE, readVoice, topicFirst, voiceSpans, type VoiceHit } from './voice'
+
+export { JAPANESE, normalize } from './scan'
+export type { GenreHit, MoodHit } from './scan'
+export { voiceTag, type VoiceHit } from './voice'
 
 /**
  * 書いてもらった文章（日本語・英語・まぜ書き）から、ジャンル・雰囲気・声・テンポ・楽器を読み取る。
  *
- * ■ 読み違いを防ぐための約束
- * - 英語は語の境界を見る。trap の中の rap、organic の中の organ、breakfast の中の fast を拾わない。
- * - 日本語は長い言葉から順に取り、取った所はもう読まない。「夜明け」を「夜」とも読まない。
+ * ■ 読み違いを防ぐための約束（言葉の見つけ方は scan.ts、曲の途中の話は flow.ts、声は voice.ts、速さは tempo.ts）
  * - 「暗くしない」「ドラムなし」のように打ち消している言葉は、指定ではなく「入れたくないもの」とみなす。
  * - 「イントロはドラムなしで」のように場所の決まった打ち消しは、曲全体の「入れたくないもの」にしない。
  *   Exclude（入れない音）は曲全体に効くので、そこへ移すと曲からその楽器が消えてしまう。
  */
-
-/** 全角・半角と大文字・小文字の違いをそろえる（照合用。画面には元の文字を出す） */
-export function normalize(text: string): string {
-  return text.normalize('NFKC').toLowerCase().replace(/[’‘]/g, "'")
-}
-
-export const JAPANESE = /[ぁ-んァ-ヶ一-龠々]/
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/** 英単語を境界つきで探す。後読みは古い iPhone で動かないので使わない */
-function wordRe(words: readonly string[]): RegExp {
-  const body = [...words].sort((a, b) => b.length - a.length).map(escapeRe).join('|')
-  return new RegExp(`(^|[^a-z0-9])(${body})(?:'?s|es)?(?=$|[^a-z0-9])`, 'g')
-}
-
-/** 見つけた語を空白に置き換えながら探す（長い語から取り、同じ場所を二度読まない） */
-function takeWords(text: string, re: RegExp): { found: string[]; rest: string } {
-  const found: string[] = []
-  const rest = text.replace(re, (all: string, before: string, word: string) => {
-    found.push(word)
-    return before + ' '.repeat(all.length - before.length)
-  })
-  return { found, rest }
-}
-
-const blank = (s: string) => ' '.repeat(s.length)
-
-/** word … 実際に書かれていた言葉（小文字にそろえたもの）。どこを直せばよいかを、本人の言葉で伝えるため */
-export interface GenreHit { id: string | null; label: string; tag: string; like: string | null; word?: string }
-export interface MoodHit { id: string; label: string; tag: string; word?: string }
-
-const GENRE_BY_WORD = new Map<string, GenreHit>()
-for (const g of EXTRA_GENRES) {
-  for (const w of [g.tag, ...g.en, ...g.ja]) {
-    GENRE_BY_WORD.set(normalize(w), { id: null, label: g.label, tag: g.tag, like: g.like ?? null })
-  }
-}
-for (const g of GENRES) {
-  for (const w of [g.tag, ...g.en, ...g.ja]) {
-    GENRE_BY_WORD.set(normalize(w), { id: g.id, label: g.label, tag: g.tag, like: g.id })
-  }
-}
-const MOOD_BY_WORD = new Map<string, MoodHit>()
-for (const m of MOODS) {
-  for (const w of [m.tag, ...m.en, ...m.ja]) {
-    MOOD_BY_WORD.set(normalize(w), { id: m.id, label: m.label, tag: m.tag })
-  }
-}
-
-const isAscii = (w: string) => !JAPANESE.test(w)
-const GENRE_EN = wordRe([...GENRE_BY_WORD.keys()].filter(isAscii))
-const MOOD_EN = wordRe([...MOOD_BY_WORD.keys()].filter(isAscii))
-const OTHER_MOOD_EN = wordRe(OTHER_MOOD_WORDS)
-const INSTRUMENT_EN = wordRe(INSTRUMENT_WORDS)
-
-/** 声の指定ではない「vocal」（声ネタ・ミックスの話）を先にどける */
-const NOT_VOCAL = /vocal chops?|vocal-forward( mix)?|chopped vocals?|choir claps/g
-const INST_EN = /(^|[^a-z])(instrumentals?|no vocals?|without vocals?|no singing)(?=$|[^a-z])/
-const VOICE_EN = wordRe([
-  'female', 'male', 'vocal', 'vocalist', 'voice', 'singer', 'sung', 'choir', 'duet', 'rap', 'rapper', 'rapping',
-  'whisper', 'whispered', 'whispery', 'falsetto', 'soprano', 'tenor', 'alto', 'baritone', 'a cappella', 'acapella',
-  'girl group', 'boy band',
-])
-
-type JaKind = 'genre' | 'mood' | 'instrument' | 'stop' | 'singer'
-interface JaEntry { word: string; kind: JaKind; value: string }
-const JA_ENTRIES: JaEntry[] = [
-  ...STOP_WORDS.map((w) => ({ word: normalize(w), kind: 'stop' as const, value: '' })),
-  ...[...GENRE_BY_WORD.keys()].filter((w) => !isAscii(w)).map((w) => ({ word: w, kind: 'genre' as const, value: w })),
-  ...[...MOOD_BY_WORD.keys()].filter((w) => !isAscii(w)).map((w) => ({ word: w, kind: 'mood' as const, value: w })),
-  ...INSTRUMENTS.flatMap((i) => i.ja.map((w) => ({ word: normalize(w), kind: 'instrument' as const, value: i.tag }))),
-  ...SINGERS.flatMap((s) => s.ja.map((w) => ({ word: normalize(w), kind: 'singer' as const, value: s.id }))),
-].sort((a, b) => b.word.length - a.word.length)
-
-/**
- * 打ち消し。直前の言葉を「入れたくないもの」とみなす。
- * 「静かなくらし」を打ち消しと読まないよう、「なく」は後ろも見る。
- * 「ピアノがないと寂しい」「ドラムがない所が気になる」は、ほしいという話なので外す。
- */
-const NEGATION = new RegExp(
-  '^(?:(い|く|に|な|しく|るく|さ|っぽく|く?は|く?も|感は|系は|が|を)?|(?:い|な|の)?(?:感じ|雰囲気|曲調|曲)(?:は|を|に)?)\\s*('
-  + '(?:(?:では|じゃ|で)な(?:い|く)|ならない|なりすぎない|しない|しすぎない|すぎない|入れない|使わない|ない|いらない|要らない)'
-  + '(?!と(?!い[いう]|嬉し|うれし|助か)|所|ところ|の[がはも])'
-  + '|なりすぎず|すぎず|なくて|なく(?=$|[しも、。\\s])|なし|無し|抜き|抜いて|入れず|使わず|以外|禁止|ng'
-  + '|入れたくない|使いたくない|外したい|外して|消したい|消して|なくしたい|抜きたい|避けたい|避けて|やめ|苦手|嫌)',
-)
-/** 「バラードより激しい曲」。比べているだけなので、指定でも「入れたくないもの」でもない */
-const COMPARED = /^(な曲|の曲)?より(?!の)/
-
-const negatedAfter = (text: string, end: number) => NEGATION.test(text.slice(end, end + 18)) || COMPARED.test(text.slice(end, end + 5))
-
-/** 曲の一部だけの話をしている言葉 */
-const PLACE_EN =
-  /\b(intros?|verses?|pre-?chorus(es)?|chorus(es)?|bridges?|outros?|hooks?|interludes?|breakdowns?|until|till|before|after|during|while|when|first|second|third|final|last|opening|beginning|starts?|middle|ending|half|bars?|sections?|moments?)\b/
-export const PLACE_JA =
-  /イントロ|前奏|[a-d]メロ|サビ|間奏|ブリッジ|アウトロ|出だし|歌い出し|始まり|始めは|最初|冒頭|途中|終わり|最後|前半|後半|[0-9]番|から入/
-
-/** その場所を含む、ひと区切りの文。「イントロは、ドラムなし」のように、読点の前が場所の話のときは、つなげて見る */
-function clauseAround(text: string, at: number, end: number): string {
-  let from = at
-  while (from > 0 && !/[。.;\n!?]/.test(text[from - 1])
-    && !(/[、,]/.test(text[from - 1]) && !/[はでに]/.test(text[from - 2] ?? ''))) from -= 1
-  let to = end
-  while (to < text.length && !/[。.;\n!?、,]/.test(text[to])) to += 1
-  return text.slice(from, to).trim()
-}
-const inPlace = (clause: string) => PLACE_EN.test(clause) || PLACE_JA.test(clause)
-
-interface JaHit extends JaEntry { index: number; negated: boolean; compared: boolean }
-
-function scanJapanese(text: string): JaHit[] {
-  let rest = text
-  const hits: JaHit[] = []
-  for (const entry of JA_ENTRIES) {
-    let at = rest.indexOf(entry.word)
-    while (at >= 0) {
-      const end = at + entry.word.length
-      hits.push({ ...entry, index: at, negated: negatedAfter(text, end), compared: COMPARED.test(text.slice(end, end + 5)) })
-      rest = rest.slice(0, at) + '\u0000'.repeat(entry.word.length) + rest.slice(end)
-      at = rest.indexOf(entry.word)
-    }
-  }
-  return hits.filter((h) => h.kind !== 'stop').sort((a, b) => a.index - b.index)
-}
-
-export interface VoiceHit {
-  singer: SingerId | null
-  quality: string | null
-  /** 日本語で書かれていたときの、スタイル欄に入れる英語 */
-  tag: string
-  label: string
-}
-
-export function voiceTag(singer: string, quality: string | null): string {
-  const s = SINGERS.find((x) => x.id === singer)
-  if (!s) return ''
-  if (s.id === 'inst') return s.tag
-  const q = VOICE_QUALITIES.find((x) => x.id === quality)
-  return q ? `${q.tag} ${s.tag}` : s.tag
-}
-
-/** 打ち消されていない、最初の一致。「ハスキーじゃない声」の「ハスキー」を拾わないため */
-function affirmed(text: string, re: RegExp): RegExpExecArray | null {
-  const all = new RegExp(re.source, 'g')
-  for (let m = all.exec(text); m; m = all.exec(text)) {
-    if (!negatedAfter(text, m.index + m[0].length)) return m
-  }
-  return null
-}
-
-/** 「力強い男性ボーカル」のような、声の話をしている所だけから声の感じを読む */
-function readJapaneseQuality(text: string): string | null {
-  // 歌い方の言葉だけで声の話だと分かるもの
-  const own: [RegExp, string][] = [[/こぶし|ビブラート/, 'vibrato'], [/ウィスパー|ささやくよう/, 'breathy'], [/ハスキー/, 'husky']]
-  const sure = own.find(([re]) => affirmed(text, re))
-  if (sure) return sure[1]
-  // 「女性ボーカル（透明感のある）」のように、かっこで後ろに添える書き方も読む
-  const re = /([^、,。\n;；]{0,14})(ボーカル|ヴォーカル|歌声|歌い方|声|シンガー|歌手|ボイス)(?:\(([^)]{1,30})\))?/g
-  for (let m = re.exec(text); m; m = re.exec(text)) {
-    const around = `${m[1]}、${m[3] ?? ''}`
-    const hit = VOICE_QUALITIES.find((q) => q.ja.some((w) => affirmed(around, new RegExp(escapeRe(normalize(w))))))
-    if (hit) return hit.id
-  }
-  return null
-}
-
-function readVoice(text: string, jaHits: JaHit[]): VoiceHit | null {
-  const en = text.replace(NOT_VOCAL, blank)
-  const singerHit = jaHits.find((h) => h.kind === 'singer')
-  const quality = readJapaneseQuality(text)
-  // 「男性デュエット」を、男女のデュエットと取り違えない
-  const pair = affirmed(text, /(男|女)性?(同士|どうし|二人|2人)?の?デュエット/)
-  if (pair && !/男女/.test(text)) {
-    const singer: SingerId = pair[1] === '女' ? 'female' : 'male'
-    return { singer, quality, tag: `${singer} duet vocals`, label: singer === 'female' ? '女性どうしのデュエット' : '男性どうしのデュエット' }
-  }
-  if (singerHit) {
-    const singer = singerHit.value as SingerId
-    const label = SINGERS.find((s) => s.id === singer)!.label
-    return { singer, quality, tag: voiceTag(singer, quality), label }
-  }
-  // 「女性の優しい声で」のように、間に言葉が入る書き方。「女性ボーカルではなく」は拾わない
-  const ja = affirmed(text, /(女性|男性|女の人|男の人|女の子|男の子)[^、,。\n]{0,10}?(ボーカル|ヴォーカル|歌声|歌|声)/)
-  if (ja) {
-    const girl = ja[1].startsWith('女')
-    const singer: SingerId = ja[1].endsWith('の子') ? (girl ? 'girl' : 'boy') : girl ? 'female' : 'male'
-    return { singer, quality, tag: voiceTag(singer, quality), label: SINGERS.find((s) => s.id === singer)!.label }
-  }
-  if (INST_EN.test(en)) return { singer: 'inst', quality: null, tag: '', label: '歌なし（インスト）' }
-  const words = takeWords(en, VOICE_EN).found
-  if (words.length > 0) {
-    const has = (w: string) => words.includes(w)
-    const singer: SingerId | null = (has('duet') && has('female') === has('male')) || (has('female') && has('male')) ? 'duet'
-      : has('female') || has('soprano') || has('alto') || has('girl group') ? 'female'
-        : has('male') || has('tenor') || has('baritone') || has('boy band') ? 'male'
-          : has('choir') ? 'choir' : null
-    return { singer, quality, tag: '', label: SINGERS.find((s) => s.id === singer)?.label ?? '声の指定あり' }
-  }
-  if (affirmed(text, /ラップ/)) return { singer: null, quality: 'rap', tag: 'rhythmic rap flow', label: 'ラップ' }
-  // 「ウィスパーボイスで」のように、性別は無いが声の感じはある
-  const q = VOICE_QUALITIES.find((x) => x.id === quality)
-  if (q) return { singer: null, quality, tag: `${q.tag} vocals`, label: `${q.label}（声の感じ）` }
-  return null
-}
 
 export interface Bpm { min: number; max: number }
 
@@ -252,16 +53,10 @@ export function formatBpm(bpm: Bpm): string {
   return bpm.min === bpm.max ? `${bpm.min} BPM` : `${bpm.min}-${bpm.max} BPM`
 }
 
-/** 「速い」は、曲の速さのことだけを拾う（fast arpeggios は楽器の話なので拾わない） */
-const TEMPO_EN =
-  /(^|[^a-z])((up|mid|down)[- ]?tempo|tempo|(slow|fast)(?=\s*($|,|\.|-?paced|tempo|driving|burning))|laid-back|half-time|double-time)(?=$|[^a-z])/
-const TEMPO_JA: [RegExp, string][] = [
-  [/スローテンポ|ゆっくり|遅め/, 'slow tempo'], [/ミドルテンポ/, 'mid-tempo'], [/アップテンポ|速め/, 'fast tempo'],
-]
-
-const ERAS: [RegExp, string, string][] = [
+export const ERAS: [RegExp, string, string][] = [
   [/70年代/, '70s vintage style', '70年代'], [/80年代/, '80s retro style', '80年代'],
-  [/90年代/, '90s style', '90年代'], [/2000年代|00年代/, '2000s style', '2000年代'],
+  [/90年代/, '90s style', '90年代'], [/2000年代|00年代/, '2000s style', '2000年代'], [/60年代/, '60s vintage style', '60年代'],
+  [/平成(っぽ|風|の(曲|歌|ポップ|j))/, '2000s Japanese pop style', '平成'],
 ]
 /** 「80年代っぽい」→ 工房と同じ英語 */
 export function readEra(text: string): { tag: string; label: string } | null {
@@ -277,6 +72,18 @@ export interface TextRead {
   voice: VoiceHit | null
   bpm: Bpm | null
   tempoWord: boolean
+  /** 日本語で書かれた速さ（数字ではないもの） */
+  tempo: { tag: string; label: string } | null
+  /** 「速くない」のように、打ち消された速さ */
+  notTempo: TempoRead['not']
+  /** ラップは入れないと書かれている */
+  noRap: boolean
+  /** 曲全体で「入れない」と読んだものの、書かれた言葉。読み違いに気づけるように、画面に出す */
+  offWords: { label: string; tag: string }[]
+  /** 「洋楽みたいな」のような、音の作りの希望 */
+  feels: { tag: string; label: string }[]
+  /** 声は男女どちらでもよいと書かれている */
+  eitherVoice: boolean
   /** 日本語で書かれた楽器を、スタイル欄に入れる英語にしたもの */
   instruments: string[]
   hasInstrument: boolean
@@ -315,9 +122,16 @@ const PLAIN_NAME: Record<string, string> = {
   フルート: 'flute', アルペジオ: 'arpeggios', 太鼓: 'taiko',
 }
 
+/** 打ち消された「ラップ」の場所。「スラップなし」の中のラップは拾わない */
+function negatedRap(text: string): number[] {
+  const fits = guardFor(text)
+  return [...text.matchAll(/ラップ/g)].map((m) => m.index).filter((at) => fits(at, at + 3) && negationLength(text, at + 3) > 0)
+}
+
 export function readText(source: string): TextRead {
   const unwanted: string[] = []
   const unwantedInPlace: string[] = []
+  const offWords: TextRead['offWords'] = []
   const whole = normalize(source)
   const text = whole.replace(UNWANTED_EN, (all: string, before: string, what: string, at: number) => {
     const start = at + before.length
@@ -339,25 +153,53 @@ export function readText(source: string): TextRead {
       if (h.value === 'female' || h.value === 'male') unwanted.push(`${h.value} vocals`)
       continue
     }
+    // 「悲しすぎない」は、少しならよい、という話。入れない音に書くと、頼まれた切なさまで消えてしまう
+    if (h.excess) continue
     const end = h.index + h.word.length
     const clause = clauseAround(text, h.index, end)
-    if (h.kind === 'instrument' && inPlace(clause)) unwantedInPlace.push(clause)
-    else if (h.kind === 'genre') unwanted.push(GENRE_BY_WORD.get(h.value)!.tag)
+    if (h.kind === 'instrument' && inPlace(clause)) { unwantedInPlace.push(clause); continue }
+    // 「明る」のような切れはしを見せないよう、雰囲気は表の名前で出す
+    offWords.push(h.kind === 'mood' ? { label: MOOD_BY_WORD.get(h.value)!.label, tag: MOOD_BY_WORD.get(h.value)!.tag }
+      : { label: h.word, tag: h.kind === 'genre' ? GENRE_BY_WORD.get(h.value)!.tag : h.value })
+    if (h.kind === 'genre') unwanted.push(GENRE_BY_WORD.get(h.value)!.tag)
     else if (h.kind === 'mood') unwanted.push(MOOD_BY_WORD.get(h.value)!.tag)
     else if (h.kind === 'instrument') unwanted.push(PLAIN_NAME[h.word] ?? h.value)
   }
-  const kept = ja.filter((h) => !h.negated)
+  // 「声は女性以外」
+  for (const t of topicFirst(text).filter((x) => x.negated)) {
+    notSingers.push(t.who)
+    if (t.who === 'female' || t.who === 'male') unwanted.push(`${t.who} vocals`)
+  }
+  // 「ラップなし」。楽器と同じように、場所が決まっていれば、曲全体の「入れない音」にはしない
+  // 「英語のラップは入れないで、日本語ラップだけ」。ラップ自体は要るので、丸ごと外さない
+  const noRap = affirmed(text, /ラップ/) ? [] : negatedRap(text)
+  for (const at of noRap) {
+    const clause = clauseAround(text, at, at + 3)
+    if (inPlace(clause)) { unwantedInPlace.push(clause); continue }
+    offWords.push({ label: 'ラップ', tag: 'rap' })
+    unwanted.push('rap', 'spoken word')
+  }
+  // 「優しい声」の優しさは、声の話。曲全体の雰囲気には数えない
+  const kept = ja.filter((h) => !h.negated && !(h.kind === 'mood' && aboutVoice(text, h.index, h.index + h.word.length)
+    && VOICE_QUALITIES.some((q) => q.ja.some((w) => h.word.startsWith(normalize(w)) || normalize(w).startsWith(h.word)))))
 
+  // 「ギターとピアノの弾き語り」は、ピアノだけの曲ではない
+  const withOther = kept.some((h) => GENRE_BY_WORD.get(h.value)?.tag === 'solo piano and vocals' && /(と|や|・|&|も)$/.test(text.slice(0, h.index)))
+  // 「ピアノ1本の弾き語り」。弾き語りをフォークと読むと、頼んでいないアコギが入る
+  const soloPiano = kept.some((h) => h.word === 'ピアノ') && !kept.some((h) => h.kind === 'instrument' && /ギター|アコギ|ウクレレ/.test(h.word))
   const genreEn = takeWords(text.replace(NOT_VOCAL, blank), GENRE_EN)
   const genres = [
     ...genreEn.found.map((w) => ({ ...GENRE_BY_WORD.get(w)!, word: w })),
-    ...kept.filter((h) => h.kind === 'genre').map((h) => ({ ...GENRE_BY_WORD.get(h.value)!, word: h.word })),
+    ...kept.filter((h) => h.kind === 'genre').map((h) => ({ ...GENRE_BY_WORD.get(soloPiano && h.word === '弾き語り' ? 'ピアノ弾き語り' : withOther && GENRE_BY_WORD.get(h.value)?.tag === 'solo piano and vocals' ? '弾き語り' : h.value)!, word: h.word })),
   ]
   const moods = [
     ...takeWords(genreEn.rest, MOOD_EN).found.map((w) => ({ ...MOOD_BY_WORD.get(w)!, word: w })),
     ...kept.filter((h) => h.kind === 'mood').map((h) => ({ ...MOOD_BY_WORD.get(h.value)!, word: h.word })),
   ]
   const instruments = kept.filter((h) => h.kind === 'instrument').map((h) => h.value)
+    .filter((i) => !(i === 'grand piano' && genres.some((g) => g.tag === 'solo piano and vocals')))
+  if (withOther) instruments.push('grand piano')
+  const { tempo, not: notTempo, used } = readTempo(text)
   // 「choir claps」は声ではなく手拍子なので、楽器を探すときは戻しておく
   const instrumentText = /choir claps/.test(text) ? `${genreEn.rest} claps` : genreEn.rest
 
@@ -365,16 +207,32 @@ export function readText(source: string): TextRead {
     genres: uniqueBy(genres, (g) => g.tag),
     moods: uniqueBy(moods, (m) => m.id),
     hasMood: moods.length > 0 || takeWords(genreEn.rest, OTHER_MOOD_EN).found.length > 0,
-    voice: readVoice(text, kept),
+    voice: EITHER_VOICE.test(text) ? null : readVoice(text, kept),
     bpm: findBpm(text),
-    tempoWord: TEMPO_EN.test(text) || TEMPO_JA.some(([re]) => re.test(text)),
+    tempoWord: TEMPO_EN.test(text) || used.length > 0,
+    tempo, notTempo, noRap: noRap.length > 0,
+    feels: FEELS.filter((f) => f.re.test(text)).map(({ tag, label }) => ({ tag, label })),
+    eitherVoice: EITHER_VOICE.test(text),
     instruments: [...new Set(instruments)],
     hasInstrument: instruments.length > 0 || takeWords(instrumentText, INSTRUMENT_EN).found.length > 0,
     scenes: SCENES.filter((s) => s.re.test(source)),
-    unwanted: [...new Set(unwanted)],
+    unwanted: [...new Set(unwanted)], offWords: uniqueBy(offWords, (o) => o.label),
     unwantedInPlace: [...new Set(unwantedInPlace)],
     notSingers: [...new Set(notSingers)],
   }
+}
+
+/** 単独では曲の形が決まりにくく、ほかのジャンルに添えて使うもの */
+const isSpice = (g: GenreHit) => g.id === 'wafu' || g.tag === 'rock band sound' || g.tag === "children's song" || g.tag === 'Christmas song'
+/** ほかのジャンルに添えるときの英語。「和風ロック」に epic Japanese orchestral と書くと、ロックよりオーケストラが勝ってしまう */
+export const spiceTag = (g: GenreHit) => (g.id === 'wafu' ? 'Japanese traditional influence' : g.tag)
+
+/** 書かれたジャンルを、主役と、添えるものに分ける。日本語では、後ろに来るほうが主役（「ジャズ風のヒップホップ」） */
+export function castGenres(found: GenreHit[]): { main: GenreHit | null; side: GenreHit | null; rest: GenreHit[] } {
+  const order = [...found].reverse()
+  const main = order.find((g) => !isSpice(g)) ?? order[0] ?? null
+  const others = order.filter((g) => g !== main && !(main && g.tag.split(' ').every((w) => main.tag.includes(w))))
+  return { main, side: others[0] ?? null, rest: others.slice(1) }
 }
 
 /** ジャンルの定番（BPM・楽器）を借りられる相手。ロックなら J-ROCK の定番を借りる */
@@ -403,6 +261,8 @@ export interface PromptRead extends TextRead {
   untranslated: string[]
   /** 「○○風」「○○みたいな」と書かれた、人や作品の名前らしいもの */
   likes: string[]
+  /** 「最初は静かで」のような、曲の途中の話（日本語で書かれたとき） */
+  flow: Flow
 }
 
 function isProse(text: string): boolean {
@@ -436,27 +296,36 @@ function splitParts(raw: string): { parts: string[]; balanced: boolean } {
 
 /** 日本語の1かたまりを、役割ごとの英語に分ける */
 function translate(read: TextRead, part: string): StyleToken[] {
-  const text = normalize(part)
   const era = readEra(part)
   // 「アップテンポ」は雰囲気の言葉としても読むので、二重に足さない
-  const tempo = read.bpm ? undefined : TEMPO_JA.find(([re]) => re.test(text) && !(re.test('アップテンポ') && read.moods.length > 0))
+  const spiced = castGenres(read.genres)
+  const quick = read.tempo?.tag === 'fast tempo' && read.moods.some((m) => m.word === 'アップテンポ')
+  const tempo = read.bpm || quick || !JAPANESE.test(part) ? null : read.tempo
   return [
-    ...read.genres.map((g) => ({ kind: 'genre' as const, text: g.tag })),
+    ...read.genres.map((g) => ({ kind: 'genre' as const, text: g !== spiced.main && spiced.main ? spiceTag(g) : g.tag })),
     ...read.moods.map((m) => ({ kind: 'mood' as const, text: m.tag })),
     ...(read.voice?.tag ? [{ kind: 'voice' as const, text: read.voice.tag }] : []),
     ...(read.bpm ? [{ kind: 'tempo' as const, text: formatBpm(read.bpm) }] : []),
-    ...(tempo ? [{ kind: 'tempo' as const, text: tempo[1] }] : []),
+    ...(tempo ? [{ kind: 'tempo' as const, text: tempo.tag }] : []),
     ...read.instruments.map((i) => ({ kind: 'instrument' as const, text: i })),
+    ...read.feels.map((f) => ({ kind: 'other' as const, text: f.tag })),
     ...(era ? [{ kind: 'other' as const, text: era.tag }] : []),
   ]
 }
 
 /** 「○○風」「○○みたいな」の ○○ が、人の名前ではないと分かるもの */
-const NOT_A_NAME = /^(和|洋|中華|昭和|平成|令和|大正|明治|アニメ|ゲーム|映画|海外|欧米|民族|南国|異国|学園|近未来|未来|都会|日本|韓国|アメリカ|イギリス|ヨーロッパ|[0-9]+年代|.*(り|日|朝|昼|夜|春|夏|秋|冬|海|空|森|街|時代))$/
-const LIKE_SUFFIX = /^(さん|先生)?(風|っぽ[いくさ]|みたい[なに]|のような|のように)/
+export const NOT_A_NAME = /^(和|洋|洋楽|邦楽|中華|昭和|平成|令和|大正|明治|アニメ|ゲーム|映画|海外|欧米|民族|南国|異国|学園|近未来|未来|都会|田舎|日本|南米|北欧|沖縄|中東|大人|子ども|子供|絵本|物語|童話|ドラマ|cm|bgm|少女|少年|天使|悪魔|魔法|宇宙|嵐|雨|雪|風|花|星|月|太陽|虹|光|炎|水|氷|韓国|アメリカ|イギリス|ヨーロッパ|[0-9]+年代|.*(り|日|朝|昼|夜|春|夏|秋|冬|海|空|森|街|時代|漫画|マンガ|映画|音楽|曲|歌|の子|の人|たち))$/
+export const LIKE_SUFFIX = /^(さん|先生|ちゃん|くん)?(の(曲|歌))?(風|っぽ[いくさ]|みたい|のような|のように)/
 
-/** 音の中身を持たない、つなぎの言葉。英語にできなくても困らないので、知らせない */
-const EMPTY_WORDS = /^(曲|感|感じ|系|風|音|的|調|歌|声|歌声|方|雰囲気|気持|サウンド|テンポ|リズム|メロディ|ボーカル|ヴォーカル|ボイス|シンガー|歌手|全体|少|強|高|低|大|小|多|中心|主役|主体|使|入|効|響|鳴|鳴り響|流|作|聴|出|楽曲|ソング|ミュージック|bpm|女性|男性|女|男|人|子)[ぁ-ん]*$/
+/**
+ * 音の中身を持たない、つなぎの言葉。英語にできなくても困らないので、知らせない。
+ * 「女性」「男性」は入れない。声として使えなかったときに、黙って消えてしまうため。
+ */
+export const EMPTY_WORDS = /^(曲|感|感じ|系|風|音|的|調|歌|声|歌声|方|雰囲気|気持|サウンド|テンポ|リズム|メロディ|ボーカル|ヴォーカル|ボイス|シンガー|歌手|全体|メイン|少|強|高|低|大|小|多|中心|主役|主体|使|入|効|響|鳴|鳴り響|流|作|聴|出|楽曲|ソング|ミュージック|bpm|一番|一本|贈|日|時|頃|中|前|後|所|部分|ビート|ナンバー|チューン|フレーズ|アレンジ|バンド|ライン|編成|要素|テイスト|入り|多め|少なめ|歌詞|曲調|ジャンル|人|子|目立|聞こえ|伝|飲|走|混|全開|合|足|加)[ぁ-ん]*$/
+
+/** 声が決まらなかったときは、「声」「ボーカル」も中身のある言葉。「子どもの声で」を、黙って消さない */
+export const isEmptyWord = (word: string, read: TextRead) => EMPTY_WORDS.test(word)
+  && !(!read.voice && !read.eitherVoice && read.notSingers.length === 0 && /^(声|歌声|ボーカル|ヴォーカル|ボイス|シンガー|歌手)[ぁ-ん]*$/.test(word))
 
 /**
  * 英語にできなかった言葉を、日本語のかたまりから拾い出す。
@@ -465,13 +334,14 @@ const EMPTY_WORDS = /^(曲|感|感じ|系|風|音|的|調|歌|声|歌声|方|雰
 function leftovers(part: string, read: TextRead): { words: string[]; likes: string[] } {
   let rest = normalize(part)
   const wipe = (re: RegExp) => { rest = rest.replace(new RegExp(re.source, 'g'), blank) }
-  for (const h of scanJapanese(rest)) rest = rest.slice(0, h.index) + blank(h.word) + rest.slice(h.index + h.word.length)
+  const spans = [...readTempo(rest).used, ...voiceSpans(rest, read.voice)]
+  // 「暗すぎない」は、どこにも使っていないので、消さずに見せる
+  for (const h of scanJapanese(rest).filter((x) => !x.excess)) rest = rest.slice(0, h.index) + blank(h.word) + rest.slice(h.index + h.word.length)
   for (const [re] of ERAS) wipe(re)
-  for (const [re] of TEMPO_JA) wipe(re)
-  if (read.voice?.quality) {
-    const q = VOICE_QUALITIES.find((x) => x.id === read.voice!.quality)
-    for (const w of q?.ja ?? []) wipe(new RegExp(escapeRe(normalize(w))))
-  }
+  for (const f of FEELS) wipe(f.re)
+  wipe(EITHER_VOICE)
+  for (const [from, to] of spans) rest = rest.slice(0, from) + ' '.repeat(to - from) + rest.slice(to)
+  if (read.noRap) wipe(/ラップ/)
   const words: string[] = []
   const likes: string[] = []
   const re = /お?[一-龠々ァ-ヶー0-9]+(?:しい|い|り)?|[a-z][a-z0-9&'.-]*(?:\s+[a-z][a-z0-9&'.-]*)*/g
@@ -488,10 +358,22 @@ function leftovers(part: string, read: TextRead): { words: string[]; likes: stri
       continue
     }
     if (tail) word = tail[1]
-    if (/^[0-9]+$/.test(word) || EMPTY_WORDS.test(word.toLowerCase()) || /^[ァ-ヶー]$/.test(word)) continue
+    if (/^[0-9]+$/.test(word) || isEmptyWord(word.toLowerCase(), read) || /^[ァ-ヶー]$/.test(word)) continue
     words.push(word)
   }
   return { words, likes }
+}
+
+/**
+ * 「夜に駆ける」みたいな、のように、かぎかっこで書かれた作品や人の名前。
+ * 中の言葉（夜・恋・静か）を音の希望として読まないよう、先に取り出しておく。「君の名は。みたいな」は、途中の「。」で切れないようにも見る。
+ */
+const QUOTED_NAME = /[「『"“]([^「」『』"“”\n]{2,30})[」』"”](?=\s*(さん|先生)?(の(曲|歌|主題歌|ような|ように)|風|っぽ|みたい|系|くらい|ぐらい))/g
+const DOTTED_NAME = /([^、。,\n「」『』\s]{2,20}。)(?=みたい|っぽ|のよう|風)/g
+export function takeNames(text: string): { rest: string; names: string[] } {
+  const names: string[] = []
+  const take = (all: string, name: string) => { names.push(name); return '\uE000'.repeat(all.length) }
+  return { rest: text.replace(QUOTED_NAME, take).replace(DOTTED_NAME, take), names }
 }
 
 /** かっこの中の言葉で、そのかたまりの役割を決めない（「guitar (jazzy)」は楽器） */
@@ -500,14 +382,21 @@ const outside = (part: string) => part.replace(/[([][^)\]]*[)\]]/g, ' ').trim() 
 export function readPrompt(source: string): PromptRead {
   const raw = source.trim()
   const japanese = JAPANESE.test(raw)
+  const named = japanese ? takeNames(raw) : { rest: raw, names: [] }
+  // 日本語はどのみち英語に置き替えるので、合わないかっこは区切りとして扱ってよい
+  let split = splitParts(named.rest)
+  if (!split.balanced && japanese) split = splitParts(named.rest.replace(/[()[\]（）［］【】]/g, '、'))
+  // スタイル欄に「バンド」とだけ書くのは、バンドの音にしたいという意味
+  split = { ...split, parts: split.parts.map((p) => (/^バンド$/.test(p.trim()) ? 'バンドサウンド' : p)) }
+  const flows = split.parts.map((p) => (JAPANESE.test(p) ? readFlow(p) : EMPTY_FLOW))
   const base = {
-    ...readText(raw), source: raw, japanese, broken: false,
+    ...readText(japanese ? split.parts.map((p, i) => (flows[i].parts.length > 0 || flows[i].gradual ? flows[i].rest : p)).join('、') : raw),
+    source: raw, japanese, broken: false, flow: mergeFlows(flows),
     tokens: [] as StyleToken[], untranslated: [] as string[], likes: [] as string[],
   }
+  // 「和風ロック」の土台はロック。添えるほうを後ろにする
+  base.genres = [...base.genres.filter((g) => !isSpice(g)), ...base.genres.filter(isSpice)]
   if (!raw) return { ...base, form: 'empty' }
-  let split = splitParts(raw)
-  // 日本語はどのみち英語に置き替えるので、合わないかっこは区切りとして扱ってよい
-  if (!split.balanced && japanese) split = splitParts(raw.replace(/[()[\]（）［］【】]/g, '、'))
   if (!split.balanced || isProse(raw)) {
     // 文章の中の「no drums」は、たいてい「出だしは」のような場所の話。曲全体の「入れない音」とは決めつけない
     return {
@@ -518,20 +407,25 @@ export function readPrompt(source: string): PromptRead {
 
   const tokens: StyleToken[] = []
   const untranslated: string[] = []
-  const likes: string[] = []
+  const likes: string[] = named.names.map((n) => `${n}風`)
   const unwanted: string[] = []
-  for (const part of split.parts) {
+  for (const [i, whole] of split.parts.entries()) {
+    const flow = flows[i]
+    const moves = flow.parts.length > 0 || flow.gradual !== null
+    // 曲の途中の話は、歌詞の見出しに回す。残った所だけを、曲全体の指定として読む
+    const part = moves ? flow.rest.replace(/\uE000/g, ' ').trim() : whole
     const read = readText(part)
-    if (JAPANESE.test(part)) {
+    if (JAPANESE.test(whole)) {
       const made = translate(read, part)
       tokens.push(...made)
       unwanted.push(...read.unwanted)
       const left = leftovers(part, read)
       likes.push(...left.likes)
       // 「サビは大合唱」の「サビは」は、スタイル欄の単語にはできない
-      if (made.length > 0 && PLACE_JA.test(normalize(part))) untranslated.push(`${part}（場所の指定）`)
+      if (moves) untranslated.push(...left.words)
+      else if (made.length > 0 && PLACE_JA.test(normalize(part))) untranslated.push(`${part}（場所の指定）`)
       else if (made.length > 0) untranslated.push(...left.words)
-      else if (read.unwanted.length === 0 && read.unwantedInPlace.length === 0 && left.likes.length === 0) untranslated.push(part)
+      else if (read.unwanted.length === 0 && read.unwantedInPlace.length === 0 && left.likes.length === 0) untranslated.push(part.replace(/\uE000/g, '').trim())
       continue
     }
     const role = readText(outside(part))
@@ -548,6 +442,6 @@ export function readPrompt(source: string): PromptRead {
   }
   return {
     ...base, form: 'tags', tokens: uniqueBy(tokens, (t) => t.text.toLowerCase()),
-    unwanted: [...new Set(unwanted)], untranslated: [...new Set(untranslated)], likes: [...new Set(likes)],
+    unwanted: [...new Set(unwanted)], untranslated: [...new Set(untranslated)].filter(Boolean), likes: [...new Set(likes)],
   }
 }

@@ -1,3 +1,5 @@
+import type { Unused } from './unused'
+
 /** いまの段階。選ぶと、聞くことと、出てくる順番が変わる */
 export const STAGES = [
   { id: 'make', label: 'これから作る', note: '足りない指定を決めて、作る前の準備をします' },
@@ -31,6 +33,8 @@ export interface ProducerInput {
   troubles: string[]
   /** ほかに気になること（自由な文） */
   note: string
+  /** 「気になること」が読めず、近い札から選んでもらったときの、その文。同じ文で何度も聞かないために残す */
+  noteAnswered: string
   /** 公開先の札（facts/release の id） */
   destinations: string[]
   plan: SunoPlan
@@ -53,7 +57,7 @@ export interface ProducerInput {
 export function createEmptyInput(): ProducerInput {
   return {
     songId: null, stage: '', title: '', aim: '', sunoPrompt: '', lyrics: '',
-    troubles: [], note: '', destinations: [], plan: '', version: '', ownParts: [],
+    troubles: [], note: '', noteAnswered: '', destinations: [], plan: '', version: '', ownParts: [],
     audience: '', genre: '', mood: '', singer: '', quality: '', bpm: '', duration: '', keep: '',
   }
 }
@@ -104,6 +108,8 @@ export interface Step {
   /** 但し書き（プランの条件・残したい所への注意など） */
   notes?: string[]
   choice?: Choice
+  /** 「気になること」が読めなかったときの、近い困りごとの札 */
+  near?: { id: string; label: string; for: string }[]
   /** 公開のルールのときだけ */
   service?: string
   severity?: 'stop' | 'must' | 'care' | 'know'
@@ -145,6 +151,8 @@ export interface ProducerResult {
   /** 公開のルールの、いちばん古い確認日。ルールを出していなければ空 */
   rulesCheckedAt: string
   sheet: Sheet | null
+  /** 狙いの文のうち、使わなかった所と、その理由 */
+  unused: Unused[]
   /** まだ決まっていないもの */
   choices: Choice[]
   good: string[]

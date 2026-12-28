@@ -9,6 +9,8 @@ import { CheckedAt, CopyButton } from '../ui'
 import { narrowingHint } from './lib/analyze'
 import type { Progress } from './lib/compare'
 import { buildConsult } from './lib/consult'
+import { cueGuide } from './lib/lyrics'
+import type { Unused } from './lib/unused'
 import type { Passed } from './lib/saved'
 import { STAGES, TARGET_LABEL, type Choice, type ProducerInput, type ProducerResult, type Sheet, type Stage, type Step } from './lib/types'
 
@@ -38,7 +40,7 @@ function Fold({ title, note, children, open }: { title: ReactNode; note?: ReactN
 function Tags({ step }: { step: Step }) {
   return (
     <span className="flex flex-wrap gap-1.5 text-[11px]">
-      <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{step.service ?? TARGET_LABEL[step.target]}</span>
+      <span className="rounded-full bg-muted px-2 py-0.5 text-foreground/80">{step.service ?? TARGET_LABEL[step.target]}</span>
       {step.severity && <SeverityTag severity={step.severity} />}
     </span>
   )
@@ -50,7 +52,7 @@ function Tags({ step }: { step: Step }) {
  */
 function SeverityTag({ severity }: { severity: NonNullable<Step['severity']> }) {
   if (severity !== 'stop') {
-    return <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{SEVERITY_LABEL[severity]}</span>
+    return <span className="rounded-full bg-muted px-2 py-0.5 text-foreground/80">{SEVERITY_LABEL[severity]}</span>
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-destructive bg-destructive/15 px-2 py-0.5 text-[12px] font-bold text-foreground">
@@ -84,7 +86,7 @@ function ChoiceButtons({ choice, onPick }: { choice: Choice; onPick: (choice: Ch
             key={o.value}
             type="button"
             onClick={() => onPick(choice, o.value)}
-            className="min-h-[44px] rounded-full border border-primary/40 bg-card px-4 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/10"
+            className="min-h-[44px] rounded-full border border-primary/40 bg-card px-4 text-[13px] font-semibold transition-colors hover:bg-primary/10"
           >
             {o.label}
           </button>
@@ -94,15 +96,72 @@ function ChoiceButtons({ choice, onPick }: { choice: Choice; onPick: (choice: Ch
   )
 }
 
+type Near = NonNullable<Step['near']>[number]
+
+/** 「気になること」が読めなかったときに、近い困りごとから選んでもらう */
+function NearButtons({ items, onNear }: { items: Near[]; onNear: (near: Near) => void }) {
+  return (
+    <div role="group" aria-label="近い困りごと" className="mt-3 flex flex-wrap gap-2">
+      {items.map((n) => (
+        <button
+          key={n.id}
+          type="button"
+          onClick={() => onNear(n)}
+          className="min-h-[44px] rounded-full border border-primary/40 bg-card px-4 text-left text-[13px] font-semibold transition-colors hover:bg-primary/10"
+        >
+          {n.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const UNUSED_TITLE: Record<Unused['kind'], string> = {
+  word: '読み取れなかった言葉', name: '作品や歌手の名前らしい言葉', over: '読めたけれど、しぼった言葉',
+}
+const UNUSED_SHOWN = 6
+
+/** 狙いの文のうち、使わなかった所。黙って捨てると「伝わった」と思ってしまうので、書かれたままの言葉で見せる */
+function UnusedList({ groups }: { groups: Unused[] }) {
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <p className="text-[12.5px] font-bold">使っていない所</p>
+      <dl className="mt-1.5 space-y-2.5 text-[12.5px] leading-relaxed">
+        {groups.map((g) => (
+          <div key={`${g.kind}-${g.reason}`}>
+            <dt className="text-[11.5px] text-muted-foreground">{UNUSED_TITLE[g.kind]}</dt>
+            <dd>
+              <span className="break-words font-semibold">{g.items.slice(0, UNUSED_SHOWN).map((i) => `「${i}」`).join('')}</span>
+              {g.items.length > UNUSED_SHOWN && (
+                <details className="group">
+                  <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-[12px] font-semibold underline underline-offset-2 [&::-webkit-details-marker]:hidden">
+                    ほかの{g.items.length - UNUSED_SHOWN}個も見る
+                    <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+                  </summary>
+                  <span className="break-words font-semibold">{g.items.slice(UNUSED_SHOWN).map((i) => `「${i}」`).join('')}</span>
+                </details>
+              )}
+              <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{g.reason}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 /** 「下のスタイル欄」のように、用意したものを指している手順か */
 const MENTIONS_SHEET = /下[のに]「(スタイル欄|歌詞欄|Suno)|下に、見出し/
 
 /** 手順の中身。「まずこれ」でも、続きの一覧でも、同じ形で出す */
-function StepBody({ step, hasSheet, onPick }: { step: Step; hasSheet: boolean; onPick: (choice: Choice, value: string) => void }) {
+function StepBody({
+  step, hasSheet, onPick, onNear,
+}: { step: Step; hasSheet: boolean; onPick: (choice: Choice, value: string) => void; onNear: (near: Near) => void }) {
   return (
     <div className="text-[13px] leading-relaxed">
       <p className="text-muted-foreground">{step.why}</p>
       {step.example && <p className="mt-1.5 break-words rounded-lg bg-muted px-3 py-2 text-[12.5px]">{step.example}</p>}
+      {step.near && step.near.length > 0 && <NearButtons items={step.near} onNear={onNear} />}
       {step.how.length === 1
         ? <p className="mt-2">{step.how[0]}</p>
         : (
@@ -218,7 +277,7 @@ function SheetCard({
             note={(
               <>
                 <ul className="space-y-0.5">{sheet.cues.map((c) => <li key={c.line}>・{c.line} … {c.why}</li>)}</ul>
-                <p className="mt-1">歌詞の、その部分の見出しと入れ替えて使います。角かっこの中は歌われない指示です。</p>
+                <p className="mt-1">{cueGuide(sheet.cues.map((c) => c.line))}</p>
               </>
             )}
           />
@@ -244,7 +303,7 @@ function SheetCard({
               <div key={s.label}>
                 <dt className="inline font-semibold">{s.label}：</dt>
                 <dd className="inline">
-                  <span className="font-semibold text-primary">{s.value}</span>
+                  <span className="font-bold">{s.value}</span>
                   <span className="block text-[11.5px] text-muted-foreground">{s.why}</span>
                 </dd>
               </div>
@@ -262,9 +321,9 @@ function SheetCard({
 
 function ProgressCard({ progress }: { progress: Progress }) {
   const rows = [
-    { label: '直った・決まった', items: progress.fixed, tone: 'text-emerald-600 dark:text-emerald-400' },
+    { label: '直った・決まった', items: progress.fixed, tone: 'text-emerald-700 dark:text-emerald-400' },
     { label: '残り', items: progress.left, tone: '' },
-    { label: '新しく出た', items: progress.added, tone: 'text-amber-600 dark:text-amber-400' },
+    { label: '新しく出た', items: progress.added, tone: 'text-amber-700 dark:text-amber-400' },
   ].filter((r) => r.items.length > 0)
   if (rows.length === 0) return null
   return (
@@ -300,6 +359,8 @@ export interface ResultViewProps {
   onPass: (id: string, mark: 'done' | 'later' | null) => void
   onPick: (choice: Choice, value: string) => void
   onUnpick: (field: Choice['field']) => void
+  /** 読めなかった「気になること」に近い困りごとを選んだ */
+  onNear: (near: Near) => void
   onApply: (field: 'sunoPrompt' | 'lyrics', value: string) => void
   onRerun: () => void
   onEdit: () => void
@@ -308,7 +369,7 @@ export interface ResultViewProps {
 
 export function ResultView({
   headingRef, input, result, progress, passed, stale, undo,
-  onPass, onPick, onUnpick, onApply, onRerun, onEdit, onStage,
+  onPass, onPick, onUnpick, onNear, onApply, onRerun, onEdit, onStage,
 }: ResultViewProps) {
   const open = result.steps.filter((s) => !passed[s.id])
   const closed = result.steps.filter((s) => passed[s.id])
@@ -365,9 +426,9 @@ export function ResultView({
           </div>
           <h3 id="producer-first" className="mt-3 text-[18px] font-bold leading-snug">{first.title}</h3>
           <div className="mt-1.5"><Tags step={first} /></div>
-          <div className="mt-3"><StepBody step={first} hasSheet={result.sheet !== null} onPick={onPick} /></div>
+          <div className="mt-3"><StepBody step={first} hasSheet={result.sheet !== null} onPick={onPick} onNear={onNear} /></div>
           <div className="mt-4 flex flex-wrap gap-2">
-            {!first.choice && (
+            {!first.choice && !first.near?.length && (
               <button
                 type="button"
                 onClick={() => onPass(first.id, 'done')}
@@ -398,6 +459,36 @@ export function ResultView({
         </section>
       )}
 
+      {result.stage !== 'release' && (result.reading.length > 0 || picked.length > 0 || result.unused.length > 0) && (
+        <section aria-labelledby="producer-reading" className={cardClass}>
+          <h3 id="producer-reading" className="text-[13px] font-bold">こう読み取りました</h3>
+          {result.reading.length === 0 && result.unused.length > 0 && (
+            <p className="mt-1.5 text-[12.5px] leading-relaxed">書いてもらった文から、音の希望は読み取れませんでした。</p>
+          )}
+          <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+            {result.reading.map((r) => (
+              <div key={r.label}>
+                <dt className="inline text-muted-foreground">{r.label}：</dt>
+                <dd className="inline font-semibold">{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
+            違うときは、「くわしく伝える」に書くと、そちらを優先します。
+          </p>
+          {result.unused.length > 0 && <UnusedList groups={result.unused} />}
+          {picked.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {picked.map(([field, label]) => (
+                <button key={field} type="button" className={smallButton} onClick={() => onUnpick(field)}>
+                  <X className="h-3.5 w-3.5" aria-hidden />{label}を選び直す
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {rest.length > 0 && (
         <section aria-labelledby="producer-rest">
           <h3 id="producer-rest" className="text-[14px] font-bold">そのあと（{rest.length}個）</h3>
@@ -410,9 +501,9 @@ export function ResultView({
                     ? <span className="mt-1 flex"><Tags step={s} /></span>
                     : [s.service ?? TARGET_LABEL[s.target], s.severity ? SEVERITY_LABEL[s.severity] : ''].filter(Boolean).join('・')}
                 >
-                  <StepBody step={s} hasSheet={result.sheet !== null} onPick={onPick} />
+                  <StepBody step={s} hasSheet={result.sheet !== null} onPick={onPick} onNear={onNear} />
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {!s.choice && <button type="button" className={smallButton} onClick={() => onPass(s.id, 'done')}><Check className="h-3.5 w-3.5" aria-hidden />できた</button>}
+                    {!s.choice && !s.near?.length && <button type="button" className={smallButton} onClick={() => onPass(s.id, 'done')}><Check className="h-3.5 w-3.5" aria-hidden />できた</button>}
                     <button type="button" className={smallButton} onClick={() => onPass(s.id, 'later')}>あとにする</button>
                   </div>
                 </Fold>
@@ -447,32 +538,6 @@ export function ResultView({
       )}
 
       {result.sheet && <SheetCard sheet={result.sheet} input={input} onApply={onApply} />}
-
-      {result.stage !== 'release' && (result.reading.length > 0 || picked.length > 0) && (
-        <section aria-labelledby="producer-reading" className={cardClass}>
-          <h3 id="producer-reading" className="text-[13px] font-bold">こう読み取りました</h3>
-          <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-            {result.reading.map((r) => (
-              <div key={r.label}>
-                <dt className="inline text-muted-foreground">{r.label}：</dt>
-                <dd className="inline font-semibold">{r.value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-            違うときは、「くわしく伝える」に書くと、そちらを優先します。
-          </p>
-          {picked.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {picked.map(([field, label]) => (
-                <button key={field} type="button" className={smallButton} onClick={() => onUnpick(field)}>
-                  <X className="h-3.5 w-3.5" aria-hidden />{label}を選び直す
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
 
       {result.stage !== 'release' && result.good.length > 0 && (
         <section className={cardClass}>
@@ -512,7 +577,7 @@ export function ResultView({
               <li key={k.id}>
                 <Tags step={k} />
                 <p className="mt-1 text-[13px] font-semibold">{k.title}</p>
-                <div className="mt-1"><StepBody step={k} hasSheet={false} onPick={onPick} /></div>
+                <div className="mt-1"><StepBody step={k} hasSheet={false} onPick={onPick} onNear={onNear} /></div>
               </li>
             ))}
           </ul>

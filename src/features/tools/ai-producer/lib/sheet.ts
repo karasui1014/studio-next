@@ -1,9 +1,10 @@
 import { SUNO_LIMITS, SUNO_MODELS } from '@/core/facts/suno'
-import { closeMood, conflicts, formatMinutes, type Brief } from './brief'
-import type { Trouble } from './fixRoutes'
-import { applyCues, cueLines, suggestHeadings, type Cue } from './lyrics'
-import { formatBpm, genreDefaults, JAPANESE, readText, voiceTag, type StyleToken, type TokenKind } from './read'
+import { closeMood, conflicts, formatMinutes, saysMood, type Brief } from './brief'
+import { CHORUS_LIFT, type Trouble } from './fixRoutes'
+import { applyCues, cueLines, suggestHeadings, tagOf, type Cue } from './lyrics'
+import { formatBpm, genreDefaults, JAPANESE, readText, spiceTag, voiceTag, type StyleToken, type TokenKind } from './read'
 import type { Sheet } from './types'
+import { INSTRUMENTS } from './vocab'
 
 /**
  * Suno の画面に入れるものを、入れる欄ごとに作る。
@@ -60,18 +61,25 @@ function stillInStyle(unwanted: string, brief: Brief, tokens: readonly StyleToke
 
 function buildExclude(brief: Brief, style: string, tokens: readonly StyleToken[], troubles: Trouble[]): { text: string; note: string } {
   const like = genreDefaults(brief.genre ?? undefined)
-  const kept = brief.unwanted.filter((t) => stillInStyle(t, brief, tokens))
+  // こちらで足した言葉とも見くらべる。同じ音を「入れる」と「入れない」の両方に書くと、反対の指示になる
+  const parts = style.split(', ').map(wordsOf)
+  const inStyle = (t: string) => { const w = wordsOf(t); return w.length > 0 && parts.some((p) => w.every((x) => p.includes(x))) }
+  const kept = brief.unwanted.filter((t) => stillInStyle(t, brief, tokens) || inStyle(t))
   const mine = brief.unwanted.filter((t) => !kept.includes(t))
   const used = new Set(wordsOf(style))
   const clash = (t: string) => wordsOf(t).some((w) => used.has(w))
   const fromTrouble = troubles.flatMap((t) => t.exclude ?? []).filter((t) => !clash(t))
-  const usual = (like?.excl.split(',').map((t) => t.trim()) ?? [])
+  const habit = (like?.excl.split(',').map((t) => t.trim()) ?? [])
     .filter((t) => !clash(t))
     .filter((t) => brief.instrumental || !/vocal/.test(t))
+  // 「サビで爆発」と書いたのに、大きなドラムを外してしまうと、打ち消し合う
+  const loud = /explosive|intense|soaring|full band/.test(`${style} ${brief.flow.cues.map((c) => c.add).join(' ')}`)
+  const usual = habit.filter((t) => !(loud && /heavy drums|loud drums|distort|rock guitar/.test(t)))
   const list = [...new Set([...mine, ...(brief.instrumental ? ['vocals'] : []), ...fromTrouble, ...usual])]
   const notes = [
     mine.length > 0 ? `「入れたくない」と書かれていた${quoteAll(mine)}を入れました。` : '',
     kept.length > 0 ? `${quoteAll(kept)}は、スタイル欄にも書かれているので、ここには入れていません。外したいなら、先にスタイル欄から消してください。` : '',
+    mine.includes('rap') ? 'rap は、ここに書いて効くかどうかが、公式の説明に見当たりません（未確認）。まだラップになるときは、スタイル欄に sung melodic vocals（メロディのある歌）も足してください。' : '',
     brief.unwantedInPlace.length > 0
       ? `${quoteAll(brief.unwantedInPlace)}は、曲の一部だけの話のようなので、ここには入れていません。この欄は、曲全体に効くためです。`
       : '',
@@ -80,11 +88,49 @@ function buildExclude(brief: Brief, style: string, tokens: readonly StyleToken[]
   return { text: list.join(', ').slice(0, SUNO_LIMITS.exclude), note: notes.filter(Boolean).join('') }
 }
 
+/** 曲の途中から始まる場所 */
+const LATER = new Set(['second', 'chorus', 'chorus1', 'chorus2', 'final', 'late', 'bridge', 'end'])
+
+/** 楽器の英語の、最後の名詞（slap bass → bass）。同じ楽器を2回並べないために見る */
+const nounOf = (tag: string) => lower(tag).split(' ').pop()!.replace(/s$/, '')
+/** 「ベース」「ギター」のように、大きなくくりで書かれたときの英語 */
+const PLAIN_TAGS = new Set(INSTRUMENTS.filter((i) => i.ja.some((w) => /^(ピアノ|ギター|ベース|ドラム|シンセ)$/.test(w))).map((i) => i.tag))
+
+const LOUD_GENRES = ['jrock', 'anison', 'metal', 'punk', 'edm', 'vocaloid', 'idol', 'trap', 'drumnbass', 'techno', 'wafu']
+const SOFT_GENRES = ['ballad', 'acoustic', 'enka', 'gospel', 'orchestral', 'rnb']
+const QUIET_GENRES = ['lofi', 'bossa', 'jazz', 'ambient', 'house', 'reggae']
+
+/**
+ * 「サビが地味」のときに足す言葉を、曲の雰囲気に合わせて選ぶ。
+ * 静かなバラードに「爆発するサビ」を足すと、曲が別物になる。入れない音の「大きなドラム」とも打ち消し合う。
+ */
+export function chorusLift(brief: Brief): string {
+  const genre = brief.genre?.like ?? brief.genre?.id ?? ''
+  const tag = brief.genre?.tag ?? ''
+  const moods = [...brief.moods, ...brief.prompt.moods].map((m) => m.id)
+  const any = (...ids: string[]) => moods.some((m) => ids.includes(m))
+  const slow = brief.bpm !== null && brief.bpm.max <= 84
+  if (tag === 'lullaby') return 'slightly warmer, fuller chorus'
+  if (tag === "children's song") return 'brighter chorus with everyone singing along'
+  if (QUIET_GENRES.includes(genre)) return 'slightly fuller chorus with one added layer'
+  if (SOFT_GENRES.includes(genre) || (!LOUD_GENRES.includes(genre) && (slow || any('peaceful', 'cozy', 'chill')))) {
+    return 'gentle verses swelling into a full, emotional chorus'
+  }
+  if (any('peaceful', 'cozy', 'chill')) return 'restrained verses opening up into a fuller chorus'
+  if (LOUD_GENRES.includes(genre) || any('energetic', 'aggressive', 'triumphant', 'epic', 'euphoric')) return CHORUS_LIFT
+  return 'restrained verses opening up into a bigger, brighter chorus'
+}
+
 function buildCues(brief: Brief, troubles: Trouble[]): Cue[] {
   if (brief.instrumental) return []
-  const cues = troubles.flatMap((t) => t.cues ?? [])
-  const has = (add: string) => cues.some((c) => c.add === add)
-  if (brief.instruments.includes('handclaps')) {
+  const longIntro = troubles.some((t) => t.id === 'long-intro')
+  const cues = [
+    // イントロの長さに困っている人の歌詞に、[Intro] を足さない
+    ...brief.flow.cues.filter((c) => !(longIntro && c.kind === 'intro')),
+    ...troubles.flatMap((t) => t.cues ?? []),
+  ].filter((c) => !(brief.noKeyChange && c.add === 'Key Change'))
+  const has = (add: string) => cues.some((c) => c.add.toLowerCase().includes(add.toLowerCase()))
+  if (brief.instruments.includes('handclaps') && !has('handclaps')) {
     cues.push({ kind: 'chorus', where: 'all', add: 'Handclaps', why: 'サビに手拍子を入れる' })
   }
   if (brief.wantsKeyChange && !has('Key Change')) {
@@ -276,6 +322,9 @@ function join(tokens: StyleToken[]): string {
 }
 
 /** 外したいと書かれた音だけを指している単語か（「drums and piano」のように、ほかの楽器も入っていれば残す） */
+/** 「激しくしたくないロック」に、ロックの決まり文句の driving や high-energy を足さない */
+const tooLively = (text: string, brief: Brief) => brief.unwanted.includes('energetic') && /high-energy|driving|fast|double-time|massive|explosive/.test(text)
+
 function onlyUnwanted(token: StyleToken, unwanted: string[]): boolean {
   if (token.kind !== 'instrument') return false
   const hit = unwanted.find((u) => sameSound(u, token.text))
@@ -312,6 +361,7 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
 
   if (prompt.genres.length === 0 && brief.genre) {
     push('genre', brief.genre.tag, `ジャンル「${brief.genre.label}」を足しました。`)
+    if (brief.genre2) push('genre', spiceTag(brief.genre2), `「${brief.genre2.label}」は、味付けとして添えました。`)
   } else if (brief.otherGenre && brief.genre && !prose) {
     const old = tokens.filter((t) => t.kind === 'genre')
     tokens = tokens.filter((t) => t.kind !== 'genre')
@@ -330,8 +380,8 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
     }
   } else {
     const missingMoods = brief.moods.filter((m) => (brief.fieldMoods.includes(m.id) || vibe
-      ? !prompt.moods.some((p) => p.id === m.id)
-      : !prompt.moods.some((p) => closeMood(p.id, m.id) || conflicts(p.id, m.id))))
+      ? !saysMood(prompt, m)
+      : !saysMood(prompt, m) && !prompt.moods.some((p) => closeMood(p.id, m.id) || conflicts(p.id, m.id))))
     const asked = missingMoods.some((m) => brief.fieldMoods.includes(m.id))
     // すでに3つ以上あるなら足さない。減らすほうが先
     if (missingMoods.length > 0 && (asked || prompt.moods.length < 3)
@@ -381,28 +431,51 @@ function buildStyle(brief: Brief, troubles: Trouble[]): { style: string; notes: 
       notes.push(`「入れたくない」と書かれていたので、${quoteAll(cut.map((t) => t.text))}を外しました。`)
     }
   }
-  const wanted = brief.instruments.filter((i) => !has(i) && !(i === 'handclaps' && has('claps')))
+  if (!brief.bpm && brief.tempo && !add.some((a) => a.text === brief.tempo!.tag)) push('tempo', brief.tempo.tag, `速さの希望（${brief.tempo.label}）を足しました。`)
+  const home = genreDefaults(brief.genre ?? undefined)?.inst ?? []
+  // 「ギターロック」の「ギター」だけでは、どんなギターか分からない。そのジャンルの定番のギターにする
+  const named = brief.instruments.map((i) => (PLAIN_TAGS.has(i) && !/piano/.test(i) ? home.find((h) => nounOf(h) === nounOf(i)) ?? i : i))
+  const asked = named.filter((i) => !has(i) && !(i === 'handclaps' && has('claps')))
+  // 「スラップベース」と「ベース」の両方が書かれていたら、細かいほうだけにする
+  const wanted = asked.filter((i) => !(PLAIN_TAGS.has(i) && asked.some((o) => o !== i && nounOf(o) === nounOf(i))))
   for (const i of wanted) add.push({ kind: 'instrument', text: i })
-  if (wanted.length > 0) notes.push(`書いてもらった楽器「${wanted.join(', ')}」を足しました。`)
+  if (wanted.length > 0) notes.push(`書いてもらった楽器（${wanted.join(', ')}）を足しました。`)
   const like = genreDefaults(brief.genre ?? undefined)
   if (!prompt.hasInstrument && wanted.length < 2 && like) {
     const off = new Set(brief.unwanted.flatMap((u) => u.split(/\s+/).map((w) => w.replace(/s$/, ''))))
-    const usual = like.inst.filter((i) => !i.split(/\s+/).some((w) => off.has(w.replace(/s$/, ''))))
-      .filter((i) => brief.instrumental || !/vocal/.test(i)).slice(0, 2)
+    const side = genreDefaults(brief.genre2 ?? undefined)
+    // 2つのジャンルを合わせるときは、主役の楽器を1つずつ出し合う
+    const pool = side && side !== like && prompt.genres.length === 0 ? [like.inst[0], side.inst.find((i) => nounOf(i) !== nounOf(like.inst[0])) ?? side.inst[0]] : like.inst
+    // 「2番からストリングスが入る」の楽器を、はじめから鳴らさない
+    const later = brief.flow.parts.filter((p) => LATER.has(p.place)).flatMap((p) => p.items.filter((i) => i.kind === 'sound').map((i) => i.add))
+    const usual = pool.filter((i) => !later.some((l) => nounOf(l) === nounOf(i)))
+      .filter((i) => !i.split(/\s+/).some((w) => off.has(w.replace(/s$/, ''))))
+      .filter((i) => !tooLively(i, brief))
+      .filter((i) => brief.instrumental || !/vocal/.test(i))
+      .filter((i) => !(/vinyl/.test(i) && troubles.some((t) => t.id === 'noise')))
+      // 書かれた楽器と同じ仲間（スラップベースとベース）は、重ねて足さない
+      .filter((i) => !wanted.some((w) => nounOf(w) === nounOf(i) || sameSound(w, i)))
+      .slice(0, 2)
     for (const i of usual) add.push({ kind: 'instrument', text: i })
     if (usual.length > 0) notes.push(`「${brief.genre!.label}」でよく使う楽器を足しました。合わなければ消してください。`)
   }
   if (brief.era && !lower(prompt.source).includes(brief.era.tag.slice(0, 3))) {
     push('other', brief.era.tag, `年代「${brief.era.label}」を足しました。`)
   }
-  if (brief.dynamics && !has(brief.dynamics)) push('other', brief.dynamics, '曲の盛り上がり方の希望を足しました。')
-  // 童謡や静かな曲に「爆発するサビ」は似合わない
-  const gentle = brief.genre?.like === null || (like !== undefined && !like.moods.some((m) => ['energetic', 'epic', 'uplifting', 'triumphant', 'melancholic'].includes(m)))
-  for (const s of new Set(troubles.flatMap((t) => t.style ?? []))) {
-    if (gentle && /explosive/.test(s)) continue
+  for (const f of brief.feels) if (!has(f.tag)) push('other', f.tag, `「${f.label}」の希望を足しました。`)
+  const flow = brief.instrumental ? [...brief.flow.opening, ...brief.flow.instStyle] : brief.flow.style
+  const moving = flow.filter((s) => !has(s))
+  for (const s of moving) add.push({ kind: 'other', text: s })
+  if (moving.length > 0) notes.push(brief.instrumental ? '曲の途中で変わる所を、場所を付けて足しました。' : '曲の途中で変わる希望を、流れとして足しました。')
+  if (!brief.instrumental && brief.flow.cues.length > 0) notes.push('場所の決まった指示は、曲全体に効かないように、下の「歌詞欄」へ分けました。')
+  for (const raw of new Set(troubles.flatMap((t) => t.style ?? []))) {
+    const s = raw === CHORUS_LIFT ? chorusLift(brief) : raw
+    // ざらついた音の言葉が書いてあるうちは、「すっきりした音」を足しても打ち消し合う
+    if (s === 'clean mix' && /lo-?fi|vinyl|crackle|tape|distort|gritty|dusty/i.test(prompt.source)) continue
+    if (raw === CHORUS_LIFT && brief.flow.style.some((f) => /building to/.test(f))) continue
     if (!has(s) && !add.some((a) => a.text === s)) push('other', s, `困りごとに合わせて「${s}」を足しました。`)
   }
-  if (prompt.form === 'empty' && like && !add.some((a) => /production|mix/.test(a.text))) {
+  if (prompt.form === 'empty' && like && !tooLively(like.prod, brief) && !add.some((a) => /production|mix/.test(a.text))) {
     add.push({ kind: 'other', text: like.prod })
   }
 
@@ -465,7 +538,7 @@ export function buildSheet(brief: Brief, troubles: Trouble[]): Sheet {
     style, styleNotes: notes,
     untranslated: [...brief.prompt.untranslated, ...(brief.unknownGenre ? [brief.unknownGenre] : [])],
     cues: lines.map((line) => ({
-      line, why: cues.filter((c) => line.includes(c.add)).map((c) => c.why).join('／'),
+      line, why: [...new Set(cues.filter((c) => line.startsWith(`[${tagOf(c)} |`)).map((c) => c.why))].join('／'),
     })),
     lyrics, lyricsNote,
     exclude: exclude.text, excludeNote: exclude.note,

@@ -1,4 +1,4 @@
-import { normalize } from './read'
+import { normalize } from './scan'
 
 /**
  * 歌詞の構成を、このツールに要る分だけ読む。
@@ -173,20 +173,40 @@ export function suggestHeadings(source: string): string | null {
 
 /** 歌詞の見出しに足す、短い指示 */
 export interface Cue {
-  kind: 'intro' | 'verse' | 'pre' | 'chorus' | 'bridge' | 'outro'
-  /** last＝いちばん後ろの1か所だけ */
-  where: 'all' | 'first' | 'last'
+  /** beforeLast＝最後のサビの直前。サビそのものに書くと、いちばん盛り上げたい所が静かになってしまう */
+  kind: 'intro' | 'verse' | 'pre' | 'chorus' | 'bridge' | 'inst' | 'outro' | 'beforeLast'
+  /** first＝1つ目だけ（1番）／second＝2つ目だけ（2番）／last＝いちばん後ろの1か所だけ */
+  where: 'all' | 'first' | 'second' | 'last'
   add: string
   why: string
 }
 
 const TAG: Record<Cue['kind'], string> = {
-  intro: 'Intro', verse: 'Verse', pre: 'Pre-Chorus', chorus: 'Chorus', bridge: 'Bridge', outro: 'Outro',
+  intro: 'Intro', verse: 'Verse', pre: 'Pre-Chorus', chorus: 'Chorus', bridge: 'Bridge', inst: 'Instrumental Break', outro: 'Outro', beforeLast: 'Breakdown',
+}
+/** 見本に書く見出しの名前 */
+export const tagOf = (c: Cue) => (c.kind === 'chorus' && c.where === 'last' ? 'Final Chorus'
+  : ['verse', 'pre', 'chorus'].includes(c.kind) && (c.where === 'first' || c.where === 'second')
+    ? `${TAG[c.kind]} ${c.where === 'first' ? 1 : 2}` : TAG[c.kind])
+
+/** 指示の行の使い方。最後のサビの前に置くものは、見出しと入れ替えると、サビが無くなってしまう */
+export function cueGuide(lines: readonly string[]): string {
+  const before = lines.filter((l) => l.startsWith(`[${TAG.beforeLast} |`))
+  const swap = before.length < lines.length ? '歌詞の、その部分の見出しと入れ替えて使います。' : ''
+  const add = before.length > 0 ? `${before.join('、')} は、入れ替えずに、最後のサビの見出しのすぐ上に1行足してください。` : ''
+  return `${swap}${add}角かっこの中は歌われない指示です。`
+}
+
+/** 番号で選ぶときに見る見出し。サビ始まりの曲では、頭のサビは「1番のサビ」に数えない */
+function numbered(sections: readonly LyricSection[], kind: SectionKind): LyricSection[] {
+  const verse = sections.findIndex((s) => s.kind === 'verse')
+  return sections.filter((s, i) => s.kind === kind && (kind === 'verse' || i > verse))
 }
 
 /**
  * 歌詞の見出しに指示を書き足した形を作る。歌う行には触らない。
  * サビの手前の見出しが無い歌詞では、サビ前の2行の上に見出しを1つ足す。
+ * イントロとアウトロの見出しは、書かない人が多いので、無ければいちばん上・いちばん下に足す。
  */
 export function applyCues(source: string, cues: readonly Cue[]): { text: string; used: string[]; unplaced: Cue[] } {
   const rows = source.split(/\r?\n/)
@@ -194,19 +214,45 @@ export function applyCues(source: string, cues: readonly Cue[]): { text: string;
   const used: string[] = []
   const unplaced: Cue[] = []
   const inserts = new Map<number, string>()
+  let head = ''
+  let foot = ''
   for (const cue of cues) {
-    const hits = sections.filter((s) => s.kind === cue.kind && s.headingLine >= 0)
-    const picked = cue.where === 'all' ? hits : cue.where === 'last' ? hits.slice(-1) : hits.slice(0, 1)
+    if (cue.kind === 'beforeLast') {
+      const at = [...sections].reverse().find((s) => s.kind === 'chorus' && s.headingLine >= 0)?.headingLine
+      if (at === undefined) { unplaced.push(cue); continue }
+      let above = at - 1
+      while (above >= 0 && !rows[above].trim()) above -= 1
+      const old = above >= 0 && /^\[Breakdown\b/i.test(rows[above].trim())
+      if (old && rows[above].toLowerCase().includes(cue.add.toLowerCase())) continue
+      // 歌う行は動かさず、最後のサビの見出しのすぐ上に、1行だけ足す
+      if (old) rows[above] = `${rows[above].trim().slice(0, -1)} | ${cue.add}]`
+      else inserts.set(at, `[Breakdown | ${cue.add}]\n`)
+      used.push(cue.add)
+      continue
+    }
+    const which = cue.where === 'first' || cue.where === 'second'
+    const hits = (which ? numbered(sections, cue.kind) : sections.filter((s) => s.kind === cue.kind)).filter((s) => s.headingLine >= 0)
+    const picked = cue.where === 'all' ? hits : cue.where === 'last' ? hits.slice(-1) : cue.where === 'second' ? hits.slice(1, 2) : hits.slice(0, 1)
+    let added = false
     if (picked.length === 0 && cue.kind === 'pre') {
+      const goals = which ? numbered(sections, 'chorus') : []
+      const goal = cue.where === 'second' ? goals[1] : goals[0]
       sections.forEach((s, i) => {
         const before = sections[i - 1]
+        if (which && s !== goal) return
         // 手前が短いと、Aメロまで静かになってしまうので足さない
         if (s.kind !== 'chorus' || before?.kind !== 'verse' || before.rows.length < 4) return
-        inserts.set(before.rows[before.rows.length - 2], `[Pre-Chorus | ${cue.add}]`)
+        const row = before.rows[before.rows.length - 2]
+        const old = inserts.get(row)
+        inserts.set(row, old ? `${old.slice(0, -1)} | ${cue.add}]` : `[Pre-Chorus | ${cue.add}]`)
+        added = true
       })
-      if (inserts.size > 0) used.push(cue.add)
+      if (added) used.push(cue.add)
     }
-    if (picked.length === 0 && !used.includes(cue.add)) unplaced.push(cue)
+    let done = picked.length > 0 || added
+    if (!done && cue.kind === 'intro') { head = head ? `${head.slice(0, -1)} | ${cue.add}]` : `[Intro | ${cue.add}]`; done = true; used.push(cue.add) }
+    if (!done && cue.kind === 'outro') { foot = foot ? `${foot.slice(0, -1)} | ${cue.add}]` : `[Outro | ${cue.add}]`; done = true; used.push(cue.add) }
+    if (!done) unplaced.push(cue)
     for (const s of picked) {
       const row = rows[s.headingLine].trim()
       if (row.toLowerCase().includes(cue.add.toLowerCase())) continue
@@ -216,7 +262,8 @@ export function applyCues(source: string, cues: readonly Cue[]): { text: string;
       used.push(cue.add)
     }
   }
-  const text = rows.map((r, i) => (inserts.has(i) ? `${inserts.get(i)}\n${r}` : r)).join('\n')
+  const body = rows.map((r, i) => (inserts.has(i) ? `${inserts.get(i)}\n${r}` : r)).join('\n')
+  const text = [head, body, foot && `${/\n\s*$/.test(body) ? '' : '\n'}${foot}`].filter(Boolean).join('\n')
   return { text, used, unplaced }
 }
 
@@ -224,7 +271,7 @@ export function applyCues(source: string, cues: readonly Cue[]): { text: string;
 export function cueLines(cues: readonly Cue[]): string[] {
   const byTag = new Map<string, string[]>()
   for (const c of cues) {
-    const name = c.kind === 'chorus' && c.where === 'last' ? 'Final Chorus' : TAG[c.kind]
+    const name = tagOf(c)
     byTag.set(name, [...(byTag.get(name) ?? []), c.add])
   }
   return [...byTag].map(([name, adds]) => `[${name} | ${adds.join(' | ')}]`)
