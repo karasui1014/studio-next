@@ -56,3 +56,15 @@ export const SUNO_SOURCES = {
   visuals: 'https://suno.com/visuals',
   studio: 'https://suno.com/blog/studio-2-1',
 } as const
+
+/**
+ * Variety：スタイル欄の言葉を、Suno がどこまで書き換えてよいか（v6 の世代から）。
+ * 出典：公式の接続口（MCP）の定義と https://help.suno.com/en/articles/13924481
+ */
+export const SUNO_VARIETY = [
+  { value: 0, name: 'Off', meaning: '書いた言葉をそのまま使う' },
+  { value: 1, name: 'Normal', meaning: '少しだけ言い換える' },
+  { value: 2, name: 'High', meaning: 'かなり言い換える' },
+  { value: 3, name: 'Extra', meaning: '大きく変える' },
+  { value: 4, name: 'Max', meaning: '別物になるくらい変える' },
+] as const

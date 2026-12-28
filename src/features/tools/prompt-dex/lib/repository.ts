@@ -1,5 +1,5 @@
 import { STORAGE_KEYS } from './deps'
-import { BUILTIN_PROMPTS } from './data'
+import { BUILTIN_PROMPTS, LEGACY_ID_MAP } from './data'
 import {
   normalizeEntry,
   PROMPT_DEX_SCHEMA_VERSION,
@@ -18,6 +18,15 @@ export interface PromptDexRepository {
   saveUserEntries(entries: PromptEntry[]): void
   getFavorites(): string[]
   saveFavorites(ids: string[]): void
+}
+
+/**
+ * まとめて無くなった見本の id を、引っ越し先の id に読み替える。
+ * 知らない id も捨てない(自分用の★や、あとから戻る見本の★を消さないため)。
+ * 引っ越し先にも★が付いていたときは、1つにまとめる。
+ */
+export function migrateFavoriteIds(ids: string[]): string[] {
+  return [...new Set(ids.map((id) => (Object.hasOwn(LEGACY_ID_MAP, id) ? LEGACY_ID_MAP[id] : id)))]
 }
 
 class LocalPromptDexRepository implements PromptDexRepository {
@@ -54,7 +63,9 @@ class LocalPromptDexRepository implements PromptDexRepository {
       const raw = window.localStorage.getItem(STORAGE_KEYS.promptDexFavorites)
       if (!raw) return []
       const parsed = JSON.parse(raw)
-      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
+      if (!Array.isArray(parsed)) return []
+      // 読むときに読み替えるだけで、ここでは保存し直さない。次に★を付け外ししたときに新しい id で残る
+      return migrateFavoriteIds(parsed.filter((x): x is string => typeof x === 'string'))
     } catch {
       return []
     }

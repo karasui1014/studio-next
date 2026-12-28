@@ -1,7 +1,9 @@
 import { BUILTIN_PROMPTS } from './data'
 import {
   BPM_BANDS,
+  bpmBandLabel,
   bpmToBand,
+  vocalLabel,
   type PromptEntry,
   type PromptFilters,
   type SortKey,
@@ -21,6 +23,10 @@ function haystack(entry: PromptEntry): string {
     ...entry.uses,
     ...entry.services,
     ...entry.tags,
+    // 画面に見えている言葉でも、画面に出さない言い換えでも見つかるようにする
+    vocalLabel(entry.vocal),
+    bpmBandLabel(entry.bpm),
+    ...(entry.keywords ?? []),
   ]
     .join(' ')
     .toLowerCase()
@@ -55,7 +61,11 @@ const BPM_ORDER: Record<string, number> = Object.fromEntries(
   BPM_BANDS.map((band, i) => [band.value, i]),
 )
 
-/** 並び替え(recommended = 初心者向け→builtin優先→タイトル) */
+/**
+ * 並び替え。
+ * recommended は「はじめて向け → 初期収録 → データに並べた順」。
+ * 以前は最後が題名の文字順で、王道のJ-POPが17番目に出ていた。並びは data.ts で決める。
+ */
 export function sortEntries(entries: PromptEntry[], sort: SortKey): PromptEntry[] {
   const copy = [...entries]
   switch (sort) {
@@ -71,8 +81,8 @@ export function sortEntries(entries: PromptEntry[], sort: SortKey): PromptEntry[
     default:
       return copy.sort((a, b) => {
         if (a.beginnerFriendly !== b.beginnerFriendly) return a.beginnerFriendly ? -1 : 1
-        if (a.source !== b.source) return a.source === 'builtin' ? -1 : 1
-        return a.title.localeCompare(b.title, 'ja')
+        const builtinFirst = Number(b.source === 'builtin') - Number(a.source === 'builtin')
+        return builtinFirst
       })
   }
 }
@@ -173,7 +183,7 @@ const MEDIA_USE_MAP: Array<[RegExp, string]> = [
   [/shorts|ショート|tiktok|ティックトック|リール/i, 'Shorts'],
   [/作業|bgm|勉強|study/i, '作業用BGM'],
   [/game|ゲーム/i, 'ゲーム'],
-  [/youtube|ユーチューブ|mv|動画/i, 'YouTube'],
+  [/youtube|ユーチューブ|mv|動画/i, 'MV'],
 ]
 
 const PROBLEM_TAG_MAP: Record<string, string> = {
