@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-30T16:40:12.548Z",
+  "generatedAt": "2026-12-30T19:58:31.626Z",
   "count": 400,
   "newCount": 45,
-  "translatedCount": 0,
+  "translatedCount": 2,
   "ranking": [
     "c6f0def815fae210",
     "79832a65658f3318",
     "ad80c9f0b52c3460",
-    "25e5d5ec3c462493",
-    "91a7c78f25be9731"
+    "a4527eb82e550069",
+    "25e5d5ec3c462493"
   ],
   "sources": [
     {
@@ -17,7 +17,7 @@
       "category": "jp",
       "ok": true,
       "fetched": 40,
-      "matched": 36,
+      "matched": 37,
       "error": null
     },
     {
@@ -177,10 +177,10 @@
       "id": "dtmstation",
       "name": "DTMステーション",
       "category": "jp",
-      "ok": false,
-      "fetched": 0,
-      "matched": 0,
-      "error": "fetch failed"
+      "ok": true,
+      "fetched": 10,
+      "matched": 1,
+      "error": null
     },
     {
       "id": "icon-jp",
@@ -303,7 +303,9 @@
       "category": "global",
       "lang": "en",
       "coverage": 1,
-      "score": 24
+      "score": 24,
+      "titleJa": "新しいソフトウェアシンセサイザー「Natal」が、星座をジェネレーティブミュージックに変えます",
+      "summaryJa": "Natalは、iPhone、iPad、Mac用のジェネレーティブシンセサイザーで、太陽星座と月星座を音楽に変えます。144種類の無料の組み合わせ、AUv3のサポート、MIDIを含むオプションのPro機能が用意されています。…続きを読む 新しいソフトウェアシンセサイザー「Natal」が、星座をジェネレーティブミュージックに変えます"
     },
     {
       "id": "a4527eb82e550069",
@@ -316,8 +318,8 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 2,
-      "score": 23
+      "coverage": 3,
+      "score": 31
     },
     {
       "id": "21cb886f265ac8f8",
@@ -392,6 +394,21 @@
       "score": 10
     },
     {
+      "id": "c7a46011eee90adf",
+      "title": "I Love an AI Song. So What?",
+      "url": "https://news.google.com/rss/articles/CBMigAFBVV95cUxQSy1ZclIxSU1oSTl0THl5MXlYbldOTHVjNGNBanMwaHJTc1ExbnhGNUFvWWlVRFEwdDVGYlh6dlNXemhwUFRfZFhIUnN2SmJGQlFTT3hvcG1lYWFLVTVBUFFWd3gwbDNSdUxlTy1CWk5HLXpzS2FjVnZyX19wWFBlWQ?oc=5",
+      "summary": "",
+      "published": "2026-12-28T12:00:00.000Z",
+      "source": "The Atlantic",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "私はAIの曲が好きです。だから何ですか？",
+      "score": 7
+    },
+    {
       "id": "ea50237f9b980a14",
       "title": "わずか2795バイトの音声合成AI「sanoTTS」を1枚のQRコードに収めることに成功",
       "url": "https://gigazine.net/news/20261228-sanotts-qr-code/",
@@ -445,7 +462,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 18,
+      "coverage": 19,
       "score": 30
     },
     {
@@ -631,7 +648,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 54,
+      "coverage": 56,
       "score": 50
     },
     {
@@ -678,7 +695,7 @@
       "coverage": 1,
       "titleJa": "Zynthianが「Vibe Coding」に大々的に賭け、AIアシスト開発向けにプラットフォームを公開",
       "summaryJa": "Zynthianは、ミュージシャンや開発者がカスタムシンセエンジンを構築し、楽器を拡張できるようにすることを目的として、オープンソースの楽器プラットフォームをAIアシスト開発向けに適合させています。…続きを読む Zynthianが「バイブコーディング」に大いに賭け、プラットフォームをAI支援開発に開放",
-      "score": 14
+      "score": 5
     },
     {
       "id": "21c7ad13bbb1ee30",
@@ -723,7 +740,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 30,
+      "coverage": 31,
       "score": 38,
       "titleJa": "SunoがSpinをリリース。ユーザーはプロンプトの代わりにスライダーを使ってAI生成楽曲を再構成できる",
       "summaryJa": "Spinは、ユーザーが「材料」を変更するたびに、次々と新しい曲を再生します。Sunoにすでに存在する曲は、ゆるやかなインスピレーションやカバーのベースとして利用できます。"
@@ -739,7 +756,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 36,
+      "coverage": 37,
       "score": 21
     },
     {
@@ -803,21 +820,6 @@
       "score": -6
     },
     {
-      "id": "4b7e8803e66da138",
-      "title": "Who Decides What A.I. Music Is?",
-      "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxNcFpDWU9pMWc4eFVpQ2hTeGxjN05RaV9VLWJRSmd4NktkRmJGNnZRYWhXSVdGUG5oZGJueEo1Wk5sMzlnTDd6UjBuaHBGVGdLOGNmUEVyWjdsZ0VLbGJWcUUyRGZtaEVNTm5xTjlubFBhWjJVdTl2bzdfZHdIMnlxNFBWQ2g?oc=5",
-      "summary": "",
-      "published": "2026-12-22T10:00:49.000Z",
-      "source": "The New York Times",
-      "sourceId": "gnews-en-aimusic",
-      "via": "Googleニュース",
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "AI の内容を誰が決めるのか音楽は？",
-      "score": -6
-    },
-    {
       "id": "0297fb7a1141cf24",
       "title": "MetaのAIグラス、Amazonでセール。最大35%ポイント還元も【今日みつけたお買い得品】",
       "url": "https://av.watch.impress.co.jp/docs/news/todayssales/2167029.html",
@@ -830,6 +832,21 @@
       "lang": "ja",
       "coverage": 1,
       "score": -10
+    },
+    {
+      "id": "4b7e8803e66da138",
+      "title": "Who Decides What A.I. Music Is?",
+      "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxNcFpDWU9pMWc4eFVpQ2hTeGxjN05RaV9VLWJRSmd4NktkRmJGNnZRYWhXSVdGUG5oZGJueEo1Wk5sMzlnTDd6UjBuaHBGVGdLOGNmUEVyWjdsZ0VLbGJWcUUyRGZtaEVNTm5xTjlubFBhWjJVdTl2bzdfZHdIMnlxNFBWQ2g?oc=5",
+      "summary": "",
+      "published": "2026-12-22T08:00:00.000Z",
+      "source": "The New York Times",
+      "sourceId": "gnews-en-aimusic",
+      "via": "Googleニュース",
+      "category": "global",
+      "lang": "en",
+      "coverage": 1,
+      "titleJa": "AI の内容を誰が決めるのか音楽は？",
+      "score": -6
     },
     {
       "id": "1705f15a28756164",
@@ -886,7 +903,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 36,
+      "coverage": 37,
       "score": 21
     },
     {
@@ -974,7 +991,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 39,
+      "coverage": 40,
       "score": 32
     },
     {
@@ -1048,7 +1065,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 127,
+      "coverage": 131,
       "score": 21
     },
     {
@@ -1076,7 +1093,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 116,
+      "coverage": 118,
       "score": 41
     },
     {
@@ -1266,7 +1283,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 53,
+      "coverage": 54,
       "titleJa": "Sunoの新しいSpin機能により、ユーザーはプロンプトを入力せずにAI音楽をリミックスできるようになりました",
       "summaryJa": "Spinを使用すると、ユーザーは楽器、テンポ、音楽スタイル、歌詞を試しながら、ほぼリアルタイムでフィードバックを得ることができます。",
       "score": 27
@@ -1282,7 +1299,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 52,
+      "coverage": 53,
       "titleJa": "Sunoで400曲を作ったソングライターが、Suno、RIAA、A2IM、YouTube、Tidalなどに対し、AIレーベルに関する独占禁止法違反による損害賠償として1億8,000万ドルを請求して提訴",
       "summaryJa": "アラバマ州のソングライターが歌詞を書き、ボーカルと楽器にはSunoを使用しました。彼は、自分の楽曲カタログが「AI生成」と烙印を押されるべきではないと言っています。",
       "score": 27
@@ -1422,7 +1439,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 42,
+      "coverage": 43,
       "score": 30
     },
     {
@@ -1529,7 +1546,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 58,
+      "coverage": 59,
       "titleJa": "ユーザーからの「音声がこもっている」という苦情を受けて、Suno が v6.1 AI 音楽モデルを公開",
       "summaryJa": "Suno 氏によると、v6.1 では長い曲でも品質が安定し、プロンプトにより厳密に従うため、加入者には追加料金がかかりません。",
       "score": 38
@@ -1574,7 +1591,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 114,
+      "coverage": 116,
       "score": 41
     },
     {
@@ -1672,7 +1689,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 93,
+      "coverage": 95,
       "score": 41
     },
     {
@@ -1700,7 +1717,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 59,
+      "coverage": 60,
       "score": 41
     },
     {
@@ -1714,7 +1731,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 103,
+      "coverage": 104,
       "score": 41
     },
     {
@@ -1742,7 +1759,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 115,
+      "coverage": 116,
       "score": 51
     },
     {
@@ -2149,7 +2166,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 66,
+      "coverage": 67,
       "score": 68
     },
     {
@@ -2296,7 +2313,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 62,
+      "coverage": 63,
       "titleJa": "メジャーレーベルがスノとイレブンラボにひざまずく中、インディーレーベルは権利を求めて戦う",
       "summaryJa": "「私たちは、それがどのようなものになるか、少なくとも、どのようなものになるかという基礎を築こうとしています。」",
       "score": 34
@@ -2778,7 +2795,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 116,
+      "coverage": 117,
       "score": 48
     },
     {
@@ -2838,7 +2855,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 225,
+      "coverage": 227,
       "score": 30
     },
     {
@@ -2995,7 +3012,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 92,
+      "coverage": 93,
       "titleJa": "Sunoは、新しいレーベルでAI生成音楽の定義を見直したいと考えています",
       "summaryJa": "新しいラベルは、作成プロセスにおいてAIが使用されなかった、または最小限しか使用されなかったことを示すものではありません。",
       "score": 27
@@ -3011,7 +3028,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 26,
+      "coverage": 27,
       "titleJa": "Sunoは今後数週間以内に「ライナーノーツ」と「人間による作成」のバッジを追加する予定です",
       "summaryJa": "Sunoは、YouTubeが完全にAI生成された音楽の収益化を停止する動きを全面的に支持していると述べています。関連：Sunoはいくつかの新機能を発表する予定です。この投稿はMusic Allyによるものです。",
       "score": 38
@@ -3043,7 +3060,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 81,
+      "coverage": 82,
       "titleJa": "意外な展開：Sunoが、AIによる楽曲を100%収益化停止とするYouTubeの動きを支持",
       "summaryJa": "Sunoの投稿には、「意図の低い音楽の収益化を停止することが音楽エコシステムにとって有益である理由」というサブタイトルがついています。",
       "score": 34
@@ -3288,7 +3305,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 50,
+      "coverage": 51,
       "score": 21
     },
     {
@@ -3401,7 +3418,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 30,
+      "coverage": 31,
       "score": 32
     },
     {
@@ -3443,7 +3460,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 88,
+      "coverage": 89,
       "titleJa": "YouTubeがAI音楽の収益化を停止",
       "summaryJa": "YouTubeは、そのプラットフォーム全体でAIが生成した音楽の収益化を停止しています。この動きは、TidalやDeezerなどの他のストリーミングプラットフォームが、AIによって完全に生成された音楽のほとんどをロイヤルティプールから削除する措置を講じた後に続くものです。また、アーティストの声を盗用するAIによる模倣をフラグ付けするための、新しい類似性検出ツールも導入されます。YouTubeにはすでに動画の類似性検出機能がありましたが、",
       "score": 25
@@ -3759,7 +3776,7 @@
       "via": null,
       "category": "jp",
       "lang": "ja",
-      "coverage": 143,
+      "coverage": 144,
       "score": 32
     },
     {
@@ -3789,7 +3806,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 101,
+      "coverage": 102,
       "titleJa": "YouTubeがAI音楽の収益化を停止し、音声のAIディープフェイク検出システムを導入",
       "summaryJa": "YouTubeのワリード・ディアブ氏が新しいインタビューで、同社がプラットフォーム上でのAIの有害な使用を規制するために新たに推進している取り組みについて説明しています。",
       "score": 25
@@ -4079,7 +4096,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 78,
+      "coverage": 79,
       "score": 34,
       "titleJa": "PRS for Musicが、a-ha、Coldplay、Oasis、Wham!の楽曲を挙げて、KodaがデンマークでSunoに対して起こした著作権訴訟に参加",
       "summaryJa": "Sunoのデンマークにおける法廷闘争が拡大、英国のPRSがKodaの訴訟に参加"
@@ -4183,7 +4200,7 @@
       "via": "Googleニュース",
       "category": "jp",
       "lang": "ja",
-      "coverage": 43,
+      "coverage": 44,
       "score": 41
     },
     {
@@ -4283,7 +4300,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 52,
+      "coverage": 53,
       "titleJa": "テイラー・スウィフトがAIについて語る：「自分の音楽を守るために必要なことは何でもする」",
       "summaryJa": "The Hollywood Reporterの表紙を飾った貴重なインタビューで、世界で最も有名なアーティストの一人が音楽業界におけるAIについての見解を述べました。",
       "score": 18
@@ -4357,7 +4374,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 111,
+      "coverage": 112,
       "titleJa": "SunoがホリデーミュージックのAIリミックスをリリース",
       "summaryJa": "Sunoのユーザーは、パブリックドメインの楽曲を使用して、生成AIで「ジングルベル」、「ひいらぎ飾ろう」、「きよしこの夜」などのクリスマス定番曲を新たにアレンジできるようになりました。",
       "score": 38
@@ -4373,7 +4390,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 55,
+      "coverage": 56,
       "titleJa": "Udioは、12月18日までにSony Musicに「プロンプトと出力ログ」のサンプルを提出するよう命じられました",
       "summaryJa": "ユーザープロンプトの記録とAIプラットフォームが生成したトラックは、ソニー・ミュージックがUdioと繰り広げる著作権訴訟における最新の証拠です。",
       "score": 34
@@ -4383,7 +4400,7 @@
       "title": "音楽生成AI「Suno」、ジェイソン・イズベルらが訴訟拡大 裁判所は却下申し立て退ける",
       "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9tWFNZQ1Z3ZDFqLWVHVWlWTVJObXMtMUstQTBpUkp1WUdLU3FWLU13aUhJUi15dTJpQzA3S3hJWUFlcVRRVVlHZFB6dk5xY2VYSEtXTg?oc=5",
       "summary": "",
-      "published": "2026-12-02T09:19:05.000Z",
+      "published": "2026-12-02T08:00:00.000Z",
       "source": "音楽業界総合情報サイト",
       "sourceId": "gnews-ja-suno",
       "via": "Googleニュース",
@@ -4516,7 +4533,7 @@
       "via": null,
       "category": "global",
       "lang": "en",
-      "coverage": 42,
+      "coverage": 43,
       "titleJa": "ドイツ、EUに対し、SunoのようなAI企業がAI生成音楽に対して権利保有者に支払うよう求める（報道）",
       "summaryJa": "ドイツ政府は、AI企業に対し、そのシステムが生成するコンテンツに対して権利者に支払いを行うよう求めています。",
       "score": 34
@@ -6181,22 +6198,6 @@
       "lang": "ja",
       "coverage": 1,
       "score": -3
-    },
-    {
-      "id": "dbba22534e52778f",
-      "title": "\"They stole a decade of my life and my effort\": El Estepario Siberiano threatens legal action against AI scalpers",
-      "url": "https://www.musicradar.com/artists/drummers/they-stole-a-decade-of-my-life-and-my-effort-and-eur230-000-from-my-pocket-el-estepario-siberiano-threatens-legal-action-against-ai-scalpers-and-wants-your-advice",
-      "summary": "He recommends creatives use Atlantic’s AI Watchdog tool",
-      "published": "2026-11-23T12:34:54.000Z",
-      "source": "MusicRadar",
-      "sourceId": "musicradar",
-      "via": null,
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "「彼らは私の人生と努力の10年間を奪った」：El Estepario SiberianoがAIスカルパーに対して法的措置を講じることを警告",
-      "summaryJa": "彼は、クリエイターにAtlanticのAI Watchdogツールを使用することを推奨しています。",
-      "score": -6
     }
   ]
 }
