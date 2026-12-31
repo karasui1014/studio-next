@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-31T01:28:40.051Z",
+  "generatedAt": "2026-12-31T09:55:27.387Z",
   "count": 400,
-  "newCount": 46,
-  "translatedCount": 1,
+  "newCount": 1,
+  "translatedCount": 0,
   "ranking": [
-    "a4527eb82e550069",
-    "79832a65658f3318",
+    "2135fc1421f9a3ad",
     "ad80c9f0b52c3460",
+    "a4527eb82e550069",
     "25e5d5ec3c462493",
     "91a7c78f25be9731"
   ],
@@ -15,28 +15,28 @@
       "id": "gnews-ja-aimusic",
       "name": "Googleニュース（AI音楽）",
       "category": "jp",
-      "ok": true,
-      "fetched": 40,
-      "matched": 36,
-      "error": null
+      "ok": false,
+      "fetched": 0,
+      "matched": 0,
+      "error": "HTTP 503"
     },
     {
       "id": "gnews-ja-suno",
       "name": "Googleニュース（Suno/生成AI作曲）",
       "category": "jp",
-      "ok": true,
-      "fetched": 40,
-      "matched": 40,
-      "error": null
+      "ok": false,
+      "fetched": 0,
+      "matched": 0,
+      "error": "HTTP 503"
     },
     {
       "id": "gnews-en-aimusic",
       "name": "Google News (AI music)",
       "category": "global",
-      "ok": true,
-      "fetched": 40,
-      "matched": 40,
-      "error": null
+      "ok": false,
+      "fetched": 0,
+      "matched": 0,
+      "error": "HTTP 503"
     },
     {
       "id": "google-deepmind",
@@ -251,7 +251,7 @@
       "category": "jp",
       "ok": true,
       "fetched": 30,
-      "matched": 0,
+      "matched": 1,
       "error": null
     },
     {
@@ -291,6 +291,20 @@
     }
   ],
   "items": [
+    {
+      "id": "2135fc1421f9a3ad",
+      "title": "「AIの曲は3曲ぐらい聴くとわかっちゃう」TMNETWORKが語る音作りの本質、iPhone Duo、38年ぶりの紅白",
+      "url": "https://ascii.jp/elem/000/004/465/4465195/?rss",
+      "summary": "38年ぶりに紅白出場するTMNETWORKと、公開収録を企画したKDDI担当者のインタビューです。16chテープ時代からの音作りやAI楽曲に抱く違和感、iPhone Duoの印象、「Get Wild」1億回再生への思いを語ります。配信全盛期に「空気感」を届けるPontaパスの狙いも解説します。",
+      "published": "2026-12-31T09:00:00.000Z",
+      "source": "ASCII.jp",
+      "sourceId": "ascii",
+      "via": null,
+      "category": "jp",
+      "lang": "ja",
+      "coverage": 1,
+      "score": 47
+    },
     {
       "id": "9415a233fecaa003",
       "title": "WeatherGen Turns Live Weather Into Generative Ambient Music",
@@ -335,7 +349,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 5,
-      "score": 39
+      "score": 34
     },
     {
       "id": "21cb886f265ac8f8",
@@ -436,7 +450,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 21
+      "score": 17
     },
     {
       "id": "d24e4b2122583b38",
@@ -579,7 +593,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 17
+      "score": 8
     },
     {
       "id": "1ff1000e4e4375fd",
@@ -593,7 +607,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 6
+      "score": -3
     },
     {
       "id": "79832a65658f3318",
@@ -607,7 +621,7 @@
       "category": "jp",
       "lang": "ja",
       "coverage": 1,
-      "score": 39
+      "score": 30
     },
     {
       "id": "74d765f5e03fc1c3",
@@ -6184,22 +6198,6 @@
       "lang": "ja",
       "coverage": 32,
       "score": 32
-    },
-    {
-      "id": "9a9a7e305e9c2895",
-      "title": "Robert Glasper on the State of R&B, Kendrick Lamar’s ‘To Pimp a Butterfly’ & Why ‘AI Can’t Copy This’",
-      "url": "https://www.billboard.com/music/rb-hip-hop/robert-glasper-interview-rb-kendrick-lamar-ai-1236388434/",
-      "summary": "The five-time Grammy-winning musician also discusses jazz's influence on hip-hop, scoring upcoming films & helping shape the next generation of Blue Note Records.",
-      "published": "2026-11-24T00:39:19.000Z",
-      "source": "Billboard",
-      "sourceId": "billboard",
-      "via": null,
-      "category": "global",
-      "lang": "en",
-      "coverage": 1,
-      "titleJa": "ロバート・グラスパーが語るR&Bの現状、ケンドリック・ラマーの『To Pimp a Butterfly』、そして「AIがこれをコピーできない理由」",
-      "summaryJa": "グラミー賞を5回受賞したミュージシャンが、ジャズがヒップホップに与えた影響、今後の映画の作曲、そして次世代のブルーノート・レコードの形成への貢献について語ります。",
-      "score": -6
     }
   ]
 }
