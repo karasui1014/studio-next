@@ -1,8 +1,16 @@
 {
-  "generatedAt": "2027-01-01T20:36:34.041Z",
+  "generatedAt": "2027-01-02T01:48:07.294Z",
   "source": "https://www.toptal.com/developers/feed2json/convert?url=https%3A%2F%2Fkarasui.substack.com%2Ffeed",
-  "count": 16,
+  "count": 17,
   "items": [
+    {
+      "id": "2027mv-domoai",
+      "title": "【2027年最新】MVの作り方 完全解説！初心者にDomoAIがおすすめな理由",
+      "url": "https://karasui.substack.com/p/2027mv-domoai",
+      "excerpt": "こんにちは、カラスイです。 「曲は作れたけど、MVはむずかしそう」「動画AIが多すぎて、どれを選べばいいかわからない」。そんな方に向けて、MVの作り方を最初から最後までまとめました。 やることは、 曲を用意する → 絵を作る → 動かす → 歌わせる → つなぐ の5つです。はじめての方は、いきなり1曲ぜんぶではなく、サビの20秒から始めるのがおすすめです。 ※僕はDomoAIと提携していて、この記事のDomoAIのリンクは紹介リンクです（有料プロモーションを含みます）。弱いところも、かくさずに書いています。 ※料金とクレジットは2026年12月31日に確認したもので、1ドル163円で計算し…",
+      "image": "https://substackcdn.com/image/fetch/$s_!0m1E!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fb28e966c-3d3c-45ab-9e66-ae9f4b1b35cb_1440x810.jpeg",
+      "published": "2027-01-01T08:28:54.000Z"
+    },
     {
       "id": "elevenlabsai5",
       "title": "ElevenLabsの使い方｜自分の声をAIにしてナレーションを作る方法と読み間違い5つの直し方【スキル無料配布】",
